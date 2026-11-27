@@ -21,7 +21,7 @@ import { FinanceModal } from './FinanceModal';
 import { FieldShapeModal } from './FieldShapeModal';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { PRIA_ACTIVITIES } from '../services/pria';
-import { autumnColumns, boardColumns, type AutumnColumn, type BoardColumn } from '../services/fieldWorksBoardColumns';
+import { autumnColumns, boardColumns, compareBoardWorks, type AutumnColumn, type BoardColumn } from '../services/fieldWorksBoardColumns';
 import { Alert, Badge, Button, Card, CardButton, Dialog, DialogContent, DialogHeader, DialogBody, ToggleGroup, ToggleGroupItem, type BadgeTone, type BadgeVariant, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, ProgressBar, cn, cornerActionClass, emptyBoxClass, subheadingClass } from './ui';
 import { boardViewClass, boardMainClass, registerActionsBarClass, registerIoButtonsClass, yearSelectorGroupClass, yearLabelClass, phaseLabelClass } from './ui/variants';
 
@@ -459,7 +459,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
       .map((field): Row | null => {
         const rec = field.history.find((h) => h.year === year);
         if (!rec?.fieldSeasonId) return null;
-        const works = (byFs.get(rec.fieldSeasonId) ?? []).sort((a, b) => a.sortOrder - b.sortOrder);
+        const works = (byFs.get(rec.fieldSeasonId) ?? []).sort(compareBoardWorks);
         const carriedWork = works.find((w) => !!w.carriedOverFromYear);
         const prevRec = field.history.find((h) => h.year === year - 1) ?? null;
 
@@ -481,7 +481,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
         const nextUndetermined = !nextRec || isCropUndetermined(nextCropName);
         const nextIsWinter = !nextUndetermined && isWinterSeason(nextRec, crops);
         const allNextWorks = nextRec?.fieldSeasonId
-          ? (byFs.get(nextRec.fieldSeasonId) ?? []).sort((a, b) => a.sortOrder - b.sortOrder)
+          ? (byFs.get(nextRec.fieldSeasonId) ?? []).sort(compareBoardWorks)
           : [];
         // Server saadab järgmisest hooajast ainult selle aasta sügistööd
         const nextWorks = allNextWorks.filter((w) => w.phase !== 'HARVEST');

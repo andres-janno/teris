@@ -24,6 +24,28 @@ export function boardWorkDate(work: Pick<BoardWorkLike, 'entries' | 'plannedDate
   return dates[0] ?? work.plannedDateFrom ?? null;
 }
 
+const ET_MONTHS = ['jaanuar', 'veebruar', 'märts', 'aprill', 'mai', 'juuni', 'juuli', 'august', 'september', 'oktoober', 'november', 'detsember'];
+
+// Plaani teksti kuu ("Aprill 2027", "mai 2027") → "2027-04"; muu tekst → null
+function plannedTextMonth(text: string | null): string | null {
+  const m = /^\s*([a-zõäöü]+)\s+(\d{4})\s*$/i.exec(text ?? '');
+  if (!m) return null;
+  const idx = ET_MONTHS.indexOf(m[1].toLowerCase());
+  return idx < 0 ? null : `${m[2]}-${String(idx + 1).padStart(2, '0')}`;
+}
+
+// Tahvli veeru järjestus: kande/plaani kuupäev, siis plaani teksti kuu (kuu algusesse), ajata tööd lõppu; viik loomise järjekorras
+export function compareBoardWorks<T extends Pick<BoardWorkLike, 'entries' | 'plannedDateFrom' | 'plannedText'> & { sortOrder: number }>(a: T, b: T): number {
+  const key = (w: T) => boardWorkDate(w)?.slice(0, 10) ?? plannedTextMonth(w.plannedText);
+  const ka = key(a), kb = key(b);
+  if (ka !== kb) {
+    if (ka == null) return 1;
+    if (kb == null) return -1;
+    return ka < kb ? -1 : 1;
+  }
+  return a.sortOrder - b.sortOrder;
+}
+
 export function boardYearGroup(work: BoardWorkLike, seasonYear: number, isWinter: boolean): BoardYearGroup {
   // Koristus kuulub alati käesolevasse aastasse
   if (work.phase === 'HARVEST') return 'CURRENT';

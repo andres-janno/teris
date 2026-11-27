@@ -1,6 +1,6 @@
 // Põllutööde tahvli veergude jaotus: eelmise aasta sügistööd vs käesoleva aasta tööd
 import { describe, it, expect } from 'vitest';
-import { autumnColumns, boardColumns, boardYearGroup, isExactAutumnText, type BoardWorkLike } from './fieldWorksBoardColumns';
+import { autumnColumns, boardColumns, boardYearGroup, compareBoardWorks, isExactAutumnText, type BoardWorkLike } from './fieldWorksBoardColumns';
 
 let seq = 0;
 const work = (over: Partial<BoardWorkLike>): BoardWorkLike => ({
@@ -123,5 +123,33 @@ describe('kuupäevata hooldustöö sügisplokis ainult täpse "Sügis YYYY" plaa
     expect(isExactAutumnText(' sügis 2025 ')).toBe(true);
     expect(isExactAutumnText('Sügis')).toBe(false);
     expect(isExactAutumnText(null)).toBe(false);
+  });
+});
+
+describe('compareBoardWorks — tööd veerus planeerimise järjekorras', () => {
+  const order = (works: (BoardWorkLike & { sortOrder: number })[]) =>
+    [...works].sort(compareBoardWorks).map((w) => w.id);
+
+  it('kuupäeva järgi, mitte loomise järjekorras (lupjamine enne kündmist)', () => {
+    const kynd = { ...work({ id: 'kynd', entries: [{ date: '2026-07-20' }] }), sortOrder: 0 };
+    const lupj = { ...work({ id: 'lupj', entries: [{ date: '2026-07-19' }] }), sortOrder: 5 };
+    const frees = { ...work({ id: 'frees', plannedDateFrom: '2026-07-05' }), sortOrder: 3 };
+    expect(order([kynd, lupj, frees])).toEqual(['frees', 'lupj', 'kynd']);
+  });
+
+  it('kuupäevata töö järjestub plaani teksti kuu järgi', () => {
+    const mai = { ...work({ id: 'mai', plannedText: 'Mai 2027' }), sortOrder: 0 };
+    const juuni = { ...work({ id: 'juuni', plannedText: 'juuni 2027' }), sortOrder: 1 };
+    const aprill = { ...work({ id: 'aprill', plannedText: 'Aprill 2027' }), sortOrder: 2 };
+    const mai10 = { ...work({ id: 'mai10', plannedDateFrom: '2027-05-10' }), sortOrder: 3 };
+    expect(order([mai, juuni, aprill, mai10])).toEqual(['aprill', 'mai', 'mai10', 'juuni']);
+  });
+
+  it('ajata tööd lõppu loomise järjekorras; sama kuupäev loomise järjekorras', () => {
+    const a = { ...work({ id: 'a' }), sortOrder: 1 };
+    const b = { ...work({ id: 'b', plannedText: 'sügis / kevad' }), sortOrder: 0 };
+    const c = { ...work({ id: 'c', entries: [{ date: '2026-07-25' }] }), sortOrder: 4 };
+    const d = { ...work({ id: 'd', entries: [{ date: '2026-07-25' }] }), sortOrder: 2 };
+    expect(order([a, b, c, d])).toEqual(['d', 'c', 'b', 'a']);
   });
 });
