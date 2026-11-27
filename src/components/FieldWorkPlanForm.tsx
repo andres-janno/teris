@@ -54,7 +54,7 @@ const FieldWorkPlanView: React.FC<FieldWorkPlanFormProps & { work: FieldWork }> 
   const workerName = isTkv && work.plannedWorkerId
     ? work.plannedWorkerName ?? workers.find((w) => w.id === work.plannedWorkerId)?.name ?? work.plannedWorkerId
     : null;
-  const hasDate = !!(work.plannedDateFrom || work.plannedDateTo);
+  const hasDate = !!(work.plannedDateFrom || work.plannedDateTo || work.plannedText?.trim());
 
   const isEmpty = !hasDate && work.plannedAreaHa == null && !method && !workerName
     && articleLines.length === 0 && !harvestLine && !work.notes;
@@ -62,8 +62,8 @@ const FieldWorkPlanView: React.FC<FieldWorkPlanFormProps & { work: FieldWork }> 
 
   const planned = work.plannedDateFrom
     ? (work.plannedDateTo && work.plannedDateTo !== work.plannedDateFrom ? formatDateRange(work.plannedDateFrom, work.plannedDateTo) : formatDate(work.plannedDateFrom))
-    // Ainult kuupäevad; malli ligikaudset aega (nt "august – september") plaanis ei kuvata
-    : work.plannedDateTo ? `– ${formatDate(work.plannedDateTo)}` : '–';
+    // Kuupäeva puudumisel plaani ligikaudne aeg (nt "Aprill 2027"), nagu tahvli kaardil
+    : work.plannedDateTo ? `– ${formatDate(work.plannedDateTo)}` : work.plannedText?.trim() || '–';
   const dash = (s: string | null | undefined) => (s && s.trim() ? s : '–');
 
   const columns: { label: string; num?: boolean; value: (l: FieldWorkPlanLine) => string }[] = [
