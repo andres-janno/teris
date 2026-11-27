@@ -1203,7 +1203,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
                   </Alert>
                 )}
 
-                <Card asChild variant="tile" padding="sm" className="flex flex-col gap-2"><section>
+                <Card asChild variant="tile" padding="sm" className="flex shrink-0 flex-col gap-2"><section>
                   <div className={cn(subheadingClass, 'flex min-h-6.5 items-center justify-between')}>
                     <span>Plaan</span>
                     {!workLocked && (

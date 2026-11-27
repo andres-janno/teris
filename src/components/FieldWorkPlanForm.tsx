@@ -94,13 +94,14 @@ const FieldWorkPlanView: React.FC<FieldWorkPlanFormProps & { work: FieldWork }> 
       {articleLines.length > 0 && (
         <div className="flex flex-col gap-1">
           <div className={subheadingClass}>Planeeritud materjalid</div>
-          <Table dense>
+          {/* shrink-0: akna flex-veerus ei tohi tabel kokku suruda (muidu jääb nähtavaks ainult päis); tekst murdub, et kõrvalekerimist ei oleks */}
+          <Table dense containerClassName="shrink-0">
             <TableHeader>
               <TableRow>{columns.map((c) => <TableHead key={c.label} numeric={c.num}>{c.label}</TableHead>)}</TableRow>
             </TableHeader>
             <TableBody>
               {articleLines.map((l, i) => (
-                <TableRow key={l.id ?? i}>{columns.map((c) => <TableCell key={c.label} numeric={c.num}>{c.value(l)}</TableCell>)}</TableRow>
+                <TableRow key={l.id ?? i}>{columns.map((c) => <TableCell key={c.label} numeric={c.num} wrap={!c.num}>{c.value(l)}</TableCell>)}</TableRow>
               ))}
             </TableBody>
           </Table>
@@ -109,7 +110,7 @@ const FieldWorkPlanView: React.FC<FieldWorkPlanFormProps & { work: FieldWork }> 
       {harvestLine && (
         <div className="flex flex-col gap-1">
           <div className={subheadingClass}>Planeeritud saak</div>
-          <Table dense>
+          <Table dense containerClassName="shrink-0">
             <TableHeader>
               <TableRow><TableHead>Kultuuri tüüp</TableHead><TableHead>Saagi tüüp</TableHead><TableHead numeric>Saak t/ha</TableHead></TableRow>
             </TableHeader>
