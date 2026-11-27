@@ -1165,10 +1165,12 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
           <Dialog open onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
             <DialogContent size="lg" dismissible={!busy}>
               <DialogHeader
-                icon={<span className={phaseLabelClass} data-tone={WORK_PHASE_META[selected.phase].tone}>{WORK_PHASE_META[selected.phase].label.toUpperCase()}</span>}
                 title={<span title={selected.priaName}>{selected.workTypeName}</span>}
                 description={activeLabel}
-              />
+              >
+                {/* Faasi märk paremal, sulgemisnupu ees */}
+                <span className={phaseLabelClass} data-tone={WORK_PHASE_META[selected.phase].tone}>{WORK_PHASE_META[selected.phase].label.toUpperCase()}</span>
+              </DialogHeader>
 
               <DialogBody className="flex flex-1 flex-col gap-3 overflow-y-auto px-6 py-4">
                 <div className="flex items-center gap-2.5">
@@ -1193,7 +1195,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
                 {selected.carriedOverFromYear && (
                   <Alert>
                     <Info size={14} />
-                    <span>See külvitöö teostati eelmise aasta ({selected.carriedOverFromYear}) sügisel ja see on üle kantud käesolevasse hooaega.</span>
+                    <span>See töö teostati eelmise aasta ({selected.carriedOverFromYear}) sügisel ja see on üle kantud käesolevasse hooaega.</span>
                   </Alert>
                 )}
                 {selected.carriedOverToYear && !selected.isNextSeasonWinterSowing && (
