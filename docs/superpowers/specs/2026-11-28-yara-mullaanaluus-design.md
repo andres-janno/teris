@@ -61,7 +61,7 @@ Lisanduvad väljad:
 
 ## Põllu aken (`SoilSamplesSection`)
 
-- Proov kuulub põllule, kui `fieldCode` klapib **või** geomeetria (punkt / joone mõni punkt) jääb põllu piiridesse.
+- Proov kuulub põllule: **asukohaga** proov, kui punkt / joone mõni punkt jääb põllu piiridesse (nagu praegu — massiiv võib hõlmata mitut põldu, seega põllu numbrist üksi ei piisa); **asukohata** proov, kui `fieldCode` klapib.
 - Kokkuvõtte tabel: rühm = aasta + labor; veerud: proovide arv, pH, P, K, Ca, Mg, Corg, lubjatarve (nagu praegu).
 - Proovi real klikk avab proovi kaardi: kõik näitajad Terise värviga; labori hinnang tekstina („Yara: väga madal (võrdlus 15)“), kui olemas; lõimis; proovivõtu kuupäeva muutmine (pp.kk.aaaa, mitte natiivne date); nupud „Joonista asukoht“ / „Muuda asukohta“ / „Eemalda asukoht“.
 
@@ -95,7 +95,7 @@ Uued (mg/kg, kui pole märgitud): punane < esimene piir, kollane kuni teine piir
 | CEC (meq/100 g) | < 8 | 8–15 | > 15 |
 | Orgaaniline aine (%) | < 2 | 2–3 | > 3 |
 
-Alus: Yara võrdlusväärtus = rohelise alampiir. Ilma värvita: naatrium, lõimis, liiv/tolm/savi. Olemasolevad piirid (pH, P, K, Ca, Mg, Corg, lubjatarve) ei muutu. Vask, mangaan ja boor saavad värvi ka PMK proovidel (varem salvestatud, aga värvimata).
+Alus: Yara võrdlusväärtus = rohelise alampiir. Piiriväärtus kuulub madalamasse klassi (olemasolev reegel `väärtus ≤ max`). Tauli vastas (KEV1-371) näide: punased S, Cu, Zn, Mo; kollased B, CEC, orgaaniline aine (proov 4 roheline). Ilma värvita: naatrium, lõimis, liiv/tolm/savi. Olemasolevad piirid (pH, P, K, Ca, Mg, Corg, lubjatarve) ei muutu. Vask, mangaan ja boor saavad värvi ka PMK proovidel (varem salvestatud, aga värvimata).
 
 ## AI ühendus
 
@@ -117,6 +117,6 @@ Read `changelog/unreleased.jsonl`-i:
 - `feature`, `Põllud`: „Mullaproove saab laadida ka Yara/Kevili analüüsi CSV-failist, koos väävli, tsingi, CEC, orgaanilise aine ja lõimisega“
 - `feature`, `Kaart`: „Mullaproovi asukoha saab kaardile joonistada punkti või joonena“
 
-## Avatud küsimused
+## Lahendatud küsimused
 
-1. **Labori hinnangud ja proovivõtu kuupäev on ainult PDF-is.** Valikud: (a) esialgu jäävad tühjaks, kuupäev käsitsi; (b) impordiaknasse saab lisaks CSV-le lohistada PDF-i ja Teris loeb sellest tekstikihi järgi hinnangud ja proovivõtu kuupäeva (PDF-i ennast ei salvestata). Soovitus: (a) nüüd, (b) koos manuste projektiga.
+1. **Labori hinnangud ja proovivõtu kuupäev on ainult PDF-is.** Otsus (28.11.2026): `labRatings` jääb Yara CSV impordil tühjaks, proovivõtu kuupäev sisestatakse proovi kaardil käsitsi. PDF-ist lugemine tuleb koos manuste projektiga.
