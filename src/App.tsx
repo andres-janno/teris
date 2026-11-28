@@ -1679,14 +1679,10 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
     }
   };
 
-  // Mullaproovide SHP import
+  // Mullaproovide import (PMK SHP ZIP / Yara CSV)
   const handleSoilSamplesImported = async (samples: SoilSample[]) => {
-    try {
-      await api.importSoilSamples(samples);
-    } catch (err) {
-      console.error('Error saving imported soil samples to DB:', err);
-      return;
-    }
+    // Viga lendab modaalini, mis jääb lahti ja näitab teadet
+    await api.importSoilSamples(samples);
 
     // Server säilitas joonistatud asukohad ja kuupäevad — laadi värske loend
     const fresh = await api.getSoilSamples().catch(() => null);
@@ -1696,6 +1692,11 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
     setVisibility((prev) => ({ ...prev, soilSamples: true }));
     setIsSoilUploadOpen(false);
   };
+
+  const soilFieldNames = React.useMemo(
+    () => new Map(masterFields.map((f) => [f.fieldCode, [f.num, f.name].filter(Boolean).join(' ')])),
+    [masterFields]
+  );
 
   // Total area for map year selector
   const totalAreaHa = fields.features.reduce((sum, f) => sum + (f.properties.areaHa || 0), 0);
@@ -2113,6 +2114,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
           isOpen={isSoilUploadOpen}
           onClose={() => setIsSoilUploadOpen(false)}
           onSamplesImported={handleSoilSamplesImported}
+          fieldNamesByCode={soilFieldNames}
         />
       </DeferredMount>
 

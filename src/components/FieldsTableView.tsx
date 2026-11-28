@@ -278,7 +278,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                     <Button
                       size="sm"
                       onClick={onOpenSoilUpload}
-                      title="Impordi mullaproovide punktid Shapefile ZIP-ist"
+                      title="Impordi mullaproovid PMK ZIP-ist või Yara/Kevili CSV-st"
                     >
                       <Plus size={14} />
                       <span>Impordi mullaproovid</span>

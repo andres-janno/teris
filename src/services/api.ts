@@ -768,7 +768,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(samples)
     });
-    if (!res.ok) throw new Error('Failed to import soil samples');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Mullaproovide import ebaõnnestus'));
     return res.json();
   },
 

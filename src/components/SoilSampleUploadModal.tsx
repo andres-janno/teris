@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { SoilSample } from '../types/soilSample';
 import { parseSoilSampleShapefileZip } from '../services/soilSampleParser';
+import { parseYaraSoilCsv } from '../services/soilSampleCsvParser';
 import {
   Alert, Badge, Button, Card, Dialog, DialogContent, DialogHeader, DialogBody, DialogFooter, Dropzone,
   dropzoneIconClass, dropzoneStateClass, fileReuploadHintClass, previewBoxClass, previewCropClass, previewFieldRowClass, previewFieldsScrollClass, previewHeaderClass, previewValueClass,
@@ -18,13 +19,17 @@ import {
 interface SoilSampleUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSamplesImported: (samples: SoilSample[]) => void;
+  /** Viskab vea, kui import ebaõnnestub — aken jääb lahti ja näitab teadet. */
+  onSamplesImported: (samples: SoilSample[]) => Promise<void>;
+  /** Põllu number → „nr nimi“ */
+  fieldNamesByCode: Map<string, string>;
 }
 
 export const SoilSampleUploadModal: React.FC<SoilSampleUploadModalProps> = ({
   isOpen,
   onClose,
-  onSamplesImported
+  onSamplesImported,
+  fieldNamesByCode
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -38,21 +43,17 @@ export const SoilSampleUploadModal: React.FC<SoilSampleUploadModalProps> = ({
     setError(null);
     setIsProcessing(true);
     try {
-      if (!file.name.toLowerCase().endsWith('.zip')) {
-        throw new Error('Palun vali .ZIP arhiiv, mis sisaldab mullaproovide .shp, .dbf ja .prj faile.');
-      }
-
-      const arrayBuffer = await file.arrayBuffer();
-      const samples = await parseSoilSampleShapefileZip(arrayBuffer);
-
-      if (samples.length === 0) {
-        throw new Error('ZIP arhiivist ei leitud sobivaid mullaproovi punkte.');
-      }
+      const name = file.name.toLowerCase();
+      let samples: SoilSample[];
+      if (name.endsWith('.zip')) samples = await parseSoilSampleShapefileZip(await file.arrayBuffer());
+      else if (name.endsWith('.csv')) samples = parseYaraSoilCsv(await file.text());
+      else throw new Error('Vali PMK proovipunktide .ZIP või Yara/Kevili analüüsi .CSV fail.');
+      if (samples.length === 0) throw new Error('Failist ei leitud mullaproove.');
 
       setParsedPreview(samples);
     } catch (err: any) {
-      console.error('Soil sample shapefile parsing error:', err);
-      setError(err.message || 'Viga faili töötlemisel. Kontrolli, et tegemist on korrektse punktikujundite Shapefile ZIP arhiiviga.');
+      console.error('Soil sample file parsing error:', err);
+      setError(err.message || 'Viga faili töötlemisel.');
     } finally {
       setIsProcessing(false);
     }
@@ -81,22 +82,32 @@ export const SoilSampleUploadModal: React.FC<SoilSampleUploadModalProps> = ({
     }
   };
 
-  const handleConfirmImport = () => {
-    if (parsedPreview) {
-      onSamplesImported(parsedPreview);
+  const handleConfirmImport = async () => {
+    if (!parsedPreview) return;
+    setError(null);
+    setIsProcessing(true);
+    try {
+      await onSamplesImported(parsedPreview);
       onClose();
+    } catch (err: any) {
+      setError(err.message || 'Mullaproovide import ebaõnnestus');
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   const distinctFields = parsedPreview ? new Set(parsedPreview.map((s) => s.fieldCode)).size : 0;
+  const missingCodes = parsedPreview
+    ? [...new Set(parsedPreview.map((s) => s.fieldCode))].filter((c) => !fieldNamesByCode.has(c))
+    : [];
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent size="md" dismissible={!isProcessing}>
         <DialogHeader
           icon={<UploadCloud size={24} />}
-          title="Impordi Mullaproovide SHP Fail"
-          description="Toetatud on punktikujunditega .ZIP Shapefile arhiivid (WGS84 / EPSG:4326)"
+          title="Impordi mullaproovid"
+          description="PMK proovipunktide .ZIP (Shapefile, WGS84) või Yara/Kevili analüüsi .CSV"
         />
         <DialogBody>
           <Dropzone
@@ -110,7 +121,7 @@ export const SoilSampleUploadModal: React.FC<SoilSampleUploadModalProps> = ({
             <input
               type="file"
               ref={fileInputRef}
-              accept=".zip"
+              accept=".zip,.csv"
               hidden
               onChange={handleFileInput}
             />
@@ -118,25 +129,23 @@ export const SoilSampleUploadModal: React.FC<SoilSampleUploadModalProps> = ({
             {isProcessing ? (
               <div className={dropzoneStateClass}>
                 <RefreshCw size={36} className="animate-spin" />
-                <p>Töötlen Shapefile faile...</p>
+                <p>Loen faili…</p>
               </div>
             ) : parsedPreview ? (
               <div className={dropzoneStateClass}>
                 <FileArchive size={36} />
-                <h4>Edukalt parsitud {parsedPreview.length} mullaproovi!</h4>
-                <p>{distinctFields} erinevat massiivi</p>
+                <h4>Loetud {parsedPreview.length} mullaproovi</h4>
+                <p>{distinctFields} põllu numbrit</p>
                 <span className={fileReuploadHintClass}>Klõpsa siia uue faili valimiseks</span>
               </div>
             ) : (
               <div className={dropzoneStateClass}>
                 <UploadCloud size={44} className={dropzoneIconClass} />
-                <h4>Lohista mullaproovide .ZIP fail siia</h4>
+                <h4>Lohista mullaproovide .ZIP või .CSV fail siia</h4>
                 <p>või klõpsa faili valimiseks arvutist</p>
                 <div className={uploadFormatListClass}>
-                  <Badge>.SHP</Badge>
-                  <Badge>.DBF</Badge>
-                  <Badge>.PRJ</Badge>
-                  <Badge>WGS84</Badge>
+                  <Badge>.ZIP (PMK)</Badge>
+                  <Badge>.CSV (Yara)</Badge>
                 </div>
               </div>
             )}
@@ -146,6 +155,13 @@ export const SoilSampleUploadModal: React.FC<SoilSampleUploadModalProps> = ({
             <Alert tone="error">
               <AlertCircle size={18} />
               <span>{error}</span>
+            </Alert>
+          )}
+
+          {missingCodes.length > 0 && (
+            <Alert tone="warning">
+              <AlertCircle size={18} />
+              <span>Terises pole põlde numbritega {missingCodes.join(', ')} — need proovid imporditakse, aga põllu aknas neid ei näe enne, kui põld on olemas.</span>
             </Alert>
           )}
 
@@ -159,10 +175,10 @@ export const SoilSampleUploadModal: React.FC<SoilSampleUploadModalProps> = ({
                 {parsedPreview.slice(0, 10).map((s, idx) => (
                   <div key={idx} className={previewFieldRowClass}>
                     <div>
-                      <strong>Massiiv {s.fieldCode}</strong>
-                      <span className={previewCropClass}>Proov {s.sampleNumber} ({s.year})</span>
+                      <strong>{fieldNamesByCode.get(s.fieldCode) ?? `Põld ${s.fieldCode}`}</strong>
+                      <span className={previewCropClass}>{s.sampleName ? `${s.sampleName} · ${s.sampleNumber}` : `Proov ${s.sampleNumber}`} ({s.year})</span>
                     </div>
-                    <div className={previewValueClass}>pH {s.ph ?? '-'}</div>
+                    <div className={previewValueClass}>pH {s.ph ?? '-'}{!s.geometry && <Badge>asukoht joonistamata</Badge>}</div>
                   </div>
                 ))}
                 {parsedPreview.length > 10 && (
@@ -178,7 +194,7 @@ export const SoilSampleUploadModal: React.FC<SoilSampleUploadModalProps> = ({
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Loobu</Button>
           {parsedPreview && (
-            <Button variant="primary" onClick={handleConfirmImport}>
+            <Button variant="primary" onClick={handleConfirmImport} disabled={isProcessing}>
               <Check size={16} />
               <span>Lisa {parsedPreview.length} mullaproovi</span>
             </Button>

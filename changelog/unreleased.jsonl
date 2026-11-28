@@ -1,1 +1,1 @@
-{"commit":"5b384b9","date":"2026-11-27","type":"FIX","area":"Põllutööd","text":"Töö aknas on kuupäevata töö plaanitud aeg (nt „Aprill 2027“) nähtav nagu tahvli kaardil."}
+{"commit":"12a44b7","date":"2026-11-28","type":"FEATURE","area":"Põllud","text":"Mullaproove saab laadida ka Yara/Kevili analüüsi CSV-failist, koos väävli, tsingi, CEC, orgaanilise aine ja lõimisega"}
