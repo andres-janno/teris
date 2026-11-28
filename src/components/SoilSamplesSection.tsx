@@ -1,6 +1,6 @@
 // src/components/SoilSamplesSection.tsx
 // Põllu aknas: mullaproovid (asukohaga proov põllu kuju järgi, asukohata põllu numbri järgi), rühmitatud aasta + labor.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Polygon, MultiPolygon } from 'geojson';
 import { FlaskConical, ChevronDown, ChevronUp } from 'lucide-react';
 import type { SoilLab, SoilSample, SoilSampleMetricKey } from '../types/soilSample';
@@ -53,12 +53,15 @@ export const SoilSamplesSection: React.FC<SoilSamplesSectionProps> = ({
     return [...map.entries()].sort((a, b) => b[1].year - a[1].year || a[1].lab.localeCompare(b[1].lab));
   }, [samples, fieldCode, geometry]);
 
+  // Viimased proovid refis: efekt käivitub ainult initialSampleId muutusel, mitte iga proovi salvestamisel
+  const samplesRef = useRef(samples);
+  samplesRef.current = samples;
   useEffect(() => {
     if (initialSampleId == null) return;
     setOpenSampleId(initialSampleId);
-    const s = samples.find((x) => x.id === initialSampleId);
+    const s = samplesRef.current.find((x) => x.id === initialSampleId);
     if (s) setOpenGroups((prev) => new Set(prev).add(groupKey(s.year, s.lab)));
-  }, [initialSampleId, samples]);
+  }, [initialSampleId]);
 
   const toggleGroup = (key: string) =>
     setOpenGroups((prev) => {
@@ -69,7 +72,8 @@ export const SoilSamplesSection: React.FC<SoilSamplesSectionProps> = ({
     });
 
   const currentYear = new Date().getFullYear();
-  const open = openSampleId != null ? samples.find((s) => s.id === openSampleId) : undefined;
+  // Otsitakse põllu proovide seast: kui proov põllult kaob (nt asukoht eemaldati), aken sulgub
+  const open = openSampleId != null ? groups.flatMap(([, g]) => g.list).find((s) => s.id === openSampleId) : undefined;
 
   return (
     <div className={detailSectionClass}>

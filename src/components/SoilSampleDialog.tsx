@@ -62,7 +62,7 @@ export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose,
       <DialogContent size="md" dismissible={!busy}>
         <DialogHeader
           icon={<FlaskConical size={22} />}
-          title={`${title} · ${fieldLabel}`}
+          title={[title, fieldLabel].filter(Boolean).join(' · ')}
           description={[SOIL_LAB_LABEL[sample.lab], sample.orderNo ?? sample.sampleNumber, String(sample.year), sample.cropName].filter(Boolean).join(' · ')}
         />
         <DialogBody>
