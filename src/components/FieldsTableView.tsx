@@ -10,6 +10,7 @@ import type { RelatedParty } from '../types/party';
 import type { Crop } from '../types/crop';
 import type { BaseMapLayerId } from '../types/map';
 import type { SoilSample } from '../types/soilSample';
+import type { Polygon, MultiPolygon } from 'geojson';
 import { FieldEditDialog } from './FieldEditDialog';
 import { FieldShapeModal } from './FieldShapeModal';
 import { api } from '../services/api';
@@ -42,6 +43,9 @@ interface FieldsTableViewProps {
   onOpenCrops?: () => void;
   soilSamples?: SoilSample[]; // põllu muutmise aknas näidatakse põllu piiridesse jäävad
   weatherEnabled?: boolean; // ilmamoodul: GDD ja sademete veerud
+  onSoilSampleUpdated?: (s: SoilSample) => void;
+  onStartSoilDraw?: (s: SoilSample, fieldId: number | string, field: Polygon | MultiPolygon) => void;
+  initialSoilSampleId?: number | null;
 }
 
 type TenureKind = 'owned' | 'rented' | 'mixed' | 'unknown';
@@ -118,7 +122,10 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
   crops = [],
   onOpenCrops,
   soilSamples = [],
-  weatherEnabled = false
+  weatherEnabled = false,
+  onSoilSampleUpdated,
+  onStartSoilDraw,
+  initialSoilSampleId
 }) => {
   // Hooaja ilmakokkuvõte (külvist koristuseni) põllu hooaja kirje järgi
   const [weatherBySeason, setWeatherBySeason] = useState<Map<number, { gdd: number; precipMm: number }>>(new Map());
@@ -468,6 +475,9 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                 onClose={closeEdit}
                 soilSamples={soilSamples}
                 weatherEnabled={weatherEnabled}
+                onSoilSampleUpdated={onSoilSampleUpdated}
+                onStartSoilDraw={onStartSoilDraw}
+                initialSoilSampleId={initialSoilSampleId}
               />
             )}
           </div>

@@ -1,1 +1,1 @@
-{"commit":"12a44b7","date":"2026-11-28","type":"FEATURE","area":"Põllud","text":"Mullaproove saab laadida ka Yara/Kevili analüüsi CSV-failist, koos väävli, tsingi, CEC, orgaanilise aine ja lõimisega"}
+{"commit":"c752cc5","date":"2026-11-28","type":"IMPROVEMENT","area":"Põllud","text":"Põllu aknas saab mullaproovi avada ja näha kõiki näitajaid ning sisestada proovivõtu kuupäeva"}

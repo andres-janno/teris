@@ -6,7 +6,7 @@ import type { Vehicle, Implement, TelemetryDevice, ImplementAssignment, DeviceAs
 import type { PointOfInterest } from '../types/poi';
 import type { RelatedParty } from '../types/party';
 import type { Crop } from '../types/crop';
-import type { SoilSample } from '../types/soilSample';
+import type { SoilSample, SoilGeometry } from '../types/soilSample';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
 import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntryInput, FinanceEntry, FieldResult, FinanceStatus, TelemetrySuggestion, FieldWorkPlanInput, FieldSeasonWorks } from '../types/fieldWork';
@@ -769,6 +769,16 @@ export const api = {
       body: JSON.stringify(samples)
     });
     if (!res.ok) throw new Error(await errorMessage(res, 'Mullaproovide import ebaõnnestus'));
+    return res.json();
+  },
+
+  async updateSoilSample(id: number, patch: { geometry?: SoilGeometry | null; sampledAt?: string | null }): Promise<SoilSample> {
+    const res = await apiFetch(`/api/soil-samples/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch)
+    });
+    if (!res.ok) throw new Error(await errorMessage(res, 'Mullaproovi salvestamine ebaõnnestus'));
     return res.json();
   },
 

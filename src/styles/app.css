@@ -68,6 +68,7 @@
 @source '../components/AddFieldWorkDialog.tsx';
 @source '../components/FieldEditDialog.tsx';
 @source '../components/SoilSamplesSection.tsx';
+@source '../components/SoilSampleDialog.tsx';
 @source '../components/WeatherSeasonSection.tsx';
 @source '../components/WeatherView.tsx';
 @source '../components/WeatherCharts.tsx';

@@ -12,6 +12,7 @@ import { derivePriaCropName, UNDERSOWING_LABELS, type Undersowing } from '../ser
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { isCropUndetermined } from '../types/season';
 import type { SoilSample } from '../types/soilSample';
+import type { Polygon, MultiPolygon } from 'geojson';
 import { SoilSamplesSection } from './SoilSamplesSection';
 import { WeatherSeasonSection } from './WeatherSeasonSection';
 import { Button, Card, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, Badge, type BadgeTone, NumberInput, Field, FieldRow, FormGrid, Input, Select, SectionTitle } from './ui';
@@ -46,6 +47,9 @@ interface FieldEditDialogProps {
   onClose: () => void;
   soilSamples?: SoilSample[]; // põllu piiridesse jäävad näidatakse (ainult vaatamiseks)
   weatherEnabled?: boolean; // ilmamoodul: hooaja ilmakokkuvõtte plokk
+  onSoilSampleUpdated?: (s: SoilSample) => void;
+  onStartSoilDraw?: (s: SoilSample, fieldId: number | string, field: Polygon | MultiPolygon) => void;
+  initialSoilSampleId?: number | null; // avab proovi akna kohe (pärast joonistamist)
 }
 
 export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
@@ -59,7 +63,10 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
   onUpdateField,
   onClose,
   soilSamples = [],
-  weatherEnabled = false
+  weatherEnabled = false,
+  onSoilSampleUpdated,
+  onStartSoilDraw,
+  initialSoilSampleId
 }) => {
   const seasonRec = field.history.find((h) => h.year === selectedYear);
   // Valitud hooaja põllukuju mullaproovide jaoks
@@ -616,10 +623,12 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
         </Field>
       </FormGrid>
 
-      {/* Ainult vaatamiseks: põllu piiridesse jäävad mullaproovid kuni 6 aastat tagasi valitud hooajast */}
-      {seasonGeometry && (
+      {/* Mullaproovid kuni 6 aastat tagasi valitud hooajast: asukohaga põllu kuju järgi, asukohata põllu numbri järgi */}
+      {(seasonGeometry || field.fieldCode) && (
         <div className={INSIGHTS_CLASS}>
-          <SoilSamplesSection geometry={seasonGeometry} samples={recentSoilSamples} />
+          <SoilSamplesSection fieldId={field.id} fieldCode={field.fieldCode} fieldLabel={[field.num, field.name].filter(Boolean).join(' ')}
+            geometry={seasonGeometry} samples={recentSoilSamples}
+            onSampleUpdated={onSoilSampleUpdated} onStartDraw={onStartSoilDraw} initialSampleId={initialSoilSampleId} />
         </div>
       )}
       {weatherEnabled && (

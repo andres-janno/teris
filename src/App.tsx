@@ -1680,6 +1680,9 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
   };
 
   // Mullaproovide import (PMK SHP ZIP / Yara CSV)
+  const handleSoilSampleUpdated = React.useCallback((s: SoilSample) =>
+    setSoilSamples((prev) => prev.map((x) => (x.id === s.id ? s : x))), []);
+
   const handleSoilSamplesImported = async (samples: SoilSample[]) => {
     // Viga lendab modaalini, mis jääb lahti ja näitab teadet
     await api.importSoilSamples(samples);
@@ -1763,6 +1766,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
             onOpenCrops={() => setIsCropsModalOpen(true)}
             soilSamples={soilSamples}
             weatherEnabled={hasModule(user, 'WEATHER')}
+            onSoilSampleUpdated={handleSoilSampleUpdated}
           />
         </Suspense>
       )}
@@ -2057,6 +2061,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
             onClose={closeEditField}
             soilSamples={soilSamples}
             weatherEnabled={hasModule(user, 'WEATHER')}
+            onSoilSampleUpdated={handleSoilSampleUpdated}
           />
         </Suspense>
       )}
