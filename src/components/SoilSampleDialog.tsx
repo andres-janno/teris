@@ -66,7 +66,7 @@ export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose,
           description={[SOIL_LAB_LABEL[sample.lab], sample.orderNo ?? sample.sampleNumber, String(sample.year), sample.cropName].filter(Boolean).join(' · ')}
         />
         <DialogBody>
-          <Table dense bordered>
+          <Table dense bordered scroll="none">
             <TableHeader>
               <TableRow><TableHead>Näitaja</TableHead><TableHead numeric>Väärtus</TableHead><TableHead>Ühik</TableHead><TableHead>Labori hinnang</TableHead></TableRow>
             </TableHeader>
@@ -90,7 +90,7 @@ export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose,
           </Field>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span>Asukoht:</span>
+            <span className="text-xs font-medium text-muted-foreground">Asukoht:</span>
             <Badge>{location ?? 'joonistamata'}</Badge>
             {onStartDraw && (
               <Button size="sm" variant="ghost" onClick={onStartDraw} disabled={busy}>
