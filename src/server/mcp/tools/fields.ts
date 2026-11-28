@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { prisma, tenantTransaction } from '../../db.ts';
 import { workTypeDisplayName } from '../../../services/workTypeName.ts';
+import { soilSampleMcpRow } from '../soilSampleRow.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { pickOne, fieldLabel, fmtDate, round2, limitRows, tallinnYear, ToolInputError } from '../format.ts';
 
@@ -129,12 +130,7 @@ export const fieldTools = [
             landTaxEurHa: round2(p.landTaxEurHa), landTaxEurYear: round2(p.landTaxEurYear)
           } : {})
         })),
-        soilSamples: soilSamples.map((ss) => ({
-          sampleNumber: ss.sampleNumber, year: ss.year, ph: round2(ss.ph),
-          p: round2(ss.phosphorus), k: round2(ss.potassium), ca: round2(ss.calcium), mg: round2(ss.magnesium),
-          cu: round2(ss.copper), mn: round2(ss.manganese), b: round2(ss.boron), cOrg: round2(ss.organicCarbon),
-          limeRequirementTHa: round2(ss.limeRequirement)
-        })),
+        soilSamples: soilSamples.map(soilSampleMcpRow),
         works: s.fieldWorks.map((w) => ({
           work: workTypeDisplayName(w.workType), phase: w.phase, status: w.status, source: w.source,
           planned: w.plannedDateFrom ? [fmtDate(w.plannedDateFrom), fmtDate(w.plannedDateTo)].filter(Boolean).join(' – ') : w.plannedText,

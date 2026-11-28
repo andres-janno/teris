@@ -4,6 +4,7 @@ import { prisma } from '../../db.ts';
 import { workTypeDisplayName } from '../../../services/workTypeName.ts';
 import { articleFieldRules, sanitizeArticleFields } from '../../../services/articleRules.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
+import { soilSampleMcpRow } from '../soilSampleRow.ts';
 import { pickOne, fieldLabel, round2, limitRows, ToolInputError } from '../format.ts';
 
 const canWrite = (ctx: McpContext): boolean => !ctx.license.readOnly;
@@ -15,10 +16,11 @@ export const registryTools = [
   defineTool({
     name: 'list_soil_samples',
     title: 'Mullaproovid',
-    description: 'Mullaproovid (pH, P, K, Ca, Mg, Cu, Mn, B, orgaaniline süsinik Corg, lubjatarve t/ha). Seotud põlluga PRIA massiivi numbri (fieldCode) kaudu.',
+    description: 'Mullaproovid: pH, P, K, Ca, Mg, S, Cu, Zn, B, Mn, Fe, Mo, Na (mg/kg), Corg ja orgaaniline aine (%), CEC (meq/100 g), lubjatarve (t/ha), lõimis (liiv/tolm/savi %). Labor (PMK/YARA), proovi nimi, kultuur, proovivõtu kuupäev, asukoht (point/line/none). levels = Terise ühtne tase (low/borderline/good); labRatings = labori kultuurikohane hinnang, kui olemas. NB: eri laborite väärtused ei pruugi olla otse võrreldavad (erinev ekstraktsioonimeetod). Seotud põlluga PRIA massiivi numbri (fieldCode) kaudu.',
     input: {
       field: z.string().optional().describe('Põllu nimi või number'),
       year: z.number().int().min(1990).max(2100).optional().describe('Proovivõtu aasta'),
+      lab: z.enum(['PMK', 'YARA']).optional().describe('Labor'),
       limit
     },
     run: async (a) => {
@@ -30,7 +32,7 @@ export const registryTools = [
       }
       const [rows, allFields] = await Promise.all([
         prisma.soilSample.findMany({
-          where: { ...(fieldCode ? { fieldCode } : {}), ...(a.year !== undefined ? { year: a.year } : {}) },
+          where: { ...(fieldCode ? { fieldCode } : {}), ...(a.year !== undefined ? { year: a.year } : {}), ...(a.lab ? { lab: a.lab } : {}) },
           orderBy: [{ year: 'desc' }, { sampleNumber: 'asc' }]
         }),
         prisma.field.findMany({ select: { num: true, name: true, fieldCode: true } })
@@ -45,22 +47,7 @@ export const registryTools = [
       return {
         total: out.total,
         shown: out.shown,
-        rows: out.rows.map((s) => ({
-          sampleNumber: s.sampleNumber,
-          fieldCode: s.fieldCode,
-          fields: fieldsByCode.get(s.fieldCode) ?? [],
-          year: s.year,
-          ph: round2(s.ph),
-          p: round2(s.phosphorus),
-          k: round2(s.potassium),
-          ca: round2(s.calcium),
-          mg: round2(s.magnesium),
-          cu: round2(s.copper),
-          mn: round2(s.manganese),
-          b: round2(s.boron),
-          cOrg: round2(s.organicCarbon),
-          limeRequirementTHa: round2(s.limeRequirement)
-        }))
+        rows: out.rows.map((s) => ({ ...soilSampleMcpRow(s), fieldCode: s.fieldCode, fields: fieldsByCode.get(s.fieldCode) ?? [] }))
       };
     }
   }),

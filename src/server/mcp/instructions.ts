@@ -15,7 +15,7 @@ Mõisted:
 - Laoseis: list_stock_levels, laod: list_warehouses. Laokanded (list_stock_movements) ja kõik rahasummad (hinnad, kulud, väärtused, tunnihinnad, pangakontod) on nähtavad ainult finantsõigusega kasutajale — vaata whoami (financeAccess).
 - Laoseisu korrigeerimine: create_stock_inventory loob etteantud tegelike koguste järgi inventuurikande (INVENTORY), mis viib laoseisu vastavusse (nõuab finantsõigust ja kehtivat litsentsi). Enne loomist kontrolli vajadusel praegust seisu (list_stock_levels) ja täpsusta ladu/kuupäev.
 - Saagipartiid: list_harvest_lots ja get_harvest_lot annavad koristatud partiid, punkrid, kaalumised ja kuivatuskulud.
-- Registrid: mullaproovid (list_soil_samples), seotud isikud (list_related_parties), taristu/huvipunktid (list_points_of_interest), kultuurid/sordid (list_crops), tööliigid ja mallid (list_work_types).
+- Registrid: mullaproovid (list_soil_samples; laborid PMK ja YARA — väärtused pole otse võrreldavad), seotud isikud (list_related_parties), taristu/huvipunktid (list_points_of_interest), kultuurid/sordid (list_crops), tööliigid ja mallid (list_work_types).
 - Telemeetria mooduliga: list_trips (sõidud ja põlluread), list_telemetry_devices (seadmed ja seosed), get_vehicle_activity (süütetunnid), list_trip_gaps (jälgimata töö märgid — vihjed, mitte tõend, ütle seda kasutajale).
 - Ilm: weather_summary annab ERA5-Landi ilmakokkuvõtte. Ilma põlluta — aastate võrdlus 01.04–31.08 koos pikaajalise keskmisega; põlluga — selle hooaja ilm külvist koristuseni. Andmed tulevad umbes nädalase viitega ja on ~9 km ruudu keskmine, mitte põllu mõõtmine.
 
