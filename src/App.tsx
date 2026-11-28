@@ -1688,11 +1688,9 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
       return;
     }
 
-    setSoilSamples((prev) => {
-      const byKey = new Map(prev.map((s) => [s.sampleNumber, s]));
-      samples.forEach((s) => byKey.set(s.sampleNumber, s));
-      return Array.from(byKey.values());
-    });
+    // Server säilitas joonistatud asukohad ja kuupäevad — laadi värske loend
+    const fresh = await api.getSoilSamples().catch(() => null);
+    if (fresh) setSoilSamples(fresh);
 
     void refreshSeasons();
     setVisibility((prev) => ({ ...prev, soilSamples: true }));

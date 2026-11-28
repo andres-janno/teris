@@ -818,6 +818,7 @@ export const MapView: React.FC<MapViewProps> = ({
     const config = SOIL_METRIC_CONFIG[soilMetric];
 
     latestSoilSamples.forEach((sample) => {
+      if (sample.geometry?.type !== 'Point') return;
       const value = getSoilMetricValue(sample, soilMetric);
       const color = getSoilMetricColor(soilMetric, value);
       const fieldMatch = fields.features.find((f) => f.properties.fieldCode === sample.fieldCode);
@@ -830,7 +831,7 @@ export const MapView: React.FC<MapViewProps> = ({
           .map((s) => s.year)
       )).sort((a, b) => a - b);
 
-      const marker = L.circleMarker([sample.lat, sample.lng], {
+      const marker = L.circleMarker([sample.geometry.coordinates[1], sample.geometry.coordinates[0]], {
         radius: 8,
         weight: 2,
         color: '#ffffff',

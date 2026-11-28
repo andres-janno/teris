@@ -743,8 +743,14 @@ model SoilSample {
   sampleNumber    String // Labori proovinumber ("proovNr") - kordusimpordil kasutatav võti
   fieldCode       String // PRIA massiivi number ("xy_id") - tekstivõrdlusega seotud Field.fieldCode'iga, mitte range FK (massiiv võib kuuluda mitmele Field kirjele)
   year            Int // Proovivõtu aasta ("aasta")
-  lat             Float
-  lng             Float
+  lab             String    @default("PMK") // Labor: PMK | YARA
+  orderNo         String? // Labori tellimuse number (Yara ORDER_NO)
+  sampleName      String? // Proovi nimi laboris ("Proov 1")
+  cropName        String? // Kultuur, mille kohta labor hinnangu andis
+  sampledAt       DateTime? @db.Date // Proovivõtu kuupäev (Yara CSV-s puudub, sisestatakse käsitsi)
+  geometry        Json? // Asukoht GeoJSON Point | LineString ([lng, lat]); null = joonistamata
+  lat             Float? // AEGUNUD: asendatud geometry-ga, kustutatakse (vt plaan T7)
+  lng             Float? // AEGUNUD
   ph              Float?
   phosphorus      Float? // Fosfor (P)
   potassium       Float? // Kaalium (K)
@@ -755,6 +761,18 @@ model SoilSample {
   boron           Float? // Boor (B)
   organicCarbon   Float? // Orgaanilise süsiniku sisaldus (Corg)
   limeRequirement Float? // Lubjatarve t/ha
+  sulphur         Float? // Väävel (S) mg/kg
+  iron            Float? // Raud (Fe) mg/kg
+  molybdenum      Float? // Molübdeen (Mo) mg/kg
+  sodium          Float? // Naatrium (Na) mg/kg
+  zinc            Float? // Tsink (Zn) mg/kg
+  cec             Float? // Katioonide neelamisvõime meq/100 g
+  organicMatter   Float? // Orgaaniline aine % (LOI)
+  sand            Float? // Liiv %
+  silt            Float? // Tolm %
+  clay            Float? // Savi %
+  textureClass    String? // Labori lõimiseklass (Yara CSV: SALO, SASILO …)
+  labRatings      Json? // { [näitaja]: { reference: number | null, rating: string } } — labori kultuurikohane hinnang
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   createdBy       String? // looja kasutajatunnus (täidetakse automaatselt)

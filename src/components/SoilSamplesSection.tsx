@@ -5,6 +5,7 @@ import * as turf from '@turf/turf';
 import type { Polygon, MultiPolygon } from 'geojson';
 import { FlaskConical, ChevronDown, ChevronUp } from 'lucide-react';
 import type { SoilSample, SoilSampleMetricKey } from '../types/soilSample';
+import { geometryLatLngs } from '../services/soilSampleFields';
 import { getSoilMetricColor, getSoilMetricLevel } from '../types/soilSample';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, SectionTitle, detailSectionClass, notesTextClass, soilValueClass, soilFootnoteClass, soilYearCellClass } from './ui';
 
@@ -31,13 +32,10 @@ const average = (values: (number | null | undefined)[]): number | null => {
   return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
 };
 
-const isInside = (s: SoilSample, geometry: Polygon | MultiPolygon) => {
-  try {
-    return turf.booleanPointInPolygon(turf.point([s.lng, s.lat]), geometry);
-  } catch {
-    return false; // tühi või vigane geomeetria
-  }
-};
+const isInside = (s: SoilSample, geometry: Polygon | MultiPolygon) =>
+  geometryLatLngs(s.geometry).some(([lat, lng]) => {
+    try { return turf.booleanPointInPolygon(turf.point([lng, lat]), geometry); } catch { return false; }
+  });
 
 export const SoilSamplesSection: React.FC<SoilSamplesSectionProps> = ({ geometry, samples }) => {
   const [openYears, setOpenYears] = useState<Set<number>>(new Set());

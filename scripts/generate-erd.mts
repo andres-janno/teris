@@ -136,7 +136,7 @@ const DESCRIPTIONS: Record<string, string> = {
   FieldCadastralParcel: 'Hooaja põllu ja katastriüksuse seos: põllu osa pindala, omand/rent, maamaks, rent',
   Crop: 'Kultuur (ettevõtte register; PRIA kood, talivili, värv)',
   CropVariety: 'Sort kultuuri all',
-  SoilSample: 'Mullaproov (pH, P, K, Ca, Mg, Corg; asukoht)',
+  SoilSample: 'Mullaproov (labor, näitajad, lõimis; asukoht punkt/joon)',
   WorkType: 'Töötüüp = PRIA tegevus (29), faas, lühinimi',
   FieldWork: 'Töö (plaan) hooaja põllul: kuupäevad, pindala, viis, teostaja, staatus, allikas',
   FieldWorkLine: 'Töö plaanirida: planeeritud materjal (norm/ha, PRIA atribuudid) või saak',

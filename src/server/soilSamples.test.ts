@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { Prisma } from '@prisma/client';
+import { buildSoilSampleUpsert, parseSoilSamplePatch, soilSampleDto } from './soilSamples';
+
+const yara = {
+  sampleNumber: 'KEV1-371/01', fieldCode: '61044404832', year: 2025, lab: 'YARA', orderNo: 'KEV1-371/01',
+  sampleName: 'Proov 1', cropName: 'TALINISU', geometry: null, sampledAt: null, ph: 6.1, sulphur: 5, textureClass: 'SASILO'
+};
+
+describe('mullaproovi import', () => {
+  it('Yara: asukohata ja kuupäevata uuendus ei kirjuta geometry-t ega sampledAt-i üle', () => {
+    const { update, create } = buildSoilSampleUpsert(yara);
+    expect('geometry' in update).toBe(false);
+    expect('sampledAt' in update).toBe(false);
+    expect(update.sulphur).toBe(5);
+    expect(update.lab).toBe('YARA');
+    expect(create.geometry).toBe(Prisma.DbNull);
+    expect(create.sampledAt).toBeNull();
+    expect(create.sampleNumber).toBe('KEV1-371/01');
+    expect('labRatings' in update).toBe(false);
+  });
+  it('PMK: punkt kirjutatakse üle; tundmatu labor → PMK', () => {
+    const { update } = buildSoilSampleUpsert({ ...yara, lab: 'XX', geometry: { type: 'Point', coordinates: [25.9, 58.1] } });
+    expect(update.geometry).toEqual({ type: 'Point', coordinates: [25.9, 58.1] });
+    expect(update.lab).toBe('PMK');
+  });
+  it('puuduv proovinumber või põllu number → viga', () => {
+    expect(() => buildSoilSampleUpsert({ ...yara, sampleNumber: '' })).toThrow('proovinumber');
+    expect(() => buildSoilSampleUpsert({ ...yara, fieldCode: undefined })).toThrow('põllu number');
+  });
+});
+
+describe('mullaproovi muutmine', () => {
+  it('geometry null eemaldab, vigane lükatakse tagasi', () => {
+    expect(parseSoilSamplePatch({ geometry: null })).toEqual({ data: { geometry: Prisma.DbNull } });
+    expect(parseSoilSamplePatch({ geometry: { type: 'Polygon' } })).toEqual({ error: 'Vigane asukoht' });
+  });
+  it('sampledAt ISO kuupäev või null; muu → viga; tühi keha → viga', () => {
+    expect(parseSoilSamplePatch({ sampledAt: '2025-10-30' })).toEqual({ data: { sampledAt: new Date('2025-10-30T00:00:00Z') } });
+    expect(parseSoilSamplePatch({ sampledAt: null })).toEqual({ data: { sampledAt: null } });
+    expect(parseSoilSamplePatch({ sampledAt: '30.10.2025' })).toEqual({ error: 'Vigane kuupäev' });
+    expect(parseSoilSamplePatch({})).toEqual({ error: 'Muudetavaid välju pole' });
+  });
+});
+
+describe('soilSampleDto', () => {
+  it('kuupäev YYYY-MM-DD, lat/lng ja tenantId välja', () => {
+    const dto = soilSampleDto({ id: 1, tenantId: 't', lat: 58, lng: 25, sampledAt: new Date('2025-10-30T00:00:00Z'), geometry: null } as any);
+    expect(dto.sampledAt).toBe('2025-10-30');
+    expect('lat' in dto).toBe(false);
+    expect('tenantId' in dto).toBe(false);
+  });
+});

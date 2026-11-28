@@ -2,13 +2,25 @@
 
 import { SOIL_LEVEL_COLOR, UNDETERMINED_CROP_COLOR, type SoilLevel } from '../lib/dataColors';
 
+import type { SoilGeometry, SoilLab } from '../services/soilSampleFields';
+export type { SoilGeometry, SoilLab };
+
+export interface SoilLabRating {
+  reference: number | null; // labori võrdlusväärtus
+  rating: string;           // labori hinnang (nt "Väga madal")
+}
+
 export interface SoilSample {
   id: number;
   sampleNumber: string;
   fieldCode: string;
   year: number;
-  lat: number;
-  lng: number;
+  lab: SoilLab;
+  orderNo?: string | null;
+  sampleName?: string | null;
+  cropName?: string | null;
+  sampledAt?: string | null; // 'YYYY-MM-DD'
+  geometry: SoilGeometry | null;
   ph?: number | null;
   phosphorus?: number | null;
   potassium?: number | null;
@@ -19,6 +31,18 @@ export interface SoilSample {
   boron?: number | null;
   organicCarbon?: number | null;
   limeRequirement?: number | null;
+  sulphur?: number | null;
+  iron?: number | null;
+  molybdenum?: number | null;
+  sodium?: number | null;
+  zinc?: number | null;
+  cec?: number | null;
+  organicMatter?: number | null;
+  sand?: number | null;
+  silt?: number | null;
+  clay?: number | null;
+  textureClass?: string | null;
+  labRatings?: Record<string, SoilLabRating> | null;
 }
 
 export type SoilSampleMetricKey =

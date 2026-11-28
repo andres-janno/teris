@@ -8,7 +8,7 @@ describe('getVisibleElementsBounds', () => {
     const params = {
       visibility: { ...hidden, vehicles: true },
       vehicles: [{ position: [58.1, 25.8] as [number, number] }, { position: [58.3, 26.1] as [number, number] }],
-      soilSamples: [{ lat: 59, lng: 24 }]
+      soilSamples: [{ geometry: { type: 'Point' as const, coordinates: [24, 59] as [number, number] } }]
     };
     expect(getVisibleElementsBounds(params)).toEqual([[58.1, 25.8], [58.3, 26.1]]);
   });
@@ -16,7 +16,7 @@ describe('getVisibleElementsBounds', () => {
   it('lisab mullaproovid ja Põllutööde rajad', () => {
     const params = {
       visibility: { ...hidden, cultivation: true, soilSamples: true },
-      soilSamples: [{ lat: 58.0, lng: 25.0 }],
+      soilSamples: [{ geometry: { type: 'Point' as const, coordinates: [25, 58] as [number, number] } }],
       vehicleTracks: [{ trailLine: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[26.0, 58.5], [26.2, 58.6]] } } }]
     };
     expect(getVisibleElementsBounds(params)).toEqual([[58.0, 25.0], [58.6, 26.2]]);

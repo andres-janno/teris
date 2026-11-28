@@ -291,7 +291,7 @@ const MUTATING_ROUTES: Array<[string, string]> = [
   ['PATCH', '/api/fleet/device-assignments/x1'], ['DELETE', '/api/fleet/device-assignments/x1'],
   ['POST', '/api/parties'], ['DELETE', '/api/parties/x1'],
   ['POST', '/api/crops'], ['DELETE', '/api/crops/x1'],
-  ['POST', '/api/soil-samples/import'], ['POST', '/api/field-book/import'],
+  ['POST', '/api/soil-samples/import'], ['PATCH', '/api/soil-samples/1'], ['POST', '/api/field-book/import'],
   ['POST', '/api/work-types'], ['DELETE', '/api/work-types/x1'],
   ['POST', '/api/articles'], ['POST', '/api/articles/x1/merge'], ['DELETE', '/api/articles/x1'],
   ['POST', '/api/field-works'], ['POST', '/api/field-works/clear'],

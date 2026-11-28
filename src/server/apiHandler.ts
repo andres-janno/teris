@@ -37,6 +37,7 @@ import { resolveMissingPerformers } from './fieldBookPerformers.ts';
 import { loadCropsForLink, resolveSeasonCrop, relinkSeasonCrops } from './seasonCropLink.ts';
 import { derivePriaCropName } from '../services/priaCropName.ts';
 import { deriveOwnershipType } from '../services/landTenure.ts';
+import { buildSoilSampleUpsert, parseSoilSamplePatch, soilSampleDto } from './soilSamples.ts';
 
 const TELEMETRY_STALE_MS = 10 * 60 * 1000; // 10 min ilma uue kirjeta = 'offline'
 
@@ -1735,58 +1736,39 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
 
     // 8. Soil Samples (mullaproovid)
     if (pathname === '/api/soil-samples' && method === 'GET') {
-      const dbSamples = await prisma.soilSample.findMany({
-        orderBy: { year: 'desc' }
-      });
-      return json(res, dbSamples);
+      const rows = await prisma.soilSample.findMany({ orderBy: { year: 'desc' } });
+      return json(res, rows.map(soilSampleDto));
     }
 
     if (pathname === '/api/soil-samples/import' && method === 'POST') {
       if (!isAdmin(req)) return json(res, { error: IMPORT_FORBIDDEN }, 403);
-      const samples = await parseBody(req);
-      const list = Array.isArray(samples) ? samples : [samples];
-      await ensureSeasons(list.map((x) => x?.year));
-      let count = 0;
-      for (const s of list) {
-        await prisma.soilSample.upsert({
-          where: { tenantId_sampleNumber: { tenantId: requireTenantId(), sampleNumber: s.sampleNumber } },
-          update: {
-            fieldCode: s.fieldCode,
-            year: Number(s.year),
-            lat: Number(s.lat),
-            lng: Number(s.lng),
-            ph: s.ph ?? null,
-            phosphorus: s.phosphorus ?? null,
-            potassium: s.potassium ?? null,
-            calcium: s.calcium ?? null,
-            magnesium: s.magnesium ?? null,
-            copper: s.copper ?? null,
-            manganese: s.manganese ?? null,
-            boron: s.boron ?? null,
-            organicCarbon: s.organicCarbon ?? null,
-            limeRequirement: s.limeRequirement ?? null
-          },
-          create: {
-            sampleNumber: s.sampleNumber,
-            fieldCode: s.fieldCode,
-            year: Number(s.year),
-            lat: Number(s.lat),
-            lng: Number(s.lng),
-            ph: s.ph ?? null,
-            phosphorus: s.phosphorus ?? null,
-            potassium: s.potassium ?? null,
-            calcium: s.calcium ?? null,
-            magnesium: s.magnesium ?? null,
-            copper: s.copper ?? null,
-            manganese: s.manganese ?? null,
-            boron: s.boron ?? null,
-            organicCarbon: s.organicCarbon ?? null,
-            limeRequirement: s.limeRequirement ?? null
-          }
-        });
-        count++;
+      const body = await parseBody(req);
+      const list: Record<string, unknown>[] = Array.isArray(body) ? body : [body];
+      let upserts;
+      try {
+        upserts = list.map((s) => ({ s, ...buildSoilSampleUpsert(s) }));
+      } catch (e) {
+        return json(res, { error: (e as Error).message }, 400);
       }
-      return json(res, { success: true, count });
+      await ensureSeasons(list.map((x) => x?.year));
+      for (const { create, update } of upserts) {
+        await prisma.soilSample.upsert({
+          where: { tenantId_sampleNumber: { tenantId: requireTenantId(), sampleNumber: create.sampleNumber } },
+          update, create
+        });
+      }
+      return json(res, { success: true, count: upserts.length });
+    }
+
+    if (pathname.startsWith('/api/soil-samples/') && method === 'PATCH') {
+      const id = Number(pathname.slice('/api/soil-samples/'.length));
+      if (!Number.isInteger(id)) return json(res, { error: 'Vigane proovi id' }, 400);
+      const parsed = parseSoilSamplePatch(await parseBody(req));
+      if ('error' in parsed) return json(res, { error: parsed.error }, 400);
+      const exists = await prisma.soilSample.findUnique({ where: { id }, select: { id: true } });
+      if (!exists) return json(res, { error: 'Mullaproovi ei leitud' }, 404);
+      const row = await prisma.soilSample.update({ where: { id }, data: parsed.data });
+      return json(res, soilSampleDto(row));
     }
 
     // 9. Põlluraamat (e-PRIA väljavõtte import)

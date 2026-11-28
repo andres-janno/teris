@@ -3,6 +3,7 @@ import * as turf from '@turf/turf';
 import type { Feature, Polygon, MultiPolygon, LineString, Position } from 'geojson';
 import type { TelemetryPoint } from '../types/telemetry';
 import type { FieldFeature } from '../types/field';
+import { geometryLatLngs, type SoilGeometry } from './soilSampleFields';
 
 /**
  * Creates a buffered swath polygon from telemetry points where isWorking is true
@@ -144,7 +145,7 @@ export interface BoundsParams {
   cultivationPass?: { swathPolygon?: any; points?: { lat: number; lng: number }[] };
   /** Põllutööde kihi masinate valmis rajad */
   vehicleTracks?: { swathPolygon?: any; trailLine?: any }[];
-  soilSamples?: { lat: number; lng: number }[];
+  soilSamples?: { geometry: SoilGeometry | null }[];
   pois?: { position?: [number, number] }[];
 }
 
@@ -212,7 +213,7 @@ export function getVisibleElementsBounds(params: BoundsParams): [[number, number
   // 3c. Mullaproovid
   if (params.visibility.soilSamples && params.soilSamples) {
     params.soilSamples.forEach((s) => {
-      if (Number.isFinite(s.lat) && Number.isFinite(s.lng)) points.push([s.lat, s.lng]);
+      for (const p of geometryLatLngs(s.geometry)) points.push(p);
     });
   }
 
