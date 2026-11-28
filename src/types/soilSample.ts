@@ -45,106 +45,13 @@ export interface SoilSample {
   labRatings?: Record<string, SoilLabRating> | null;
 }
 
-export type SoilSampleMetricKey =
-  | 'ph'
-  | 'phosphorus'
-  | 'potassium'
-  | 'calcium'
-  | 'magnesium'
-  | 'organicCarbon'
-  | 'limeRequirement'
-  | 'age';
+import { getSoilMetricLevel, type SoilSampleMetricKey } from '../services/soilMetrics';
+export { SOIL_METRIC_CONFIG, SOIL_METRIC_GROUPS, getSoilMetricLevel, type SoilSampleMetricKey } from '../services/soilMetrics';
 
 export { SOIL_LEVEL_COLOR, type SoilLevel };
 
-interface SoilMetricThreshold {
-  max: number;
-  level: SoilLevel;
-}
-
-interface SoilMetricConfig {
-  label: string;
-  unit: string;
-  /** Kasvavas järjekorras lävendid - esimene, mille "max" ületab väärtuse, määrab värvi.
-   *  Puudub "vanus" näitajal, kus värv arvutatakse pidevalt (vt AGE_MAX_YEARS / getSoilMetricColor). */
-  thresholds?: SoilMetricThreshold[];
-}
-
 // Proovi vanuse (aastates) juures, millest alates värv on täielikult punane.
 export const AGE_MAX_YEARS = 5;
-
-// Agronoomiliselt tavapärased lävendid (punane = probleemne/madal, roheline = hea).
-// Lubjatarbe puhul on loogika ümber pööratud (kõrge väärtus = probleem).
-export const SOIL_METRIC_CONFIG: Record<SoilSampleMetricKey, SoilMetricConfig> = {
-  ph: {
-    label: 'pH (mullareaktsioon)',
-    unit: '',
-    thresholds: [
-      { max: 5.5, level: 'bad' },
-      { max: 6.5, level: 'warn' },
-      { max: Infinity, level: 'good' }
-    ]
-  },
-  phosphorus: {
-    label: 'Fosfor (P)',
-    unit: 'mg/kg',
-    thresholds: [
-      { max: 40, level: 'bad' },
-      { max: 80, level: 'warn' },
-      { max: Infinity, level: 'good' }
-    ]
-  },
-  potassium: {
-    label: 'Kaalium (K)',
-    unit: 'mg/kg',
-    thresholds: [
-      { max: 60, level: 'bad' },
-      { max: 150, level: 'warn' },
-      { max: Infinity, level: 'good' }
-    ]
-  },
-  calcium: {
-    label: 'Kaltsium (Ca)',
-    unit: 'mg/kg',
-    thresholds: [
-      { max: 800, level: 'bad' },
-      { max: 1600, level: 'warn' },
-      { max: Infinity, level: 'good' }
-    ]
-  },
-  magnesium: {
-    label: 'Magneesium (Mg)',
-    unit: 'mg/kg',
-    thresholds: [
-      { max: 60, level: 'bad' },
-      { max: 120, level: 'warn' },
-      { max: Infinity, level: 'good' }
-    ]
-  },
-  organicCarbon: {
-    label: 'Orgaaniline süsinik (Corg)',
-    unit: '%',
-    thresholds: [
-      { max: 1, level: 'bad' },
-      { max: 2, level: 'warn' },
-      { max: Infinity, level: 'good' }
-    ]
-  },
-  limeRequirement: {
-    label: 'Lubjatarve',
-    unit: 't/ha',
-    thresholds: [
-      { max: 1, level: 'good' },
-      { max: 4, level: 'warn' },
-      { max: Infinity, level: 'bad' }
-    ]
-  },
-  age: {
-    label: 'Vanus',
-    unit: 'aastat'
-    // pidev üleminek roheliselt punasele, vt getSoilMetricColor
-  }
-};
 
 /**
  * Tagastab proovi vanuse (viimasest proovivõtust möödunud aastad) sujuva
@@ -169,13 +76,6 @@ function ageToColor(age: number): string {
 
   const toHex = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-}
-
-/** Näitaja tase lävendite järgi; vanus (pidev skaala) ja puuduv väärtus → 'none'. */
-export function getSoilMetricLevel(metric: SoilSampleMetricKey, value?: number | null): SoilLevel | 'none' {
-  if (value === undefined || value === null || isNaN(value) || metric === 'age') return 'none';
-  const threshold = (SOIL_METRIC_CONFIG[metric].thresholds || []).find((t) => value <= t.max);
-  return threshold ? threshold.level : 'none';
 }
 
 export function getSoilMetricColor(metric: SoilSampleMetricKey, value?: number | null): string {

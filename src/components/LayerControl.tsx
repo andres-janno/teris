@@ -14,7 +14,7 @@ import {
 import type { BaseMapLayerId, LayerVisibility } from '../types/map';
 import type { SoilSampleMetricKey } from '../types/soilSample';
 import type { EnrichedVehicle } from '../types/fleet';
-import { SOIL_METRIC_CONFIG, SOIL_LEVEL_COLOR, getSoilMetricColor, AGE_MAX_YEARS } from '../types/soilSample';
+import { SOIL_METRIC_CONFIG, SOIL_METRIC_GROUPS, SOIL_LEVEL_COLOR, getSoilMetricColor, AGE_MAX_YEARS } from '../types/soilSample';
 import { BASE_MAPS } from '../services/maaAmetLayers';
 import { Button, Card, CardButton, CheckboxField, RadioGroup, RadioField, clickOnActivationKey, SectionTitle, LegendItem, HelpHint, cn } from './ui';
 import { collapsedPanelButtonClass, loadingSpinnerInlineClass, mapPanelTitleClass } from './ui/variants';
@@ -230,8 +230,13 @@ export const LayerControl: React.FC<LayerControlProps> = ({
                       onValueChange={(v) => onSelectSoilMetric(v as SoilSampleMetricKey)}
                       aria-label="Mullaproovi näitaja"
                     >
-                      {(Object.keys(SOIL_METRIC_CONFIG) as SoilSampleMetricKey[]).map((key) => (
-                        <RadioField key={key} value={key} label={SOIL_METRIC_CONFIG[key].label} labelClassName="gap-1.5" />
+                      {SOIL_METRIC_GROUPS.map((g) => (
+                        <React.Fragment key={g.label}>
+                          <span className={LAYER_SUBTEXT}>{g.label}</span>
+                          {g.keys.map((key) => (
+                            <RadioField key={key} value={key} label={SOIL_METRIC_CONFIG[key].label} labelClassName="gap-1.5" />
+                          ))}
+                        </React.Fragment>
                       ))}
                     </RadioGroup>
 
