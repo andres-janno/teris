@@ -16,7 +16,7 @@ import type { SoilSampleMetricKey } from '../types/soilSample';
 import type { EnrichedVehicle } from '../types/fleet';
 import { SOIL_METRIC_CONFIG, SOIL_METRIC_GROUPS, SOIL_LEVEL_COLOR, getSoilMetricColor, AGE_MAX_YEARS } from '../types/soilSample';
 import { BASE_MAPS } from '../services/maaAmetLayers';
-import { Button, Card, CardButton, CheckboxField, RadioGroup, RadioField, clickOnActivationKey, SectionTitle, LegendItem, HelpHint, cn } from './ui';
+import { Button, Card, CardButton, CheckboxField, Select, clickOnActivationKey, SectionTitle, LegendItem, HelpHint, cn } from './ui';
 import { collapsedPanelButtonClass, loadingSpinnerInlineClass, mapPanelTitleClass } from './ui/variants';
 import { usePanelOpen } from '../lib/mapPrefs';
 
@@ -45,6 +45,9 @@ interface LayerControlProps {
 
 // Kihi alamvalikud (vana .layer-sub-options) ja alamtekst (.layer-subtext): kasutavad Põllud, Mullaproovid ja Põllutööd; preflighti pole, seega ülejäänud küljed nulli (muidu 3px katkendjoon)
 const LAYER_SUB_OPTIONS = 'flex flex-col gap-1.5 border-x-0 border-b-0 border-t border-dashed border-border px-2 pt-1.5 pb-2';
+const soilMetricOptions = SOIL_METRIC_GROUPS.flatMap((g) =>
+  g.keys.map((key) => ({ value: key, label: SOIL_METRIC_CONFIG[key].label, group: g.label }))
+);
 const LAYER_SUBTEXT = 'text-2xs leading-natural text-primary';
 // Masina rida: hõljumine, peidetud rada, aktiivne simulaator; hover-klassid selgelt, et olekud võidaksid (vana järjekord)
 const VEHICLE_ROW = 'flex items-center justify-between gap-1.5 rounded-sm border border-border bg-card px-1.5 py-1 transition-all duration-150 hover:border-primary/35 hover:bg-muted-hover';
@@ -222,25 +225,16 @@ export const LayerControl: React.FC<LayerControlProps> = ({
               {visibility.soilSamples && onSelectSoilMetric && (
                 <div className={LAYER_SUB_OPTIONS}>
                   <span className={LAYER_SUBTEXT}>{soilSampleCount} punkti kokku, {soilFieldCount} massiivil</span>
-                  <div className="flex items-center gap-1 rounded-sm border border-border bg-card p-0.5">
-                    <RadioGroup
-                      className="gap-1"
-                      orientation="vertical"
+                  <div className="flex flex-col gap-1.5 rounded-sm border border-border bg-card p-1.5">
+                    <Select
+                      size="sm"
                       value={soilMetric}
                       onValueChange={(v) => onSelectSoilMetric(v as SoilSampleMetricKey)}
+                      options={soilMetricOptions}
                       aria-label="Mullaproovi näitaja"
-                    >
-                      {SOIL_METRIC_GROUPS.map((g) => (
-                        <React.Fragment key={g.label}>
-                          <span className={LAYER_SUBTEXT}>{g.label}</span>
-                          {g.keys.map((key) => (
-                            <RadioField key={key} value={key} label={SOIL_METRIC_CONFIG[key].label} labelClassName="gap-1.5" />
-                          ))}
-                        </React.Fragment>
-                      ))}
-                    </RadioGroup>
+                    />
 
-                    <div className="mt-1.5 flex flex-col gap-1 border-t border-border pt-1.5">
+                    <div className="flex flex-col gap-1 border-t border-border pt-1.5">
                       {isAgeMetric ? (
                         <div className="mb-0.5 flex flex-col gap-0.5">
                           <div className="h-2 rounded-sm" style={{ backgroundImage: ageGradientCss }}></div>

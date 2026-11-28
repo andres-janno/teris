@@ -2,6 +2,8 @@
 
 import { SOIL_LEVEL_COLOR, UNDETERMINED_CROP_COLOR, type SoilLevel } from '../lib/dataColors';
 
+import { getSoilMetricLevel, type SoilSampleMetricKey } from '../services/soilMetrics';
+export { SOIL_METRIC_CONFIG, SOIL_METRIC_GROUPS, getSoilMetricLevel, type SoilSampleMetricKey } from '../services/soilMetrics';
 import type { SoilGeometry, SoilLab } from '../services/soilSampleFields';
 export type { SoilGeometry, SoilLab };
 
@@ -44,9 +46,6 @@ export interface SoilSample {
   textureClass?: string | null;
   labRatings?: Record<string, SoilLabRating> | null;
 }
-
-import { getSoilMetricLevel, type SoilSampleMetricKey } from '../services/soilMetrics';
-export { SOIL_METRIC_CONFIG, SOIL_METRIC_GROUPS, getSoilMetricLevel, type SoilSampleMetricKey } from '../services/soilMetrics';
 
 export { SOIL_LEVEL_COLOR, type SoilLevel };
 
