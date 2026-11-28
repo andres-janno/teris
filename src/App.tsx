@@ -37,6 +37,9 @@ import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
 import { api, setLicenseErrorHandler, isLicenseError } from './services/api';
 import { matchImportedFields } from './services/fieldIdentity';
+import { toSoilGeometry, geometryLatLngs } from './services/soilSampleFields';
+import { geometryLeavesField, fieldBounds } from './services/soilSampleGeometry';
+import type { Polygon, MultiPolygon } from 'geojson';
 import { LicenseBanner, SupportBanner } from './components/LicenseBanner';
 import { parseEtDate } from './services/dateFormat';
 import { DeferredMount } from './components/DeferredMount';
@@ -1106,7 +1109,9 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
     () => (editFieldId === null ? null : masterFields.find((f) => String(f.id) === String(editFieldId)) ?? null),
     [masterFields, editFieldId]
   );
-  const closeEditField = React.useCallback(() => setEditFieldId(null), []);
+  // Põllu aken avatakse pärast joonistamist uuesti samal proovil
+  const [reopenSoilSampleId, setReopenSoilSampleId] = useState<number | null>(null);
+  const closeEditField = React.useCallback(() => { setEditFieldId(null); setReopenSoilSampleId(null); }, []);
   // Kaardi kontekstimenüüst avatud kande dialoog
   const [entryDialog, setEntryDialog] = useState<{ fieldLabel: string; fieldAreaHa: number; work: FieldWork; entry: WorkEntry | null } | null>(null);
   const [workRefs, setWorkRefs] = useState<{ workTypes: WorkType[]; articles: Article[] } | null>(null);
@@ -1683,6 +1688,50 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
   const handleSoilSampleUpdated = React.useCallback((s: SoilSample) =>
     setSoilSamples((prev) => prev.map((x) => (x.id === s.id ? s : x))), []);
 
+  // Mullaproovi asukoha joonistamine kaardil (punkt või joon)
+  const [soilDraw, setSoilDraw] = useState<{
+    sample: SoilSample; fieldId: number | string; field: Polygon | MultiPolygon; points: [number, number][]; saving: boolean
+  } | null>(null);
+
+  const handleStartSoilDraw = (sample: SoilSample, fieldId: number | string, field: Polygon | MultiPolygon) => {
+    setEditFieldId(null);
+    setReopenSoilSampleId(null);
+    changeMainView('map');
+    setVisibility((prev) => ({ ...prev, fields: true, soilSamples: true }));
+    const bounds = fieldBounds(field);
+    setFocusedTarget({ coords: [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2], bounds });
+    setSoilDraw({ sample, fieldId, field, points: sample.geometry ? geometryLatLngs(sample.geometry) : [], saving: false });
+  };
+
+  const endSoilDraw = (reopen: boolean) => {
+    const d = soilDraw;
+    setSoilDraw(null);
+    if (d && reopen) { setEditFieldId(Number(d.fieldId)); setReopenSoilSampleId(d.sample.id); }
+  };
+
+  const handleSoilDrawFinish = async () => {
+    if (!soilDraw || soilDraw.points.length === 0 || soilDraw.saving) return;
+    setSoilDraw({ ...soilDraw, saving: true });
+    try {
+      const saved = await api.updateSoilSample(soilDraw.sample.id, { geometry: toSoilGeometry(soilDraw.points) });
+      handleSoilSampleUpdated(saved);
+      endSoilDraw(true);
+    } catch (err) {
+      console.error('Mullaproovi asukoha salvestamine ebaõnnestus:', err);
+      setSoilDraw((d) => (d ? { ...d, saving: false } : d));
+    }
+  };
+
+  // Esc tühistab joonistamise (proovi aken avaneb tagasi, asukoht jääb vanaks)
+  useEffect(() => {
+    if (!soilDraw) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !soilDraw.saving) endSoilDraw(true);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  });
+
   const handleSoilSamplesImported = async (samples: SoilSample[]) => {
     // Viga lendab modaalini, mis jääb lahti ja näitab teadet
     await api.importSoilSamples(samples);
@@ -1767,6 +1816,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
             soilSamples={soilSamples}
             weatherEnabled={hasModule(user, 'WEATHER')}
             onSoilSampleUpdated={handleSoilSampleUpdated}
+            onStartSoilDraw={handleStartSoilDraw}
           />
         </Suspense>
       )}
@@ -1958,6 +2008,16 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
           pois={pois}
           selectedPoi={selectedPoi}
           onSelectPoi={setSelectedPoi}
+          soilDraw={soilDraw ? {
+            sampleId: soilDraw.sample.id,
+            label: soilDraw.sample.sampleName ?? `Proov ${soilDraw.sample.sampleNumber}`,
+            points: soilDraw.points,
+            leavesField: soilDraw.points.length > 0 && geometryLeavesField(toSoilGeometry(soilDraw.points)!, soilDraw.field)
+          } : null}
+          onSoilDrawClick={(p) => setSoilDraw((d) => (d && !d.saving ? { ...d, points: [...d.points, p] } : d))}
+          onSoilDrawUndo={() => setSoilDraw((d) => (d && !d.saving ? { ...d, points: d.points.slice(0, -1) } : d))}
+          onSoilDrawFinish={handleSoilDrawFinish}
+          onSoilDrawCancel={() => endSoilDraw(true)}
           isAddPoiMode={isAddPoiMode}
           onMapClickAddPoi={handleMapClickAddPoi}
           onCancelAddPoi={handleCancelPickLocation}
@@ -2062,6 +2122,8 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
             soilSamples={soilSamples}
             weatherEnabled={hasModule(user, 'WEATHER')}
             onSoilSampleUpdated={handleSoilSampleUpdated}
+            onStartSoilDraw={handleStartSoilDraw}
+            initialSoilSampleId={reopenSoilSampleId}
           />
         </Suspense>
       )}

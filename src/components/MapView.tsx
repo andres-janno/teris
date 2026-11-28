@@ -20,7 +20,8 @@ import { api } from '../services/api';
 import { RADAR_RATE_SCALE } from '../services/radarScale';
 import { createSatelliteLayer, type ClipField, type SatelliteProductId } from '../services/satelliteLayer';
 import { SatellitePanel } from './SatellitePanel';
-import { Button, Card, ProgressBar, cn } from './ui';
+import { Badge, Button, Card, ProgressBar, cn } from './ui';
+import { geometryLatLngs, SOIL_LAB_LABEL } from '../services/soilSampleFields';
 
 const NO_VEHICLE_TRACKS: CultivationPass[] = [];
 
@@ -62,6 +63,12 @@ interface MapViewProps {
   selectedCropFilter?: string | null;
   vehicleFilter?: VehicleDisplayFilter;
   soilSamples?: SoilSample[];
+  // Mullaproovi asukoha joonistamine (punkt või joon)
+  soilDraw?: { sampleId: number; label: string; points: [number, number][]; leavesField: boolean } | null;
+  onSoilDrawClick?: (latLng: [number, number]) => void;
+  onSoilDrawUndo?: () => void;
+  onSoilDrawFinish?: () => void;
+  onSoilDrawCancel?: () => void;
   soilMetric?: SoilSampleMetricKey;
   satelliteProduct: SatelliteProductId;
   onSelectSatelliteProduct: (product: SatelliteProductId) => void;
@@ -96,6 +103,11 @@ export const MapView: React.FC<MapViewProps> = ({
   selectedCropFilter,
   vehicleFilter = 'active',
   soilSamples = [],
+  soilDraw = null,
+  onSoilDrawClick,
+  onSoilDrawUndo,
+  onSoilDrawFinish,
+  onSoilDrawCancel,
   soilMetric = 'ph',
   satelliteProduct,
   onSelectSatelliteProduct,
@@ -125,6 +137,12 @@ export const MapView: React.FC<MapViewProps> = ({
   // Kontekstimenüü käsitleja viitena, et põllukihti ei joonistataks iga renderduse järel uuesti
   const onFieldContextMenuRef = useRef(onFieldContextMenu);
   onFieldContextMenuRef.current = onFieldContextMenu;
+  // Joonistamise ajal lisab põllu klikk punkti, mitte ei ava põllu kasti
+  const soilDrawActiveRef = useRef(false);
+  soilDrawActiveRef.current = !!soilDraw;
+  const onSoilDrawClickRef = useRef(onSoilDrawClick);
+  onSoilDrawClickRef.current = onSoilDrawClick;
+  const soilDrawLayerRef = useRef<L.LayerGroup | null>(null);
   const fieldNumbersLayerRef = useRef<L.LayerGroup | null>(null);
   const vehiclesLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const cultivationLayerGroupRef = useRef<L.LayerGroup | null>(null);
@@ -236,6 +254,7 @@ export const MapView: React.FC<MapViewProps> = ({
     cultivationLayerGroupRef.current = L.layerGroup().addTo(map);
     poiLayerGroupRef.current = L.layerGroup().addTo(map);
     soilSampleLayerGroupRef.current = L.layerGroup().addTo(map);
+    soilDrawLayerRef.current = L.layerGroup().addTo(map);
 
     // Auto-fit all elements on initial load
     const initialBounds = getVisibleElementsBounds({
@@ -275,6 +294,10 @@ export const MapView: React.FC<MapViewProps> = ({
     if (!map) return;
 
     const handleMapClick = (e: L.LeafletMouseEvent) => {
+      if (soilDraw && onSoilDrawClick) {
+        onSoilDrawClick([e.latlng.lat, e.latlng.lng]);
+        return;
+      }
       if (isAddPoiMode) {
         onMapClickAddPoi([e.latlng.lat, e.latlng.lng]);
       }
@@ -284,7 +307,20 @@ export const MapView: React.FC<MapViewProps> = ({
     return () => {
       map.off('click', handleMapClick);
     };
-  }, [isAddPoiMode, onMapClickAddPoi]);
+  }, [isAddPoiMode, onMapClickAddPoi, soilDraw, onSoilDrawClick]);
+
+  // Joonistatava mullaproovi mustand
+  useEffect(() => {
+    const g = soilDrawLayerRef.current;
+    if (!g) return;
+    g.clearLayers();
+    if (!soilDraw) return;
+    if (soilDraw.points.length >= 2) {
+      L.polyline(soilDraw.points, { color: '#ffffff', weight: 8, opacity: 0.9 }).addTo(g);
+      L.polyline(soilDraw.points, { color: '#2563eb', weight: 4, dashArray: '6 6' }).addTo(g);
+    }
+    soilDraw.points.forEach((p) => L.circleMarker(p, { radius: 5, weight: 2, color: '#ffffff', fillColor: '#2563eb', fillOpacity: 1 }).addTo(g));
+  }, [soilDraw]);
 
   // 2. Handle Base Map & Cadastre WMS
   useEffect(() => {
@@ -407,11 +443,16 @@ export const MapView: React.FC<MapViewProps> = ({
         layer.on({
           click: (e) => {
             L.DomEvent.stopPropagation(e);
+            if (soilDrawActiveRef.current) {
+              const ll = (e as L.LeafletMouseEvent).latlng;
+              if (ll) onSoilDrawClickRef.current?.([ll.lat, ll.lng]);
+              return;
+            }
             fieldClickLatLngRef.current = (e as L.LeafletMouseEvent).latlng ?? null;
             onSelectField(feature);
           },
           contextmenu: (e: L.LeafletMouseEvent) => {
-            if (!onFieldContextMenuRef.current) return;
+            if (!onFieldContextMenuRef.current || soilDrawActiveRef.current) return;
             L.DomEvent.stopPropagation(e);
             L.DomEvent.preventDefault(e.originalEvent);
             onFieldContextMenuRef.current(feature, { x: e.originalEvent.clientX, y: e.originalEvent.clientY });
@@ -818,11 +859,13 @@ export const MapView: React.FC<MapViewProps> = ({
     const config = SOIL_METRIC_CONFIG[soilMetric];
 
     latestSoilSamples.forEach((sample) => {
-      if (sample.geometry?.type !== 'Point') return;
+      if (!sample.geometry) return; // asukohata proov on ainult põllu keskmises
+      if (soilDraw && sample.id === soilDraw.sampleId) return;
+      const latLngs = geometryLatLngs(sample.geometry);
       const value = getSoilMetricValue(sample, soilMetric);
       const color = getSoilMetricColor(soilMetric, value);
       const fieldMatch = fields.features.find((f) => f.properties.fieldCode === sample.fieldCode);
-      const fieldName = fieldMatch ? fieldMatch.properties.name : `Massiiv ${sample.fieldCode}`;
+      const fieldName = fieldMatch ? fieldMatch.properties.name : `Põld ${sample.fieldCode}`;
 
       const siblingCount = (latestByFieldCode.get(sample.fieldCode)?.length || 1) - 1;
       const priorYears = Array.from(new Set(
@@ -831,18 +874,17 @@ export const MapView: React.FC<MapViewProps> = ({
           .map((s) => s.year)
       )).sort((a, b) => a - b);
 
-      const marker = L.circleMarker([sample.geometry.coordinates[1], sample.geometry.coordinates[0]], {
-        radius: 8,
-        weight: 2,
-        color: '#ffffff',
-        fillColor: color,
-        fillOpacity: 0.9
-      });
+      const layer = sample.geometry.type === 'Point'
+        ? L.circleMarker(latLngs[0], { radius: 8, weight: 2, color: '#ffffff', fillColor: color, fillOpacity: 0.9 })
+        : L.featureGroup([
+            L.polyline(latLngs, { color: '#ffffff', weight: 9, opacity: 0.9 }),
+            L.polyline(latLngs, { color, weight: 5, opacity: 1 })
+          ]);
 
-      marker.bindTooltip(`
+      layer.bindTooltip(`
         <div class="soil-popup-content">
           <h4>${fieldName}</h4>
-          <p class="poi-desc">Proov ${sample.sampleNumber} &bull; ${sample.year}</p>
+          <p class="poi-desc">${sample.sampleName ?? `Proov ${sample.sampleNumber}`} &bull; ${SOIL_LAB_LABEL[sample.lab]} ${sample.year}</p>
           <div class="popup-row"><span>${config.label}:</span> <strong>${value ?? '-'} ${config.unit}</strong></div>
           <div class="popup-row"><span>pH:</span> <strong>${sample.ph ?? '-'}</strong></div>
           <div class="popup-row"><span>P:</span> <strong>${sample.phosphorus ?? '-'} mg/kg</strong></div>
@@ -851,7 +893,7 @@ export const MapView: React.FC<MapViewProps> = ({
           <div class="popup-row"><span>Mg:</span> <strong>${sample.magnesium ?? '-'} mg/kg</strong></div>
           <div class="popup-row"><span>Corg:</span> <strong>${sample.organicCarbon ?? '-'} %</strong></div>
           <div class="popup-row"><span>Lubjatarve:</span> <strong>${sample.limeRequirement ?? '-'} t/ha</strong></div>
-          ${siblingCount > 0 ? `<div class="popup-note">Sellel massiivil veel ${siblingCount} proovipunkti ${sample.year}. aastal</div>` : ''}
+          ${siblingCount > 0 ? `<div class="popup-note">Sellel põllul veel ${siblingCount} proovi ${sample.year}. aastal</div>` : ''}
           ${priorYears.length > 0 ? `<div class="popup-note">Varasemad proovivõtu aastad: ${priorYears.join(', ')}</div>` : ''}
         </div>
       `, {
@@ -860,9 +902,9 @@ export const MapView: React.FC<MapViewProps> = ({
         className: 'custom-field-tooltip'
       });
 
-      marker.addTo(layerGroup);
+      layer.addTo(layerGroup);
     });
-  }, [latestSoilSamples, latestByFieldCode, soilSamples, visibility.soilSamples, soilMetric, fields]);
+  }, [latestSoilSamples, latestByFieldCode, soilSamples, visibility.soilSamples, soilMetric, fields, soilDraw]);
 
   // 7. Handle Camera Pan/Zoom Focus
   useEffect(() => {
@@ -985,12 +1027,12 @@ export const MapView: React.FC<MapViewProps> = ({
     prevAutoFitVisibilityRef.current = visibility;
     prevAddPoiModeRef.current = isAddPoiMode;
     if (!visibility.cultivation) pendingTracksFitRef.current = false;
-    if (isAddPoiMode || wasPickMode) return;
+    if (isAddPoiMode || wasPickMode || soilDraw) return;
     const changed = AUTO_FIT_LAYERS.filter((k) => prev[k] !== visibility[k]);
     if (!changed.length) return;
     if (changed.includes('cultivation') && visibility.cultivation) pendingTracksFitRef.current = true;
     handleFitAllBounds();
-  }, [visibility, isAddPoiMode, handleFitAllBounds]);
+  }, [visibility, isAddPoiMode, soilDraw, handleFitAllBounds]);
 
   useEffect(() => {
     if (!pendingTracksFitRef.current || !vehicleTracks.length) return;
@@ -1059,7 +1101,7 @@ export const MapView: React.FC<MapViewProps> = ({
       )}
       <div
         ref={mapContainerRef}
-        className={cn('leaflet-map-container h-full w-full', isAddPoiMode && 'cursor-crosshair')}
+        className={cn('leaflet-map-container h-full w-full', (isAddPoiMode || soilDraw) && 'cursor-crosshair')}
       />
 
       {/* Floating coordinates bar */}
@@ -1114,6 +1156,16 @@ export const MapView: React.FC<MapViewProps> = ({
           host={satellitePanelHost}
           loaded={satelliteLoaded === `${satelliteProduct}|${satelliteDate}`}
         />
+      )}
+
+      {soilDraw && (
+        <Card variant="floating" padding="sm" className="absolute top-4 left-1/2 z-900 flex -translate-x-1/2 flex-wrap items-center gap-3 text-base font-medium leading-natural">
+          <span>{soilDraw.label}: klõpsa joone punktid ({soilDraw.points.length})</span>
+          {soilDraw.leavesField && <Badge>väljub põllu piiridest</Badge>}
+          <Button type="button" size="sm" variant="ghost" onClick={onSoilDrawUndo} disabled={soilDraw.points.length === 0}>Võta tagasi</Button>
+          <Button type="button" size="sm" variant="primary" onClick={onSoilDrawFinish} disabled={soilDraw.points.length === 0}>Valmis</Button>
+          <Button type="button" size="sm" onClick={onSoilDrawCancel} title="Tühista (Esc)">Tühista</Button>
+        </Card>
       )}
 
       {/* Add POI Banner */}
