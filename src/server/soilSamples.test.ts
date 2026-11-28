@@ -19,9 +19,10 @@ describe('mullaproovi import', () => {
     expect(create.sampleNumber).toBe('KEV1-371/01');
     expect('labRatings' in update).toBe(false);
   });
-  it('PMK: punkt kirjutatakse üle; tundmatu labor → PMK', () => {
-    const { update } = buildSoilSampleUpsert({ ...yara, lab: 'XX', geometry: { type: 'Point', coordinates: [25.9, 58.1] } });
-    expect(update.geometry).toEqual({ type: 'Point', coordinates: [25.9, 58.1] });
+  it('PMK: update ei sisalda asukohta, create sisaldab punkti; tundmatu labor → PMK', () => {
+    const { update, create } = buildSoilSampleUpsert({ ...yara, lab: 'XX', geometry: { type: 'Point', coordinates: [25.9, 58.1] } });
+    expect('geometry' in update).toBe(false);
+    expect(create.geometry).toEqual({ type: 'Point', coordinates: [25.9, 58.1] });
     expect(update.lab).toBe('PMK');
   });
   it('puuduv proovinumber või põllu number → viga', () => {
@@ -31,6 +32,12 @@ describe('mullaproovi import', () => {
 });
 
 describe('mullaproovi muutmine', () => {
+  it('vigane keha lükatakse tagasi', () => {
+    for (const b of [null, [], 'x', 5]) expect(parseSoilSamplePatch(b as any)).toEqual({ error: 'Vigane päring' });
+  });
+  it('vigane import rida viskab vea', () => {
+    for (const r of [null, [], 'x']) expect(() => buildSoilSampleUpsert(r as any)).toThrow('Vigane mullaproovi rida');
+  });
   it('geometry null eemaldab, vigane lükatakse tagasi', () => {
     expect(parseSoilSamplePatch({ geometry: null })).toEqual({ data: { geometry: Prisma.DbNull } });
     expect(parseSoilSamplePatch({ geometry: { type: 'Polygon' } })).toEqual({ error: 'Vigane asukoht' });

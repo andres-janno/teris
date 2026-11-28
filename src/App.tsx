@@ -1719,6 +1719,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
     } catch (err) {
       console.error('Mullaproovi asukoha salvestamine ebaõnnestus:', err);
       setSoilDraw((d) => (d ? { ...d, saving: false } : d));
+      alertDialog(`Mullaproovi asukoha salvestamine ebaõnnestus: ${err instanceof Error ? err.message : 'tundmatu viga'}`);
     }
   };
 
@@ -2012,7 +2013,8 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
             sampleId: soilDraw.sample.id,
             label: soilDraw.sample.sampleName ?? `Proov ${soilDraw.sample.sampleNumber}`,
             points: soilDraw.points,
-            leavesField: soilDraw.points.length > 0 && geometryLeavesField(toSoilGeometry(soilDraw.points)!, soilDraw.field)
+            leavesField: soilDraw.points.length > 0 && geometryLeavesField(toSoilGeometry(soilDraw.points)!, soilDraw.field),
+            saving: soilDraw.saving
           } : null}
           onSoilDrawClick={(p) => setSoilDraw((d) => (d && !d.saving ? { ...d, points: [...d.points, p] } : d))}
           onSoilDrawUndo={() => setSoilDraw((d) => (d && !d.saving ? { ...d, points: d.points.slice(0, -1) } : d))}

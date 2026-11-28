@@ -22,6 +22,7 @@ import { createSatelliteLayer, type ClipField, type SatelliteProductId } from '.
 import { SatellitePanel } from './SatellitePanel';
 import { Badge, Button, Card, ProgressBar, cn } from './ui';
 import { geometryLatLngs, SOIL_LAB_LABEL } from '../services/soilSampleFields';
+import { escapeHtml } from '../lib/escapeHtml';
 
 const NO_VEHICLE_TRACKS: CultivationPass[] = [];
 
@@ -34,9 +35,6 @@ const ESTONIA_BOUNDS = L.latLngBounds([57.5, 21.7], [59.75, 28.25]);
 const SATELLITE_LOAD_TIMEOUT_MS = 10_000;
 // Põllu- ja massiivinumbreid näidatakse alates sellest suurendusest (väiksemal kattuksid need üksteisega)
 const FIELD_NUMBER_MIN_ZOOM = 12;
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 interface MapViewProps {
   visibility: LayerVisibility;
@@ -64,7 +62,7 @@ interface MapViewProps {
   vehicleFilter?: VehicleDisplayFilter;
   soilSamples?: SoilSample[];
   // Mullaproovi asukoha joonistamine (punkt või joon)
-  soilDraw?: { sampleId: number; label: string; points: [number, number][]; leavesField: boolean } | null;
+  soilDraw?: { sampleId: number; label: string; points: [number, number][]; leavesField: boolean; saving?: boolean } | null;
   onSoilDrawClick?: (latLng: [number, number]) => void;
   onSoilDrawUndo?: () => void;
   onSoilDrawFinish?: () => void;
@@ -138,6 +136,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const onFieldContextMenuRef = useRef(onFieldContextMenu);
   onFieldContextMenuRef.current = onFieldContextMenu;
   // Joonistamise ajal lisab põllu klikk punkti, mitte ei ava põllu kasti
+  const soilDrawSampleId = soilDraw?.sampleId;
   const soilDrawActiveRef = useRef(false);
   soilDrawActiveRef.current = !!soilDraw;
   const onSoilDrawClickRef = useRef(onSoilDrawClick);
@@ -860,7 +859,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
     latestSoilSamples.forEach((sample) => {
       if (!sample.geometry) return; // asukohata proov on ainult põllu keskmises
-      if (soilDraw && sample.id === soilDraw.sampleId) return;
+      if (soilDrawSampleId !== undefined && sample.id === soilDrawSampleId) return;
       const latLngs = geometryLatLngs(sample.geometry);
       const value = getSoilMetricValue(sample, soilMetric);
       const color = getSoilMetricColor(soilMetric, value);
@@ -883,9 +882,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
       layer.bindTooltip(`
         <div class="soil-popup-content">
-          <h4>${fieldName}</h4>
-          <p class="poi-desc">${sample.sampleName ?? `Proov ${sample.sampleNumber}`} &bull; ${SOIL_LAB_LABEL[sample.lab]} ${sample.year}</p>
-          <div class="popup-row"><span>${config.label}:</span> <strong>${value ?? '-'} ${config.unit}</strong></div>
+          <h4>${escapeHtml(fieldName)}</h4>
+          <p class="poi-desc">${escapeHtml(sample.sampleName ?? `Proov ${sample.sampleNumber}`)} &bull; ${escapeHtml(SOIL_LAB_LABEL[sample.lab])} ${sample.year}</p>
+          <div class="popup-row"><span>${escapeHtml(config.label)}:</span> <strong>${value ?? '-'} ${escapeHtml(config.unit)}</strong></div>
           <div class="popup-row"><span>pH:</span> <strong>${sample.ph ?? '-'}</strong></div>
           <div class="popup-row"><span>P:</span> <strong>${sample.phosphorus ?? '-'} mg/kg</strong></div>
           <div class="popup-row"><span>K:</span> <strong>${sample.potassium ?? '-'} mg/kg</strong></div>
@@ -904,7 +903,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
       layer.addTo(layerGroup);
     });
-  }, [latestSoilSamples, latestByFieldCode, soilSamples, visibility.soilSamples, soilMetric, fields, soilDraw]);
+  }, [latestSoilSamples, latestByFieldCode, soilSamples, visibility.soilSamples, soilMetric, fields, soilDrawSampleId]);
 
   // 7. Handle Camera Pan/Zoom Focus
   useEffect(() => {
@@ -1163,8 +1162,8 @@ export const MapView: React.FC<MapViewProps> = ({
           <span>{soilDraw.label}: klõpsa joone punktid ({soilDraw.points.length})</span>
           {soilDraw.leavesField && <Badge>väljub põllu piiridest</Badge>}
           <Button type="button" size="sm" variant="ghost" onClick={onSoilDrawUndo} disabled={soilDraw.points.length === 0}>Võta tagasi</Button>
-          <Button type="button" size="sm" variant="primary" onClick={onSoilDrawFinish} disabled={soilDraw.points.length === 0}>Valmis</Button>
-          <Button type="button" size="sm" onClick={onSoilDrawCancel} title="Tühista (Esc)">Tühista</Button>
+          <Button type="button" size="sm" variant="primary" onClick={onSoilDrawFinish} disabled={soilDraw.points.length === 0 || soilDraw.saving}>Valmis</Button>
+          <Button type="button" size="sm" onClick={onSoilDrawCancel} disabled={soilDraw.saving} title="Tühista (Esc)">Tühista</Button>
         </Card>
       )}
 

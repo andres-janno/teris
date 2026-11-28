@@ -14,8 +14,9 @@ export function soilSampleDto(row: SoilSampleRow) {
   return { ...rest, sampledAt: sampledAt ? sampledAt.toISOString().slice(0, 10) : null };
 }
 
-/** Impordi rida → Prisma upsert'i update/create. Null asukoht/kuupäev ei kirjuta olemasolevat üle; labRatings jääb puutumata. */
+/** Impordi rida → Prisma upsert'i update/create. Asukohta seab ainult create (failist või tühi); kordusimport ei kirjuta olemasolevat asukohta kunagi üle. Null kuupäev ei kirjuta üle; labRatings jääb puutumata. */
 export function buildSoilSampleUpsert(s: Record<string, unknown>) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('Vigane mullaproovi rida');
   const sampleNumber = strOrNull(s.sampleNumber);
   const fieldCode = strOrNull(s.fieldCode);
   const year = Number(s.year);
@@ -34,7 +35,7 @@ export function buildSoilSampleUpsert(s: Record<string, unknown>) {
   const geometry = isSoilGeometry(s.geometry) ? (s.geometry as Prisma.InputJsonValue) : null;
   const sampledAt = isoDateOrNull(s.sampledAt);
   return {
-    update: { ...common, ...(geometry ? { geometry } : {}), ...(sampledAt ? { sampledAt: toDbDate(sampledAt) } : {}) },
+    update: { ...common, ...(sampledAt ? { sampledAt: toDbDate(sampledAt) } : {}) },
     create: { sampleNumber, ...common, geometry: geometry ?? Prisma.DbNull, sampledAt: sampledAt ? toDbDate(sampledAt) : null }
   };
 }
@@ -42,6 +43,7 @@ export function buildSoilSampleUpsert(s: Record<string, unknown>) {
 /** PATCH keha: geometry (GeoJSON | null) ja/või sampledAt ('YYYY-MM-DD' | null). */
 export function parseSoilSamplePatch(body: Record<string, unknown>):
   { data: Prisma.SoilSampleUpdateInput } | { error: string } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'Vigane päring' };
   const data: Prisma.SoilSampleUpdateInput = {};
   if ('geometry' in body) {
     if (body.geometry === null) data.geometry = Prisma.DbNull;
