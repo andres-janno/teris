@@ -19,6 +19,8 @@ import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMe
 import { TerisLogo } from './TerisLogo';
 import { UserMenu } from './UserMenu';
 import { OperatorSelector } from './OperatorSelector';
+import { QuickPhotoButton } from './attachments/QuickPhotoButton';
+import type { MasterField } from '../types/field';
 import type { FarmingSeason } from '../types/season';
 import type { RelatedParty } from '../types/party';
 import type { AuthUser } from '../types/auth';
@@ -78,6 +80,7 @@ interface HeaderProps {
   guideOpen?: boolean;
   onOpenReleaseNotes?: () => void;
   hasUnreadReleaseNotes?: boolean;
+  masterFields?: MasterField[]; // kiirpildistamise põllu tuvastuseks
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -99,7 +102,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenGuide,
   guideOpen = false,
   onOpenReleaseNotes,
-  hasUnreadReleaseNotes = false
+  hasUnreadReleaseNotes = false,
+  masterFields = []
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const visibleNavItems = NAV_ITEMS.filter((item) => item.view !== 'weather' || showWeather);
@@ -176,6 +180,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-2.5">
+        {currentUser && <QuickPhotoButton fields={masterFields} />}
         {onOperatorFilterChange && (
           <OperatorSelector parties={parties} selected={operatorFilter} onChange={onOperatorFilterChange} />
         )}

@@ -969,6 +969,11 @@ export const api = {
   },
 
 
+  /** Kiirpildistamine: hooaja tänane „Seire“ kanne (leiab või loob); tagastab kande id. */
+  async quickMonitoringEntry(fieldSeasonId: number, date: string): Promise<{ entryId: string }> {
+    return jsonOrThrow(await apiFetch('/api/field-works/quick-monitoring', jsonInit('POST', { fieldSeasonId, date })), 'Seire kande loomine ebaõnnestus');
+  },
+
   async updateFieldWork(id: string, data: FieldWorkPlanInput & { status?: 'DONE' | 'REOPEN' }): Promise<void> {
     await jsonOrThrow(await apiFetch(`/api/field-works/${encodeURIComponent(id)}`, jsonInit('PATCH', data)), 'Töö muutmine ebaõnnestus');
   },

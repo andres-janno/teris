@@ -294,7 +294,7 @@ const MUTATING_ROUTES: Array<[string, string]> = [
   ['POST', '/api/soil-samples/import'], ['PATCH', '/api/soil-samples/1'], ['POST', '/api/field-book/import'],
   ['POST', '/api/work-types'], ['DELETE', '/api/work-types/x1'],
   ['POST', '/api/articles'], ['POST', '/api/articles/x1/merge'], ['DELETE', '/api/articles/x1'],
-  ['POST', '/api/field-works'], ['POST', '/api/field-works/clear'],
+  ['POST', '/api/field-works'], ['POST', '/api/field-works/clear'], ['POST', '/api/field-works/quick-monitoring'],
   ['PATCH', '/api/field-works/x1'], ['DELETE', '/api/field-works/x1'],
   ['POST', '/api/work-entries'], ['PUT', '/api/work-entries/x1'], ['DELETE', '/api/work-entries/x1'],
   ['PATCH', '/api/finance/entries/x1'],

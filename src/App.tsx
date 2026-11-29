@@ -1821,6 +1821,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
       <LicenseBanner user={user} />
       {/* Top Header */}
       <Header 
+        masterFields={masterFields}
         parties={parties}
         operatorFilter={operatorFilter}
         onOperatorFilterChange={setOperatorFilter}

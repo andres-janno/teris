@@ -28,6 +28,7 @@ import { articleFieldRules, sanitizeArticleFields, SERVICE_TIME_KINDS } from '..
 import { articleLineError, loadEntryArticles, ensureDefaultServices } from './entryArticles.ts';
 import { type PriaAttrs, nameKey } from '../services/pria.ts';
 import { workTypeDisplayName } from '../services/workTypeName.ts';
+import { decideMonitoring } from '../services/quickMonitoring.ts';
 import { boardWorkDate, isExactAutumnText } from '../services/fieldWorksBoardColumns.ts';
 
 const PHASES = ['PREPARATION', 'SOWING', 'CARE', 'HARVEST'] as const;
@@ -839,6 +840,57 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       include: FIELD_WORK_INCLUDE
     });
     json(res, fieldWorkDto(saved, canSeeFinance(req)));
+    return true;
+  }
+  // Kiirpildistamine: hooaja tänane „Seire“ kanne (leiab olemasoleva või loob töö ja/või kande); lõpetatud tööd ei avata
+  if (pathname === '/api/field-works/quick-monitoring' && method === 'POST') {
+    const b = await parseBody(req, MAX_BODY_BYTES);
+    const fieldSeasonId = int(b?.fieldSeasonId);
+    const date = dateOnly(b?.date);
+    if (fieldSeasonId === null || !date) {
+      json(res, { error: 'Põld ja kuupäev on kohustuslikud' }, 400);
+      return true;
+    }
+    const today = isoDate(date) as string;
+    const workType = await prisma.workType.findFirst({
+      where: { OR: [{ name: { equals: 'Seire', mode: 'insensitive' } }, { shortName: { equals: 'Seire', mode: 'insensitive' } }] },
+      orderBy: [{ isActive: 'desc' }, { sortOrder: 'asc' }]
+    });
+    if (!workType) {
+      json(res, { error: 'Tööliiki „Seire“ pole registris' }, 400);
+      return true;
+    }
+    if (!(await prisma.fieldSeason.findUnique({ where: { id: fieldSeasonId }, select: { id: true } }))) {
+      json(res, { error: 'Põllu hooaega ei leitud' }, 404);
+      return true;
+    }
+    const entryId = await tenantTransaction(async (tx) => {
+      const works = await tx.fieldWork.findMany({
+        where: { fieldSeasonId, workTypeId: workType.id },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true, status: true, entries: { select: { id: true, date: true } } }
+      });
+      const decision = decideMonitoring(
+        works.map((w) => ({ id: w.id, status: w.status, entries: w.entries.map((e) => ({ id: e.id, date: isoDate(e.date) as string })) })),
+        today
+      );
+      if (decision.kind === 'useEntry') return decision.entryId;
+      let workId: string;
+      if (decision.kind === 'addEntry') {
+        workId = decision.workId;
+      } else {
+        const last = await tx.fieldWork.findFirst({ where: { fieldSeasonId }, orderBy: { sortOrder: 'desc' }, select: { sortOrder: true } });
+        workId = (await tx.fieldWork.create({
+          data: { fieldSeasonId, workTypeId: workType.id, phase: workType.phase, sortOrder: (last?.sortOrder ?? -1) + 1, plannedCount: 1 } as Prisma.FieldWorkUncheckedCreateInput
+        })).id;
+      }
+      const created = await tx.workEntry.create({
+        data: { date, fieldWorkId: workId, createdById: userId, warehouseId: await resolveEntryWarehouseId(tx, null, null) }
+      });
+      await syncFieldWorkStatus(workId, false, userId, tx);
+      return created.id;
+    });
+    json(res, { entryId });
     return true;
   }
   if (pathname === '/api/field-works/clear' && method === 'POST') {
