@@ -338,6 +338,7 @@ const toStored = (l: any): StoredLine => ({
 // Päringute käsitleja
 // ---------------------------------------------------------------------------
 
+const QUICK_MONITORING_LOCK = 7101; // pg_advisory_xact_lock esimene võti (kiirseire)
 const DONE_WORK_ERROR = 'Töö on lõpetatud. Muutmiseks ava töö uuesti.';
 
 export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse, pathname: string, method: string, url: URL): Promise<boolean> {
@@ -865,6 +866,8 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       return true;
     }
     const entryId = await tenantTransaction(async (tx) => {
+      // Samaaegsed salvestused sama hooaja peal järjestatakse: muidu tekiks kaks tööd või kaks tänast kannet
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUICK_MONITORING_LOCK}::int, ${fieldSeasonId}::int)`;
       const works = await tx.fieldWork.findMany({
         where: { fieldSeasonId, workTypeId: workType.id },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],

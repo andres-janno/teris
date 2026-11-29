@@ -56,12 +56,17 @@ export const QuickPhotoDialog: React.FC<Props> = ({ photo, fields, initialTarget
   const [error, setError] = useState<string | null>(null);
   // Pärast õnnestunud üleslaadimist ei laadi kordus faili uuesti (muidu tekiks duplikaat)
   const uploadedId = useRef<string | null>(null);
+  const entryIdRef = useRef<string | null>(null);
   const descriptionSaved = useRef(false);
   const [locked, setLocked] = useState(false); // ref-i peegel renderduseks: pärast üleslaadimist sihtkohta enam ei muuda
   const [descLocked, setDescLocked] = useState(false);
 
-  const previewUrl = useMemo(() => URL.createObjectURL(photo.thumb ?? photo.file), [photo]);
-  useEffect(() => () => URL.revokeObjectURL(previewUrl), [previewUrl]);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(photo.thumb ?? photo.file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,8 +116,12 @@ export const QuickPhotoDialog: React.FC<Props> = ({ photo, fields, initialTarget
       if (!uploadedId.current) {
         let owner: AttachmentOwnerRef;
         if (target.kind === 'monitoring') {
-          const { entryId } = await api.quickMonitoringEntry(target.fieldSeasonId, todayTallinn());
-          owner = { type: 'workEntry', id: entryId };
+          // Kanne luuakse ainult korra: kordus kasutab sama id-d ja põldu enam muuta ei saa
+          if (!entryIdRef.current) {
+            entryIdRef.current = (await api.quickMonitoringEntry(target.fieldSeasonId, todayTallinn())).entryId;
+            setLocked(true);
+          }
+          owner = { type: 'workEntry', id: entryIdRef.current };
         } else {
           owner = { type: target.kind, id: target.id };
         }
@@ -145,7 +154,9 @@ export const QuickPhotoDialog: React.FC<Props> = ({ photo, fields, initialTarget
         <DialogHeader title="Kuhu pilt lisada?" showClose={!busy} />
         <DialogBody>
           <div className="flex items-start gap-3">
-            <img src={previewUrl} alt="Tehtud pilt" className="size-24 shrink-0 rounded-md border border-border object-cover" />
+            {previewUrl
+              ? <img src={previewUrl} alt="Tehtud pilt" className="size-24 shrink-0 rounded-md border border-border object-cover" />
+              : <div className="size-24 shrink-0 rounded-md border border-border bg-muted" />}
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="text-xs text-muted-foreground">
                 Tehtud: <span className="tabular-nums text-foreground">{formatDateTimeTallinn(photo.takenAt)}</span>

@@ -99,6 +99,18 @@ describe('POST /api/field-works/quick-monitoring', () => {
   });
 });
 
+describe('samaaegsed päringud', () => {
+  it('kaks samaaegset salvestust annavad ühe töö ja ühe kande', async () => {
+    const field = await run(() => prisma.field.create({ data: { num: '2', name: 'Võistluspõld', fieldCode: 'T-2' } }));
+    const fs = await run(() => prisma.fieldSeason.create({ data: { fieldId: field.id, year: 2026, areaHa: 1, crop: 'test', geometry: {} } }));
+    const results = await Promise.all([1, 2, 3, 4].map(() => post({ fieldSeasonId: fs.id, date: TODAY })));
+    expect(new Set(results.map((r) => r.json.entryId)).size).toBe(1);
+    const works = await run(() => prisma.fieldWork.findMany({ where: { fieldSeasonId: fs.id }, include: { entries: true } }));
+    expect(works).toHaveLength(1);
+    expect(works[0].entries).toHaveLength(1);
+  });
+});
+
 describe('litsents ja tugivaade', () => {
   const state = { modules: ['FIELDS'], readOnly: true } as any;
   it('lugemisrežiimis ja tugivaates on lõpp-punkt keelatud', () => {
