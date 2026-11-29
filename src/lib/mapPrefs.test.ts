@@ -5,7 +5,7 @@ import { applyModuleLimits, parseCollapsedPanels, restoreLayerVisibility, restor
 
 const DEFAULTS: LayerVisibility = {
   baseMap: 'maaamet-pohikaart', cadastre: false, fields: true, vehicles: false, cultivation: false, poi: false,
-  fieldLabels: false, blockLabels: false, swathTrails: true, soilSamples: false, photos: false, weatherRadar: false, satellite: false
+  fieldLabels: false, blockLabels: false, swathTrails: true, soilSamples: false, photos: false, photosMonitoring: true, photosFleet: false, weatherRadar: false, satellite: false
 };
 const BASE_MAPS = ['maaamet-pohikaart', 'maaamet-foto'];
 const restore = (saved: string | null) => restoreLayerVisibility(saved, DEFAULTS, BASE_MAPS);
@@ -97,5 +97,12 @@ describe('parseCollapsedPanels', () => {
     expect(parseCollapsedPanels('{katki')).toEqual({});
     expect(parseCollapsedPanels('[true]')).toEqual({});
     expect(parseCollapsedPanels('null')).toEqual({});
+  });
+});
+
+describe('pildipanga alamvalikud', () => {
+  it('taastuvad mälust, puudumisel vaikimisi seire sees ja tehnika väljas', () => {
+    expect(restore(JSON.stringify({ photosFleet: true, photosMonitoring: false }))).toMatchObject({ photosFleet: true, photosMonitoring: false });
+    expect(restore(JSON.stringify({ photos: true }))).toMatchObject({ photosMonitoring: true, photosFleet: false });
   });
 });

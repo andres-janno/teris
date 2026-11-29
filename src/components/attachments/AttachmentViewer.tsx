@@ -73,7 +73,7 @@ export const AttachmentViewer: React.FC<ViewerProps> = ({ items, startId, onClos
     if (!(await confirmDialog('Kaardile minnes sulgub see aken. Salvestamata muudatused lähevad kaotsi. Kas jätkan?', { confirmLabel: 'Näita kaardil' }))) return;
     const [lng, lat] = current.location.coordinates;
     onClose();
-    requestShowOnMap({ lat, lng, takenAt: current.takenAt });
+    requestShowOnMap({ lat, lng, takenAt: current.takenAt, ownerType: current.ownerType });
   };
 
   const remove = async () => {

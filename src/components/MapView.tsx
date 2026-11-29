@@ -40,7 +40,7 @@ const photoIcon = (count: number): L.DivIcon => L.divIcon({
 });
 
 // Kihid, mille sisse/välja lülitamisel kaart mahutatakse nähtavatele elementidele
-const AUTO_FIT_LAYERS = ['fields', 'cultivation', 'soilSamples', 'vehicles', 'poi', 'photos'] as const;
+const AUTO_FIT_LAYERS = ['fields', 'cultivation', 'soilSamples', 'vehicles', 'poi', 'photos', 'photosMonitoring', 'photosFleet'] as const;
 
 // Mandri-Eesti ja saared (sajuradari sisselülitamisel kuvatakse kogu Eesti)
 const ESTONIA_BOUNDS = L.latLngBounds([57.5, 21.7], [59.75, 28.25]);

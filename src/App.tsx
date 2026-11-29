@@ -37,7 +37,7 @@ import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
 import { api, setLicenseErrorHandler, isLicenseError } from './services/api';
 import type { MapPhotoDto } from './services/attachmentTypes';
-import { resolvePhotoOwner, yearInTallinn } from './services/photoTargets';
+import { filterMapPhotos, photoGroupOf, resolvePhotoOwner, yearInTallinn } from './services/photoTargets';
 import { MapPhotoViewer } from './components/attachments/MapPhotoViewer';
 import { ATTACHMENTS_CHANGED_EVENT, SHOW_ON_MAP_EVENT, type ShowOnMapDetail } from './lib/attachmentEvents';
 import { matchImportedFields } from './services/fieldIdentity';
@@ -194,6 +194,8 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
     swathTrails: true,
     soilSamples: false,
     photos: false,
+    photosMonitoring: true,
+    photosFleet: false,
     weatherRadar: false,
     satellite: false
   };
@@ -1764,6 +1766,11 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
       .catch((err) => console.error('Piltide laadimine ebaõnnestus:', err));
     return () => { cancelled = true; };
   }, [visibility.photos, selectedYear, photosVersion]);
+  // Pildipanga alamvalikud: seire (kanded, mullaproovid) ja tehnika (masinad, haakeriistad)
+  const visibleMapPhotos = useMemo(
+    () => filterMapPhotos(mapPhotos, { monitoring: visibility.photosMonitoring, fleet: visibility.photosFleet }),
+    [mapPhotos, visibility.photosMonitoring, visibility.photosFleet]
+  );
 
   // „Näita kaardil“ vaatajast: sulge dialoogid ja fookusta punkt (peavaate vahetus sulgeb ka kande/masina aknad)
   const changeMainViewRef = useRef(changeMainView);
@@ -1778,7 +1785,13 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
       changeMainViewRef.current('map');
       const photoYear = yearInTallinn(d.takenAt);
       if (photoYear) setSelectedYear(photoYear); // kiht laeb ainult valitud aasta pilte
-      setVisibility((prev) => ({ ...prev, photos: true }));
+      // Pildi rühm lülitatakse sisse, muidu poleks pilti kaardil näha
+      const group = d.ownerType ? photoGroupOf(d.ownerType) : null;
+      setVisibility((prev) => ({
+        ...prev,
+        photos: true,
+        ...(group === 'fleet' ? { photosFleet: true } : group === 'monitoring' ? { photosMonitoring: true } : {})
+      }));
       setFocusedTarget({ coords: [d.lat, d.lng], zoom: 18 });
     };
     window.addEventListener(ATTACHMENTS_CHANGED_EVENT, onChanged);
@@ -2089,7 +2102,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
           selectedCropFilter={selectedCropFilter}
           vehicleFilter="all"
           soilSamples={soilSamples}
-          photos={mapPhotos}
+          photos={visibleMapPhotos}
           onOpenPhoto={setPhotoViewer}
           soilMetric={soilMetric}
           satelliteProduct={satelliteProduct}
@@ -2122,7 +2135,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
             onSelectBaseMap={handleSelectBaseMap}
             onFitAll={handleFitAll}
             soilSampleCount={soilSamples.length}
-            photoCount={mapPhotos.length}
+            photoCount={visibleMapPhotos.length}
             soilFieldCount={new Set(soilSamples.map((s) => s.fieldCode)).size}
             soilMetric={soilMetric}
             onSelectSoilMetric={setSoilMetric}

@@ -12,7 +12,7 @@ export const PANELS_COLLAPSED_KEY = 'agrimap_panels_collapsed';
 /** Kihtide lülitid (kõik peale aluskaardi): mälust loetakse ainult tõeväärtused */
 const TOGGLE_KEYS = [
   'cadastre', 'fields', 'vehicles', 'cultivation', 'poi', 'fieldLabels', 'blockLabels',
-  'swathTrails', 'soilSamples', 'photos', 'weatherRadar', 'satellite'
+  'swathTrails', 'soilSamples', 'photos', 'photosMonitoring', 'photosFleet', 'weatherRadar', 'satellite'
 ] as const satisfies readonly (keyof LayerVisibility)[];
 
 /**

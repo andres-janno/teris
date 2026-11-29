@@ -344,6 +344,8 @@ export const LayerControl: React.FC<LayerControlProps> = ({
             <LayerRow swatch={LAYER_SWATCH.photos} label="Pildipank" checked={visibility.photos} onToggle={() => onToggleLayer('photos')}>
               {visibility.photos && (
                 <div className={LAYER_SUB_OPTIONS}>
+                  <CheckboxField className={LAYER_OPTION} checked={visibility.photosMonitoring} onCheckedChange={() => onToggleLayer('photosMonitoring')} label="Seire pildid" />
+                  <CheckboxField className={LAYER_OPTION} checked={visibility.photosFleet} onCheckedChange={() => onToggleLayer('photosFleet')} label="Tehnika pildid" />
                   <span className={LAYER_SUBTEXT}>{photoCount} asukohaga pilti valitud aastal</span>
                 </div>
               )}

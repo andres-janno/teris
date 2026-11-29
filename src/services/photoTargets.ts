@@ -1,5 +1,14 @@
 // src/services/photoTargets.ts — kaardipildi „Näita kaardil“ ja „Ava kirje“ puhas loogika (testitav ilma brauserita).
-import type { MapPhotoDto } from './attachmentTypes';
+import type { AttachmentOwnerType, MapPhotoDto } from './attachmentTypes';
+
+/** Pildipanga rühm: masina ja haakeriista pildid on „Tehnika“, ülejäänud (kanne, mullaproov jm) „Seire“. */
+export type PhotoGroup = 'monitoring' | 'fleet';
+export const photoGroupOf = (t: AttachmentOwnerType): PhotoGroup => (t === 'vehicle' || t === 'implement' ? 'fleet' : 'monitoring');
+
+/** Kaardile jäävad ainult valitud rühmade pildid. */
+export function filterMapPhotos<T extends { ownerType: AttachmentOwnerType }>(photos: T[], groups: { monitoring: boolean; fleet: boolean }): T[] {
+  return photos.filter((p) => groups[photoGroupOf(p.ownerType)]);
+}
 
 /** Pildi võtmise aasta Tallinna ajas; puuduv või vigane aeg → null (siis jääb valitud hooaeg). */
 export function yearInTallinn(iso: string | null | undefined): number | null {
