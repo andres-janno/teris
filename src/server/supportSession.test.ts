@@ -298,6 +298,7 @@ const MUTATING_ROUTES: Array<[string, string]> = [
   ['PATCH', '/api/field-works/x1'], ['DELETE', '/api/field-works/x1'],
   ['POST', '/api/work-entries'], ['PUT', '/api/work-entries/x1'], ['DELETE', '/api/work-entries/x1'],
   ['PATCH', '/api/finance/entries/x1'],
+  ['POST', '/api/attachments'], ['PATCH', '/api/attachments/x1'], ['DELETE', '/api/attachments/x1'],
   ['POST', '/api/admin/users'], ['PATCH', '/api/admin/users/x1'], ['DELETE', '/api/admin/users/x1'],
   ['POST', '/api/admin/users/x1/password'], ['POST', '/api/admin/users/x1/send-link'],
   ['POST', '/api/support-grants'], ['POST', '/api/support-grants/x1/revoke'],
@@ -369,7 +370,7 @@ describe('tugivaade ei pääse ühelegi muutvale teekonnale', () => {
     const dir = fileURLToPath(new URL('.', import.meta.url));
     const known = [...MUTATING_ROUTES.map(([m, u]) => `${m} ${u}`), ...SUPPORT_ALLOWED_MUTATIONS];
     const missing: string[] = [];
-    for (const file of ['apiHandler.ts', 'fieldWorks.ts', 'adminUsers.ts', 'supportGrants.ts', 'authGate.ts']) {
+    for (const file of ['apiHandler.ts', 'fieldWorks.ts', 'adminUsers.ts', 'supportGrants.ts', 'authGate.ts', 'attachmentsApi.ts']) {
       const lines = readFileSync(dir + file, 'utf8').split('\n');
       let composed = 0;
       let noLiteral = 0;

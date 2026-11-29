@@ -16,6 +16,7 @@ import { handleStock } from './stockApi.ts';
 import { handleHarvestLots } from './harvestLotApi.ts';
 import { handleTrips } from './tripsApi.ts';
 import { handleWeather } from './weather/weatherApi.ts';
+import { handleAttachments } from './attachmentsApi.ts';
 import { resourceCostIn, resourceCostOut } from './entryArticles.ts';
 import { fetchCellularTelemetry, fetchEyeTelemetry, fetchDeviceHistory } from './telemetryAccess.ts';
 import { getRecentRadarFrames, getCachedRadarFrame } from './weatherRadar.ts';
@@ -473,6 +474,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
     if (await handleHarvestLots(req, res, pathname, method, url)) return;
     if (await handleTrips(req, res, pathname, method, url)) return;
     if (await handleWeather(req, res, pathname, method, url)) return;
+    if (await handleAttachments(req, res, pathname, method, url)) return;
 
     // 1. Health check / status
     if (pathname === '/api/status' && method === 'GET') {

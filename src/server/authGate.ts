@@ -344,7 +344,8 @@ export async function authGate(
       method,
       origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
       contentType: typeof req.headers['content-type'] === 'string' ? req.headers['content-type'] : undefined,
-      hasBody: hasRequestBody(req)
+      hasBody: hasRequestBody(req),
+      path: pathname
     },
     options.allowedOrigins
   );

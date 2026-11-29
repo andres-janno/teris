@@ -128,6 +128,13 @@ describe('checkMutationRequest', () => {
   it('DELETE ilma kehata lubatud päritoluga on ok', () => {
     expect(checkMutationRequest({ method: 'DELETE', origin: allowed[0], hasBody: false }, allowed)).toBe('ok');
   });
+  it('multipart/form-data on lubatud ainult manuste üleslaadimisel', () => {
+    const r = { method: 'POST', origin: allowed[0], contentType: 'multipart/form-data; boundary=x', hasBody: true };
+    expect(checkMutationRequest({ ...r, path: '/api/attachments' }, allowed)).toBe('ok');
+    expect(checkMutationRequest({ ...r, path: '/api/seasons' }, allowed)).toBe('bad-content-type');
+    expect(checkMutationRequest(r, allowed)).toBe('bad-content-type');
+    expect(checkMutationRequest({ ...r, path: '/api/attachments', origin: 'https://kuri.ee' }, allowed)).toBe('bad-origin');
+  });
 });
 
 describe('allowedDuringForcedPasswordChange', () => {

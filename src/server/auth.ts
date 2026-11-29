@@ -127,13 +127,16 @@ export function clientIpFrom(xForwardedFor: string | string[] | undefined, remot
 }
 
 export function checkMutationRequest(
-  r: { method: string; origin?: string; contentType?: string; hasBody: boolean },
+  r: { method: string; origin?: string; contentType?: string; hasBody: boolean; path?: string },
   allowedOrigins: string[]
 ): 'ok' | 'bad-origin' | 'bad-content-type' {
   const method = r.method.toUpperCase();
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return 'ok';
   if (!r.origin || !allowedOrigins.includes(r.origin)) return 'bad-origin';
-  if (r.hasBody && !(r.contentType ?? '').toLowerCase().startsWith('application/json')) return 'bad-content-type';
+  const type = (r.contentType ?? '').toLowerCase();
+  // Failide üleslaadimine on ainus multipart-teekond; päritolu kontrollitakse ikka
+  const upload = method === 'POST' && r.path === '/api/attachments' && type.startsWith('multipart/form-data');
+  if (r.hasBody && !type.startsWith('application/json') && !upload) return 'bad-content-type';
   return 'ok';
 }
 
