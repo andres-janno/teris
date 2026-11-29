@@ -7,6 +7,8 @@ import type { PointOfInterest } from '../types/poi';
 import type { RelatedParty } from '../types/party';
 import type { Crop } from '../types/crop';
 import type { SoilSample, SoilGeometry } from '../types/soilSample';
+import type { AttachmentDto, AttachmentOwnerRef, MapPhotoDto } from './attachmentTypes';
+import type { PreparedUpload } from './attachmentFiles';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
 import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntryInput, FinanceEntry, FieldResult, FinanceStatus, TelemetrySuggestion, FieldWorkPlanInput, FieldSeasonWorks } from '../types/fieldWork';
@@ -780,6 +782,53 @@ export const api = {
     });
     if (!res.ok) throw new Error(await errorMessage(res, 'Mullaproovi salvestamine ebaõnnestus'));
     return res.json();
+  },
+
+  async listAttachments(owner: AttachmentOwnerRef): Promise<AttachmentDto[]> {
+    const q = new URLSearchParams({ ownerType: owner.type, ownerId: String(owner.id) });
+    return jsonOrThrow(await apiFetch(`/api/attachments?${q.toString()}`), 'Manuste laadimine ebaõnnestus');
+  },
+
+  async updateAttachment(id: string, patch: { description: string | null }): Promise<AttachmentDto> {
+    return jsonOrThrow(await apiFetch(`/api/attachments/${encodeURIComponent(id)}`, jsonInit('PATCH', patch)), 'Kirjelduse salvestamine ebaõnnestus');
+  },
+
+  async deleteAttachment(id: string): Promise<void> {
+    await jsonOrThrow(await apiFetch(`/api/attachments/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Manuse kustutamine ebaõnnestus');
+  },
+
+  async getMapPhotos(from: string, to: string): Promise<MapPhotoDto[]> {
+    return jsonOrThrow(await apiFetch(`/api/attachments/map?from=${from}&to=${to}`), 'Piltide laadimine ebaõnnestus');
+  },
+
+  // Üleslaadimine XHR-iga (fetch ei anna üleslaadimise edenemist). Sessiooni- ja litsentsivead käsitletakse nagu apiFetch-is.
+  uploadAttachment(owner: AttachmentOwnerRef, p: PreparedUpload, onProgress: (fraction: number) => void): Promise<AttachmentDto> {
+    return new Promise((resolve, reject) => {
+      const form = new FormData();
+      form.append('ownerType', owner.type);
+      form.append('ownerId', String(owner.id));
+      if (p.takenAt) form.append('takenAt', p.takenAt);
+      if (p.location) form.append('location', JSON.stringify(p.location));
+      if (p.width) form.append('width', String(p.width));
+      if (p.height) form.append('height', String(p.height));
+      form.append('file', p.file, p.fileName);
+      if (p.thumb) form.append('thumb', p.thumb, 'thumb.jpg');
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/attachments');
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      xhr.onerror = () => reject(new Error('Võrguühendus katkes — proovi uuesti'));
+      xhr.onabort = () => reject(new Error('Üleslaadimine katkestati'));
+      xhr.onload = () => {
+        let data: { error?: unknown; code?: unknown } | null = null;
+        try { data = JSON.parse(xhr.responseText); } catch { /* vastus pole JSON */ }
+        if (xhr.status >= 200 && xhr.status < 300 && data) { resolve(data as unknown as AttachmentDto); return; }
+        if (xhr.status === 401) unauthorizedHandler?.();
+        const code = typeof data?.code === 'string' ? data.code : undefined;
+        if (xhr.status === 403 && (code === 'LICENSE_READ_ONLY' || code === 'MODULE_NOT_LICENSED' || code === 'SUPPORT_READ_ONLY')) licenseErrorHandler?.(String(data?.error));
+        reject(new ApiError(typeof data?.error === 'string' ? data.error : 'Üleslaadimine ebaõnnestus', xhr.status, code));
+      };
+      xhr.send(form);
+    });
   },
 
   async importFieldBook(payload: FieldBookImportPayload): Promise<FieldBookImportResult> {

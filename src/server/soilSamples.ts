@@ -8,10 +8,10 @@ const strOrNull = (v: unknown): string | null =>
   typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
 const toDbDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
-/** API vastus: kuupäev 'YYYY-MM-DD', ilma tenantId-ta. */
-export function soilSampleDto(row: SoilSampleRow) {
-  const { tenantId: _t, sampledAt, ...rest } = row;
-  return { ...rest, sampledAt: sampledAt ? sampledAt.toISOString().slice(0, 10) : null };
+/** API vastus: kuupäev 'YYYY-MM-DD', ilma tenantId-ta, koos manuste arvuga. */
+export function soilSampleDto(row: SoilSampleRow & { _count?: { attachments: number } }) {
+  const { tenantId: _t, sampledAt, _count, ...rest } = row;
+  return { ...rest, sampledAt: sampledAt ? sampledAt.toISOString().slice(0, 10) : null, attachmentCount: _count?.attachments ?? 0 };
 }
 
 /** Impordi rida → Prisma upsert'i update/create. Asukohta seab ainult create (failist või tühi); kordusimport ei kirjuta olemasolevat asukohta kunagi üle. Null kuupäev ei kirjuta üle; labRatings jääb puutumata. */

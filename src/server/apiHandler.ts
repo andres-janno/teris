@@ -1738,7 +1738,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
 
     // 8. Soil Samples (mullaproovid)
     if (pathname === '/api/soil-samples' && method === 'GET') {
-      const rows = await prisma.soilSample.findMany({ orderBy: { year: 'desc' } });
+      const rows = await prisma.soilSample.findMany({ orderBy: { year: 'desc' }, include: { _count: { select: { attachments: true } } } });
       return json(res, rows.map(soilSampleDto));
     }
 
@@ -1769,7 +1769,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
       if ('error' in parsed) return json(res, { error: parsed.error }, 400);
       const exists = await prisma.soilSample.findUnique({ where: { id }, select: { id: true } });
       if (!exists) return json(res, { error: 'Mullaproovi ei leitud' }, 404);
-      const row = await prisma.soilSample.update({ where: { id }, data: parsed.data });
+      const row = await prisma.soilSample.update({ where: { id }, data: parsed.data, include: { _count: { select: { attachments: true } } } });
       return json(res, soilSampleDto(row));
     }
 

@@ -23,6 +23,7 @@ export interface SoilSample {
   cropName?: string | null;
   sampledAt?: string | null; // 'YYYY-MM-DD'
   geometry: SoilGeometry | null;
+  attachmentCount?: number; // manuste arv (ainult lugemiseks)
   ph?: number | null;
   phosphorus?: number | null;
   potassium?: number | null;

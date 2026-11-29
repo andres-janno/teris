@@ -57,3 +57,13 @@ describe('soilSampleDto', () => {
     expect('tenantId' in dto).toBe(false);
   });
 });
+
+describe('soilSampleDto manuste arv', () => {
+  it('lisab attachmentCount ja eemaldab _count; puudumisel 0', () => {
+    const base = { id: 1, tenantId: 't', sampledAt: null } as never;
+    expect(soilSampleDto({ ...(base as object), _count: { attachments: 3 } } as never).attachmentCount).toBe(3);
+    const dto = soilSampleDto({ ...(base as object), _count: { attachments: 3 } } as never);
+    expect(dto).not.toHaveProperty('_count');
+    expect(soilSampleDto(base).attachmentCount).toBe(0);
+  });
+});

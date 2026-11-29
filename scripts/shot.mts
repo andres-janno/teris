@@ -1,7 +1,7 @@
 // scripts/shot.mts — ekraanipildid visuaalseks kontrolliks (ainult serveris, kasutaja otsus 2026-11-15).
 // Loob kasutajale 15-minutilise sessiooni, pildistab lehed heledas ja tumedas teemas ning kustutab sessiooni kohe.
 // Kasutus: npx tsx scripts/shot.mts --user <e-post|kasutajanimi> [--out /tmp/shots] [--width 1440] [--height 900]
-//          [--anon | --platform <kasutajanimi|*>] [--click "<css>"] [--do click:<css> --do key:Escape --do shot:nimi …] [--wait 800] <tee> …
+//          [--anon | --platform <kasutajanimi|*>] [--touch] [--click "<css>"] [--do click:<css> --do key:Escape --do shot:nimi …] [--wait 800] <tee> …
 // Brauser (Playwright Chromium) on paigaldatud eraldi kausta /home/debian/tools/shot, et projekti sõltuvused ei muutuks.
 import { createRequire } from 'node:module';
 import { randomBytes, createHash } from 'node:crypto';
@@ -25,6 +25,9 @@ const platformArg = opt('platform');
 const anonIdx = args.indexOf('--anon');
 const anon = anonIdx !== -1;
 if (anon) args.splice(anonIdx, 1);
+const touchIdx = args.indexOf('--touch');
+const touch = touchIdx !== -1;
+if (touch) args.splice(touchIdx, 1);
 const outDir = opt('out', '/tmp/shots')!;
 const width = Number(opt('width', '1440'));
 const height = Number(opt('height', '900'));
@@ -32,7 +35,7 @@ const clickSel = opt('click');
 const waitMs = Number(opt('wait', '800'));
 // --do võib korduda; tegevused tehakse järjest pärast lehe laadimist (ja --click-i):
 //   click:<css>  click-at:<x>,<y>  hover-at:<x>,<y>  rightclick:<css>  rightclick-at:<x>,<y>  hover:<css>  key:<Klahv>  wait:<ms>  shot:<nimi> (vahepilt)
-//   eval:<js-avaldis> (prindib tulemuse, nt arvutatud stiilid)
+//   upload:<css>|<fail> (failisisendi täitmine; peidetud sobib)  eval:<js-avaldis> (prindib tulemuse, nt arvutatud stiilid)
 const steps: string[] = [];
 for (let s = opt('do'); s !== undefined; s = opt('do')) steps.push(s);
 const paths = args.length ? args : ['/ui'];
@@ -93,7 +96,7 @@ let browser: import('playwright').Browser | undefined;
 try {
   browser = await chromium.launch();
   for (const theme of ['light', 'dark'] as const) {
-    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
     if (!anon) await ctx.addCookies([{ name: cookieName, value: token, url: base, secure: base.startsWith('https') }]);
     await ctx.addInitScript((t) => {
       localStorage.setItem('agrimap_theme', t);
@@ -123,6 +126,7 @@ try {
         } else if (kind === 'hover') await page.hover(arg);
         else if (kind === 'key') await page.keyboard.press(arg);
         else if (kind === 'wait') await page.waitForTimeout(Number(arg));
+        else if (kind === 'upload') { const [sel, file] = arg.split('|'); await page.setInputFiles(sel, file); }
         else if (kind === 'eval') console.log(`eval(${theme}):`, JSON.stringify(await page.evaluate(arg)));
         else if (kind === 'shot') {
           await page.waitForTimeout(300);

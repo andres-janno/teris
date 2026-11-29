@@ -8,6 +8,7 @@ import { SOIL_METRIC_CONFIG, getSoilMetricColor, getSoilMetricLevel } from '../t
 import { SOIL_LAB_LABEL } from '../services/soilSampleFields';
 import { sampleBelongsToField } from '../services/soilSampleGeometry';
 import { SoilSampleDialog } from './SoilSampleDialog';
+import { AttachmentCount } from './attachments/AttachmentCount';
 import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, SectionTitle, detailSectionClass, notesTextClass, soilValueClass, soilFootnoteClass, soilYearCellClass } from './ui';
 
 interface SoilSamplesSectionProps {
@@ -129,6 +130,7 @@ export const SoilSamplesSection: React.FC<SoilSamplesSectionProps> = ({
                         <TableRow key={s.id} tone="muted" onClick={() => setOpenSampleId(s.id)} title="Ava proov">
                           <TableCell>
                             {s.sampleName ?? `Proov ${s.sampleNumber}`}
+                            <AttachmentCount count={s.attachmentCount ?? 0} className="ml-1" />
                             {!s.geometry && <> <Badge>asukohata</Badge></>}
                           </TableCell>
                           <TableCell numeric />
