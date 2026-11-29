@@ -65,7 +65,8 @@ export const QuickPhotoDialog: React.FC<Props> = ({ photo, fields, initialTarget
 
   useEffect(() => {
     let cancelled = false;
-    api.getFleet()
+    // Ilma reaalaja telemeetriata (kiire); masina salvestatud viimane asukoht on vastuses ikka olemas
+    api.getFleet({ telemetry: false })
       .then((f) => { if (!cancelled) setFleet({ vehicles: f.vehicles, implements: f.implements }); })
       .catch((e) => { if (!cancelled) setFleetError(e instanceof Error ? e.message : 'Tehnika laadimine ebaõnnestus'); });
     return () => { cancelled = true; };
