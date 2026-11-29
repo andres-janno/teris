@@ -26,6 +26,10 @@ const MONTH_NAMES = [
 
 const WEEK_DAYS = ['E', 'T', 'K', 'N', 'R', 'L', 'P'];
 
+// Peidetud algasend on juba fikseeritud: tavavoos kasvataks kalender mõõtmise ajaks dialoogi,
+// keskjoondatud dialoog nihkuks üles ja kalender jääks välja peale vale kõrgusele.
+const HIDDEN_POPUP_STYLE: React.CSSProperties = { position: 'fixed', top: 0, left: 0, visibility: 'hidden' };
+
 const toText = (raw: string) => {
   if (!raw) return '';
   if (/^\d{2}\.\d{2}\.\d{4}$/.test(raw)) return raw;
@@ -52,7 +56,7 @@ export const DateInput: React.FC<DateInputProps> = ({
   const popupRef = useRef<HTMLDivElement>(null);
   // Kalender kuvatakse body all fikseeritud asendis, et modaali kerimisala seda ei lõikaks
   // ega vormi paigutust ei nihutaks.
-  const [popupStyle, setPopupStyle] = useState<React.CSSProperties>({ visibility: 'hidden' });
+  const [popupStyle, setPopupStyle] = useState<React.CSSProperties>(HIDDEN_POPUP_STYLE);
 
   // Kalendri vaade (aasta ja kuu)
   const [viewDate, setViewDate] = useState(() => {
@@ -136,7 +140,7 @@ export const DateInput: React.FC<DateInputProps> = ({
   }, [isOpen, popupPlacement, viewDate]);
 
   useEffect(() => {
-    if (!isOpen) setPopupStyle({ visibility: 'hidden' });
+    if (!isOpen) setPopupStyle(HIDDEN_POPUP_STYLE);
   }, [isOpen]);
 
   const commit = (raw: string) => {
