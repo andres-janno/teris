@@ -10,6 +10,7 @@ import { loadEntryArticles } from '../../entryArticles.ts';
 import { recomputeArticleStock, resolveEntryWarehouseId, validateLineWarehouses, StockValidationError } from '../../stock.ts';
 import { applyEntryHarvest, lotBunkerArticleIds, HarvestLotError } from '../../harvestLots.ts';
 import { syncFieldWorkStatus } from '../../fieldWorkStatus.ts';
+import { PLAN_ARTICLE_SELECT, materialPlanLine } from '../../fieldWorkPlan.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { parseDateInput, dayAfter, pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, tallinnYear, ToolInputError } from '../format.ts';
 import { resolveFieldSeason, articleLineOut, ARTICLE_ATTACHMENT_COUNT } from './fields.ts';
@@ -189,13 +190,7 @@ export const workTools = [
 
       const lines: Prisma.FieldWorkLineCreateWithoutFieldWorkInput[] = [];
       if (a.plannedArticles?.length) {
-        const allArticles = await prisma.article.findMany({
-          select: {
-            id: true, name: true, unit: true, priaRegister: true, priaKind: true, priaSpec: true,
-            activeIngredient: true, nPct: true, pPct: true, kPct: true,
-            category: { select: { group: true, systemKind: true } }
-          }
-        });
+        const allArticles = await prisma.article.findMany({ select: PLAN_ARTICLE_SELECT });
         const candidates = allArticles.map((r) => ({ id: r.id, label: r.name, keys: [r.name] }));
         const byId = new Map(allArticles.map((r) => [r.id, r]));
         for (const item of a.plannedArticles) {
@@ -204,25 +199,8 @@ export const workTools = [
           if (!articleAllowedOnLine('MATERIAL', art.category)) {
             throw new ToolInputError(`Artikkel "${art.name}" ei sobi materjalireale`);
           }
-          const unit = item.unit?.trim() || art.unit;
-          const ratePerHa = item.ratePerHa ?? null;
-          const rateKg = ratePerHa !== null ? convertQty(ratePerHa, unit, 'kg') : null;
-          const npk = (pct: number | null) => (rateKg !== null && pct !== null ? round2((rateKg * pct) / 100) : null);
-          lines.push({
-            kind: 'MATERIAL',
-            article: { connect: { id: art.id } },
-            label: art.name,
-            unit,
-            ratePerHa,
-            priaRegister: art.priaRegister,
-            priaKind: art.priaKind,
-            priaSpec: art.priaSpec,
-            activeIngredient: art.activeIngredient,
-            nKgHa: npk(art.nPct),
-            pKgHa: npk(art.pPct),
-            kKgHa: npk(art.kPct),
-            sortOrder: lines.length
-          });
+          const { articleId, ...line } = materialPlanLine(art, item.ratePerHa ?? null, item.unit?.trim() || art.unit);
+          lines.push({ ...line, article: { connect: { id: articleId } }, sortOrder: lines.length });
         }
       }
       if (a.plannedHarvest && (a.plannedHarvest.ratePerHa !== undefined || a.plannedHarvest.priaKind?.trim() || a.plannedHarvest.priaSpec?.trim())) {

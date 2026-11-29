@@ -18,6 +18,7 @@ export type ToolDef = {
   description: string;
   input: z.ZodRawShape;
   readOnly?: boolean;
+  destructive?: boolean; // pöördumatu muudatus (kustutamine): klient küsib kinnitust
   when?: (ctx: McpContext) => boolean;
   run: (args: any, ctx: McpContext) => Promise<unknown>;
 };
@@ -28,6 +29,7 @@ export function defineTool<S extends z.ZodRawShape>(def: {
   description: string;
   input: S;
   readOnly?: boolean;
+  destructive?: boolean;
   when?: (ctx: McpContext) => boolean;
   run: (args: z.infer<z.ZodObject<S>>, ctx: McpContext) => Promise<unknown>;
 }): ToolDef {
@@ -51,7 +53,7 @@ export function registerTools(server: McpServer, ctx: McpContext, defs: ToolDef[
     if (def.when && !def.when(ctx)) continue;
     server.registerTool(
       def.name,
-      { title: def.title, description: def.description, inputSchema: def.input, annotations: { readOnlyHint: def.readOnly !== false, openWorldHint: false } },
+      { title: def.title, description: def.description, inputSchema: def.input, annotations: { readOnlyHint: def.readOnly !== false, ...(def.readOnly === false ? { destructiveHint: def.destructive === true } : {}), openWorldHint: false } },
       async (args: unknown) => {
         try {
           const data = await runAsTenant(ctx.user.tenantId, () => def.run(args, ctx), ctx.user.username);

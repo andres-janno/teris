@@ -20,6 +20,7 @@ import { articleSeasonTotals } from './articleUsage.ts';
 import { getDefaultWarehouseId, inventoryNotice, entryStockTouches, recomputeArticleStock, articleStockSummary, resolveEntryWarehouseId, validateLineWarehouses, StockValidationError } from './stock.ts';
 import { articleStockFields } from './stockRules.ts';
 import { convertQty } from '../services/units.ts';
+import { finishFieldWork, reopenFieldWork } from './fieldWorkPlan.ts';
 import { lotCostShares } from '../services/harvestLotRules.ts';
 import { applyEntryHarvest, assertEntryLotOpen, lotBunkerArticleIds, HarvestLotError } from './harvestLots.ts';
 import { syncFieldWorkStatus } from './fieldWorkStatus.ts';
@@ -1002,14 +1003,6 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       json(res, { error: DONE_WORK_ERROR }, 409);
       return true;
     }
-    if (b?.status === 'DONE') {
-      const latestEntry = await prisma.workEntry.findFirst({
-        where: { fieldWorkId: id },
-        orderBy: { date: 'desc' },
-        select: { date: true }
-      });
-      Object.assign(data, { status: 'DONE', finishedAt: latestEntry?.date ?? new Date(), finishedById: userId });
-    }
     // Plaaniridade asendus ja töö uuendus ühes tehingus: ebaõnnestunud lisamine ei kustuta vanu ridu
     await tenantTransaction(async (tx) => {
       if (lines) {
@@ -1017,15 +1010,13 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
         if (lines.length) await tx.fieldWorkLine.createMany({ data: lines.map((l: object) => ({ ...l, fieldWorkId: id })) });
       }
       await tx.fieldWork.update({ where: { id }, data });
+      if (b?.status === 'DONE') await finishFieldWork(tx, id, userId);
     });
     // Plaanitud pindala tegelik muutus võib töö lõpetada; lõpetatud tööd ei avata automaatselt (ainult REOPEN)
     const areaChanged = 'plannedAreaHa' in data && (data.plannedAreaHa ?? null) !== (before?.plannedAreaHa ?? null);
     if (areaChanged && !b?.status && before?.status !== 'DONE') await syncFieldWorkStatus(id, false, userId, prisma);
     // Lõpetatud töö avamine: olek kannete järgi.
-    if (b?.status === 'REOPEN') {
-      const n = await prisma.workEntry.count({ where: { fieldWorkId: id } });
-      await prisma.fieldWork.update({ where: { id }, data: { status: n > 0 ? 'IN_PROGRESS' : 'PLANNED', finishedAt: null, finishedById: null } });
-    }
+    if (b?.status === 'REOPEN') await tenantTransaction((tx) => reopenFieldWork(tx, id));
     json(res, { success: true, id });
     return true;
   }

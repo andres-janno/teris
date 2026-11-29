@@ -22,10 +22,10 @@ export async function resolveFieldSeason(query: string, y: number): Promise<{ id
 
 const byNum = (a: { num: string }, b: { num: string }) => a.num.localeCompare(b.num, 'et', { numeric: true });
 
-/** Kande materjalirea väljund; hind ja kulu ainult finantsõigusega. */
 /** Kanderea artikli manuste arv (sertifikaadid, analüüsid): päringus `include: { article: ARTICLE_ATTACHMENT_COUNT }`. */
 export const ARTICLE_ATTACHMENT_COUNT = { select: { _count: { select: { attachments: true } } } } as const;
 
+/** Kande materjalirea väljund; hind ja kulu ainult finantsõigusega. */
 export function articleLineOut(l: { label: string; quantity: number; unit: string; ratePerHa: number | null; activeIngredient: string | null; nKgHa: number | null; pKgHa: number | null; kKgHa: number | null; unitPrice: unknown; article?: { _count: { attachments: number } } | null }, ctx: McpContext) {
   const unitPrice = l.unitPrice === null || l.unitPrice === undefined ? null : Number(l.unitPrice);
   return {
