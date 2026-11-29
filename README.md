@@ -121,6 +121,16 @@ Integratsioonitest töötava serveri vastu: `BASE=http://127.0.0.1:8820 npx tsx 
 - Ühendused `.env` failis (`DATABASE_URL`, `TSDB_DATABASE_URL`) — ei ole repos.
 - Skeem: `prisma/schema.prisma`; muudatus: `npx prisma db push` + `npx prisma generate` + `npm run release`.
 - **Enne ohtlikku muudatust varukoopia:** `pg_dump … -Fc -f ~/db_backups/teris_db_<aeg>.dump`.
+- **Prisma-välised piirangud:** `db push` ei loo CHECK-piiranguid. Uues keskkonnas või taastamisel käivita pärast `db push`-i
+  `psql "${MIGRATE_DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f scripts/attachments/01-owner-check.sql`
+  (manusel täpselt üks omanik; korduvkäivitatav).
+
+## Manuste failid
+
+- Failid on koodikaustast väljas: `.env`-is `ATTACHMENTS_DIR=/home/debian/teris-files` (sees `<tenantId>/<aasta>/<id>.<laiend>`).
+  Ilma selleta üleslaadimine ebaõnnestub ja öine orbfailide korrastus ei käivitu.
+- Orbfailid (kettal, kirjeta, üle 7 päeva) kustutab rakenduse sisene korrastus kord ööpäevas.
+  Varukoopiast taastamisel taasta failid ja andmebaas koos, muidu loeb korrastus kirjeta failid orbudeks.
 
 ## Failid, mis ei käi git'i
 
