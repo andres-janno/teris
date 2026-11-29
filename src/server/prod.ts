@@ -13,6 +13,7 @@ import { recordHit, startLandingRetention } from './landing/landingEvents';
 import { startTripImportScheduler } from './tripImport';
 import { startWeatherScheduler } from './weather/loader';
 import { startReleaseNoteMailScheduler } from './releaseNoteMailer';
+import { startAttachmentCleanupScheduler } from './attachmentCleanup';
 
 const PORT = Number(process.env.PORT ?? 8820);
 const HOST = '127.0.0.1';
@@ -71,4 +72,5 @@ server.listen(PORT, HOST, () => {
   startTripImportScheduler();
   startWeatherScheduler();
   startReleaseNoteMailScheduler();
+  startAttachmentCleanupScheduler();
 });
