@@ -11,8 +11,9 @@ import type { RelatedParty } from '../types/party';
 import type { StockDocument, StockDocumentKind, Warehouse, WriteOffReason, StockLevel } from '../types/stock';
 import { STOCK_DOC_KIND_LABEL, WRITE_OFF_REASON_LABEL } from '../types/stock';
 import { warehouseOptions } from './WarehouseOptions';
+import { OwnerAttachments } from './attachments/OwnerAttachments';
 import {
-  Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogForm, DialogHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Alert, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogForm, DialogHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
   DateInput, Field, FormGrid, Input, NumberInput, Select
 } from './ui';
 import { tableMutedClass, overuseClass, stockDocUnitClass, stockDocQtyClass, stockDocAmountClass, stockDocFooterRowClass } from './ui/variants';
@@ -198,6 +199,11 @@ export const StockDocumentDialog: React.FC<Props> = ({ kind, initial, warehouses
             </Button>
             {kind === 'RECEIPT' && <span>Kokku: <strong>{fmtEur(total)}</strong></span>}
           </div>
+          {initial?.id ? (
+            <OwnerAttachments owner={{ type: 'stockDocument', id: initial.id }} title="Dokumendid ja pildid" />
+          ) : (
+            <Alert tone="info">Saatelehe, sertifikaadi või analüüsi protokolli saab lisada pärast laokande salvestamist.</Alert>
+          )}
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose}>Loobu</Button>

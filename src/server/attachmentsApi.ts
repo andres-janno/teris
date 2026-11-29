@@ -8,12 +8,14 @@ import { Prisma } from '@prisma/client';
 import { DELETE_FORBIDDEN_MESSAGE, canDelete, prisma } from './db.ts';
 import { json, parseBody } from './http.ts';
 import { sessionUserOf } from './authGate.ts';
-import { MAX_PDF_BYTES, MAX_THUMB_BYTES, parseOwnerId, parseOwnerType, type MapPhotoDto } from '../services/attachmentTypes.ts';
+import { MAX_PDF_BYTES, MAX_THUMB_BYTES, parseOwnerId, parseOwnerType, type LinkedAttachmentDto, type MapPhotoDto } from '../services/attachmentTypes.ts';
 import { tallinnDayStartIso } from '../services/attachmentMeta.ts';
 import { resolveStoragePath, thumbKeyFor } from './attachmentStorage.ts';
 import { UploadError, discardUpload, parseUpload, type ParsedUpload } from './attachmentUpload.ts';
-import { ATTACHMENT_INCLUDE, OWNER_COLUMN, attachmentDto, contentDisposition, createAttachment, ownerRefOf, parseAttachmentPatch } from './attachments.ts';
-import { OWNER_LABEL_INCLUDE, ownerLabelOf } from './attachmentLabels.ts';
+import {
+  ATTACHMENT_INCLUDE, FINANCE_OWNER_MESSAGE, OWNER_COLUMN, attachmentDto, canAccessOwnerType, contentDisposition, createAttachment, ownerRefOf, parseAttachmentPatch
+} from './attachments.ts';
+import { OWNER_LABEL_INCLUDE, ownerLabelOf, stockDocumentLabel } from './attachmentLabels.ts';
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAP_LIMIT = 5000;
@@ -58,6 +60,7 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
     return true;
   }
   const viewer = { username: user.username, isAdmin: user.isAdmin };
+  const financeOk = canAccessOwnerType(user, 'stockDocument');
 
   if (pathname === '/api/attachments' && method === 'POST') {
     let upload: ParsedUpload | null = null;
@@ -80,8 +83,33 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
       json(res, { error: 'ownerType ja ownerId on kohustuslikud' }, 400);
       return true;
     }
+    if (!canAccessOwnerType(user, type)) {
+      json(res, { error: FINANCE_OWNER_MESSAGE }, 403);
+      return true;
+    }
     const rows = await prisma.attachment.findMany({ where: { [OWNER_COLUMN[type]]: id }, orderBy: [{ createdAt: 'asc' }], include: ATTACHMENT_INCLUDE });
     json(res, rows.map((r) => attachmentDto(r, viewer)));
+    return true;
+  }
+
+  // Artikli laokaart: nende laokannete manused, mille ridadel see artikkel on (ainult finantsjuht ja admin)
+  if (pathname === '/api/attachments/article-documents' && method === 'GET') {
+    const articleId = url.searchParams.get('articleId') ?? '';
+    if (!ID_RE.test(articleId)) {
+      json(res, { error: 'articleId on kohustuslik' }, 400);
+      return true;
+    }
+    if (!canAccessOwnerType(user, 'stockDocument')) {
+      json(res, { error: FINANCE_OWNER_MESSAGE }, 403);
+      return true;
+    }
+    const rows = await prisma.attachment.findMany({
+      where: { stockDocument: { lines: { some: { articleId } } } },
+      include: { ...ATTACHMENT_INCLUDE, stockDocument: { select: { kind: true, date: true, documentNo: true, supplier: { select: { name: true } } } } },
+      orderBy: [{ stockDocument: { date: 'desc' } }, { createdAt: 'asc' }]
+    });
+    const out: LinkedAttachmentDto[] = rows.map((r) => ({ ...attachmentDto(r, viewer), ownerLabel: r.stockDocument ? stockDocumentLabel(r.stockDocument) : 'Laokanne' }));
+    json(res, out);
     return true;
   }
 
@@ -94,7 +122,8 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
     }
     const range = { gte: new Date(tallinnDayStartIso(from)), lt: new Date(tallinnDayStartIso(to, 1)) };
     const rows = await prisma.attachment.findMany({
-      where: { kind: 'IMAGE', location: { not: Prisma.DbNull }, OR: [{ takenAt: range }, { takenAt: null, createdAt: range }] },
+      // Artikli ja laokande dokumendid pole põlluga seotud: kaardil neid ei näidata
+      where: { kind: 'IMAGE', location: { not: Prisma.DbNull }, articleId: null, stockDocumentId: null, OR: [{ takenAt: range }, { takenAt: null, createdAt: range }] },
       include: OWNER_LABEL_INCLUDE,
       orderBy: [{ takenAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
       take: MAP_LIMIT
@@ -124,8 +153,8 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
   const part = m[2] as 'file' | 'thumb' | undefined;
 
   if (part && method === 'GET') {
-    const row = await prisma.attachment.findUnique({ where: { id }, select: { storageKey: true, mimeType: true, fileName: true, hasThumbnail: true } });
-    if (!row || (part === 'thumb' && !row.hasThumbnail)) {
+    const row = await prisma.attachment.findUnique({ where: { id }, select: { storageKey: true, mimeType: true, fileName: true, hasThumbnail: true, stockDocumentId: true } });
+    if (!row || (part === 'thumb' && !row.hasThumbnail) || (row.stockDocumentId && !financeOk)) {
       json(res, { error: NOT_FOUND }, 404);
       return true;
     }
@@ -139,7 +168,8 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
       json(res, { error: parsed.error }, 400);
       return true;
     }
-    if (!(await prisma.attachment.findUnique({ where: { id }, select: { id: true } }))) {
+    const found = await prisma.attachment.findUnique({ where: { id }, select: { id: true, stockDocumentId: true } });
+    if (!found || (found.stockDocumentId && !financeOk)) {
       json(res, { error: NOT_FOUND }, 404);
       return true;
     }
@@ -149,8 +179,8 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
   }
 
   if (pathname.startsWith('/api/attachments/') && method === 'DELETE' && !part) {
-    const row = await prisma.attachment.findUnique({ where: { id }, select: { id: true, createdBy: true } });
-    if (!row) {
+    const row = await prisma.attachment.findUnique({ where: { id }, select: { id: true, createdBy: true, stockDocumentId: true } });
+    if (!row || (row.stockDocumentId && !financeOk)) {
       json(res, { error: NOT_FOUND }, 404);
       return true;
     }

@@ -12,7 +12,7 @@ import { applyEntryHarvest, lotBunkerArticleIds, HarvestLotError } from '../../h
 import { syncFieldWorkStatus } from '../../fieldWorkStatus.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { parseDateInput, dayAfter, pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, tallinnYear, ToolInputError } from '../format.ts';
-import { resolveFieldSeason, articleLineOut } from './fields.ts';
+import { resolveFieldSeason, articleLineOut, ARTICLE_ATTACHMENT_COUNT } from './fields.ts';
 
 const canWrite = (ctx: McpContext): boolean => !ctx.license.readOnly;
 const stockArticleIdsOf = (lines: { kind?: string; articleId: string | null }[]) =>
@@ -580,7 +580,7 @@ export const workTools = [
   defineTool({
     name: 'list_work_entries',
     title: 'Kanded (põlluraamat)',
-    description: 'Tegelikult tehtud tööd: kuupäev, põld, töö, tegija, masin, haakeriist, pindala, töötunnid, kütus, materjalid (kogus, ühik, norm/ha, toimeaine, NPK) ja saak. Finantsõigusega ka hinnad, kulud ja kinnitamise staatus. Ilma aasta ja vahemikuta: jooksev aasta. unpricedLines > 0 tähendab, et totalCost on osaline. Ajavahemik filtreerib alguskuupäeva järgi. attachmentCount = kande külge lisatud manuste arv (sisu: list_attachments / get_attachment).',
+    description: 'Tegelikult tehtud tööd: kuupäev, põld, töö, tegija, masin, haakeriist, pindala, töötunnid, kütus, materjalid (kogus, ühik, norm/ha, toimeaine, NPK) ja saak. Finantsõigusega ka hinnad, kulud ja kinnitamise staatus. Ilma aasta ja vahemikuta: jooksev aasta. unpricedLines > 0 tähendab, et totalCost on osaline. Ajavahemik filtreerib alguskuupäeva järgi. attachmentCount = kande külge lisatud manuste arv (sisu: list_attachments / get_attachment). articles[].articleAttachmentCount = materjali artikli dokumentide arv (sertifikaat, analüüs; sisu: list_attachments article=<nimi>).',
     input: { ...entryFilters, limit },
     run: async (a, ctx) => {
       const finance = canSeeFinance(ctx);
@@ -592,7 +592,7 @@ export const workTools = [
           worker: { select: { name: true } }, vehicle: { select: { name: true } }, implement: { select: { name: true } },
           harvestLot: { select: { name: true } }, warehouse: { select: { name: true } },
           financeConfirmedBy: { select: { displayName: true, username: true } },
-          lines: { orderBy: { sortOrder: 'asc' } },
+          lines: { orderBy: { sortOrder: 'asc' }, include: { article: ARTICLE_ATTACHMENT_COUNT } },
           _count: { select: { attachments: true } }
         }
       });

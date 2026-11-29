@@ -1,1 +1,2 @@
-{"commit":"f19dc94","date":"2026-11-29","type":"FIX","area":"Kasutajaliides","text":"Kuupäeva kalender avaneb jälle välja all, mitte välja peal"}
+{"commit":"395895e","date":"2026-11-29","type":"FEATURE","area":"Laoarvestus","text":"Artiklile ja laokandele saab lisada dokumente ja pilte (nt väetise sertifikaat, analüüsi protokoll, saateleht); artikli laokaardil on näha ka selle artikliga laokannete dokumendid"}
+{"commit":"395895e","date":"2026-11-29","type":"FEATURE","area":"AI ühendus","text":"AI leiab kandel kasutatud materjali dokumendid (sertifikaat, analüüs) artikli järgi ja oskab neid lugeda"}

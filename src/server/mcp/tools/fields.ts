@@ -23,7 +23,10 @@ export async function resolveFieldSeason(query: string, y: number): Promise<{ id
 const byNum = (a: { num: string }, b: { num: string }) => a.num.localeCompare(b.num, 'et', { numeric: true });
 
 /** Kande materjalirea väljund; hind ja kulu ainult finantsõigusega. */
-export function articleLineOut(l: { label: string; quantity: number; unit: string; ratePerHa: number | null; activeIngredient: string | null; nKgHa: number | null; pKgHa: number | null; kKgHa: number | null; unitPrice: unknown }, ctx: McpContext) {
+/** Kanderea artikli manuste arv (sertifikaadid, analüüsid): päringus `include: { article: ARTICLE_ATTACHMENT_COUNT }`. */
+export const ARTICLE_ATTACHMENT_COUNT = { select: { _count: { select: { attachments: true } } } } as const;
+
+export function articleLineOut(l: { label: string; quantity: number; unit: string; ratePerHa: number | null; activeIngredient: string | null; nKgHa: number | null; pKgHa: number | null; kKgHa: number | null; unitPrice: unknown; article?: { _count: { attachments: number } } | null }, ctx: McpContext) {
   const unitPrice = l.unitPrice === null || l.unitPrice === undefined ? null : Number(l.unitPrice);
   return {
     name: l.label,
@@ -34,6 +37,7 @@ export function articleLineOut(l: { label: string; quantity: number; unit: strin
     nKgHa: round2(l.nKgHa) ?? undefined,
     pKgHa: round2(l.pKgHa) ?? undefined,
     kKgHa: round2(l.kKgHa) ?? undefined,
+    articleAttachmentCount: l.article?._count.attachments || undefined,
     ...(canSeeFinance(ctx) ? { unitPrice: round2(unitPrice), cost: unitPrice === null ? null : round2(unitPrice * l.quantity) } : {})
   };
 }
@@ -103,7 +107,7 @@ export const fieldTools = [
                 include: {
                   worker: { select: { name: true } }, vehicle: { select: { name: true } }, implement: { select: { name: true } },
                   harvestLot: { select: { name: true } }, warehouse: { select: { name: true } },
-                  lines: { where: { kind: { in: ['MATERIAL', 'HARVEST', 'OBSERVATION'] } }, orderBy: { sortOrder: 'asc' } }
+                  lines: { where: { kind: { in: ['MATERIAL', 'HARVEST', 'OBSERVATION'] } }, orderBy: { sortOrder: 'asc' }, include: { article: ARTICLE_ATTACHMENT_COUNT } }
                 }
               }
             }

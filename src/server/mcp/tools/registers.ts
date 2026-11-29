@@ -171,7 +171,7 @@ export const registryTools = [
   defineTool({
     name: 'list_articles',
     title: 'Artiklite register',
-    description: 'Kõik artiklid (kaubad ja teenused, sh 0-laoseisuga): rühm, liik, ühik, laokogus, tootja, koostis, toimeaine, NPK, PRIA väljad. Finantsõigusega ka teenuste ühikuhind, artikli laoväärtus (stockValue) ja kõigi leitud artiklite laoväärtus kokku (totalStockValue).',
+    description: 'Kõik artiklid (kaubad ja teenused, sh 0-laoseisuga): rühm, liik, ühik, laokogus, tootja, koostis, toimeaine, NPK, PRIA väljad, attachmentCount (artikli dokumendid, nt sertifikaat või analüüs; sisu: list_attachments article=<nimi>). Finantsõigusega ka teenuste ühikuhind, artikli laoväärtus (stockValue) ja kõigi leitud artiklite laoväärtus kokku (totalStockValue).',
     input: {
       group: z.enum(['SERVICE', 'CONSUMABLE', 'PRODUCE', 'OTHER_GOODS']).optional().describe('Artikli rühm'),
       category: z.string().optional().describe('Liigi nimi (osaline)'),
@@ -193,7 +193,8 @@ export const registryTools = [
           crop: { select: { name: true } },
           cropVariety: { select: { name: true } },
           defaultWarehouse: { select: { name: true } },
-          stock: { select: { qty: true, value: true, pricedQty: true, unpricedQty: true } }
+          stock: { select: { qty: true, value: true, pricedQty: true, unpricedQty: true } },
+          _count: { select: { attachments: true } }
         }
       });
       const totalStockValue = rows.reduce((sum, r) => sum + r.stock.reduce((s, st) => s + Number(st.value), 0), 0);
@@ -232,6 +233,7 @@ export const registryTools = [
             stockIssueCount: r.stockIssueCount,
             isActive: r.isActive,
             notes: r.notes,
+            attachmentCount: r._count.attachments,
             ...(finance ? {
               price: r.price === null ? null : round2(Number(r.price)),
               stockValue: isGoods ? round2(valSum) : null,

@@ -800,6 +800,8 @@ model Attachment {
   workEntryId  String?
   vehicleId    String?
   implementId  String?
+  articleId       String? // artikli dokument (sertifikaat, analüüs, tootekaart)
+  stockDocumentId String? // laokande dokument (saateleht, tarne analüüs); näeb ainult finantsjuht ja admin
   kind         String // IMAGE | PDF
   fileName     String // algne failinimi (kuvamiseks ja allalaadimiseks)
   mimeType     String // image/jpeg | image/png | image/webp | application/pdf
@@ -822,12 +824,16 @@ model Attachment {
   workEntry     WorkEntry?  @relation(fields: [workEntryId], references: [id], onDelete: Cascade)
   vehicle       Vehicle?    @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   implement     Implement?  @relation(fields: [implementId], references: [id], onDelete: Cascade)
+  article       Article?       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  stockDocument StockDocument? @relation(fields: [stockDocumentId], references: [id], onDelete: Cascade)
   createdByUser User?       @relation("AttachmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([soilSampleId])
   @@index([workEntryId])
   @@index([vehicleId])
   @@index([implementId])
+  @@index([articleId])
+  @@index([stockDocumentId])
   @@index([createdById])
   @@index([tenantId, takenAt])
   @@index([tenantId])
@@ -996,6 +1002,7 @@ model Article {
   vehicleFuels      Vehicle[]           @relation("VehicleFuel")
   implementServices Implement[]         @relation("ImplementService")
   partyServices     RelatedParty[]      @relation("PartyService")
+  attachments       Attachment[]
 
   @@unique([tenantId, categoryId, name])
   @@index([categoryId])
@@ -1277,6 +1284,7 @@ model StockDocument {
   toWarehouse Warehouse?          @relation("StockDocTo", fields: [toWarehouseId], references: [id], onDelete: Restrict)
   supplier    RelatedParty?       @relation("StockDocSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
   lines       StockDocumentLine[]
+  attachments Attachment[]
 
   @@index([date])
   @@index([warehouseId])

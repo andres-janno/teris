@@ -1,7 +1,7 @@
 // src/services/attachmentTypes.ts — manuste ühised tüübid ja reeglid.
 // Sõltuvusteta: kasutavad nii brauser kui server (server impordib .ts laiendiga), seega siin pole ühtegi importi.
 
-export const ATTACHMENT_OWNER_TYPES = ['soilSample', 'workEntry', 'vehicle', 'implement'] as const;
+export const ATTACHMENT_OWNER_TYPES = ['soilSample', 'workEntry', 'vehicle', 'implement', 'article', 'stockDocument'] as const;
 export type AttachmentOwnerType = (typeof ATTACHMENT_OWNER_TYPES)[number];
 export type AttachmentKind = 'IMAGE' | 'PDF';
 export type AttachmentMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
@@ -31,6 +31,13 @@ export interface AttachmentDto {
   createdByName: string | null;
   canDelete: boolean; // lisaja või admin
 }
+
+/** Omanikud, mille manuseid näeb ainult finantsjuht ja admin (laokanded on finantsvaade). */
+export const FINANCE_OWNER_TYPES: readonly AttachmentOwnerType[] = ['stockDocument'];
+export const ownerNeedsFinance = (t: AttachmentOwnerType): boolean => FINANCE_OWNER_TYPES.includes(t);
+
+/** Seotud manus (nt artikli laokaardil laokande manus) koos omaniku sildiga. */
+export interface LinkedAttachmentDto extends AttachmentDto { ownerLabel: string }
 
 /** Asukohaga pildi kerge rida kaardi jaoks. */
 export interface MapPhotoDto {

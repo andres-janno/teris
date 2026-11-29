@@ -658,6 +658,8 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       await tx.vehicle.updateMany({ where: { fuelArticleId: source.id }, data: { fuelArticleId: target.id } });
       await tx.implement.updateMany({ where: { serviceArticleId: source.id }, data: { serviceArticleId: target.id } });
       await tx.relatedParty.updateMany({ where: { serviceArticleId: source.id }, data: { serviceArticleId: target.id } });
+      // Artikli dokumendid (sertifikaadid jms) liiguvad sihtartiklile, muidu kustuks need koos asendatavaga
+      await tx.attachment.updateMany({ where: { articleId: source.id }, data: { articleId: target.id } });
       await tx.article.delete({ where: { id: source.id } });
       await recomputeArticleStock(tx, [target.id]);
       return { plans: plans.count, entries: entries.count, stockLines: docLines.length };

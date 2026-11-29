@@ -3,4 +3,4 @@
 -- Korduvkäivitatav. Uue omaniku veeru lisamisel lisa veerg ka siia.
 ALTER TABLE attachments DROP CONSTRAINT IF EXISTS attachments_one_owner;
 ALTER TABLE attachments ADD CONSTRAINT attachments_one_owner
-  CHECK (num_nonnulls("soilSampleId", "workEntryId", "vehicleId", "implementId") = 1);
+  CHECK (num_nonnulls("soilSampleId", "workEntryId", "vehicleId", "implementId", "articleId", "stockDocumentId") = 1);

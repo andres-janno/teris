@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db.ts';
-import { defineTool, ToolContent } from '../context.ts';
+import { canSeeFinance, defineTool, ToolContent } from '../context.ts';
 import { fieldLabel, fmtDateTime, limitRows, parseDateInput, pickOne, ToolInputError } from '../format.ts';
-import { ATTACHMENT_OWNER_TYPES, isGeoPoint } from '../../../services/attachmentTypes.ts';
+import { ATTACHMENT_OWNER_TYPES, isGeoPoint, ownerNeedsFinance } from '../../../services/attachmentTypes.ts';
 import { OWNER_COLUMN, ownerRefOf } from '../../attachments.ts';
 import { tallinnDayStartIso } from '../../../services/attachmentMeta.ts';
 import { OWNER_LABEL_INCLUDE, ownerLabelOf } from '../../attachmentLabels.ts';
@@ -20,22 +20,31 @@ export const attachmentTools = [
   defineTool({
     name: 'list_attachments',
     title: 'Manused (pildid ja PDF-id)',
-    description: 'Mullaproovide, põllutööde kannete (sh seire), masinate ja haakeriistade külge lisatud pildid ja PDF-id: id, omanik, failinimi, tüüp (image/pdf), kirjeldus, pildistamise aeg, asukoht (lat/lng, kui pildil on) ja hasText (PDF-ist on tekst loetav). Sisu avab get_attachment. Filtrid: ownerType, owner (mullaproovi number/nimi või masina/haakeriista nimi), field (põld), from/to (pp.kk.aaaa; pildi võtmise või lisamise aeg), kind.',
+    description: 'Mullaproovide, põllutööde kannete (sh seire), masinate, haakeriistade, artiklite (nt väetise sertifikaat, analüüsi protokoll, tootekaart) ja laokannete (nt tarne saateleht või analüüs; ainult finantsõigusega) külge lisatud pildid ja PDF-id: id, omanik, failinimi, tüüp (image/pdf), kirjeldus, pildistamise aeg, asukoht (lat/lng, kui pildil on) ja hasText (PDF-ist on tekst loetav). Sisu avab get_attachment. Filtrid: ownerType, owner (mullaproovi number/nimi, masina/haakeriista/artikli nimi), article (artikli nimi: artikli enda ja selle artikliga laokannete manused — kasuta, kui on vaja kandel kasutatud materjali dokumente), field (põld), from/to (pp.kk.aaaa; pildi võtmise või lisamise aeg), kind.',
     input: {
-      ownerType: z.enum(ATTACHMENT_OWNER_TYPES).optional().describe('Omaniku liik: soilSample, workEntry, vehicle, implement'),
-      owner: z.string().optional().describe('Mullaproovi number või nimi, masina või haakeriista nimi (osaline)'),
+      ownerType: z.enum(ATTACHMENT_OWNER_TYPES).optional().describe('Omaniku liik: soilSample, workEntry, vehicle, implement, article, stockDocument'),
+      owner: z.string().optional().describe('Mullaproovi number või nimi, masina, haakeriista või artikli nimi (osaline)'),
+      article: z.string().optional().describe('Artikli nimi (osaline või täpne): artikli enda manused ja nende laokannete manused, mille ridadel see artikkel on'),
       field: z.string().optional().describe('Põllu nimi või number (mullaproovid ja kanded sellel põllul)'),
       from: z.string().optional().describe('Alates (pp.kk.aaaa)'),
       to: z.string().optional().describe('Kuni, kaasa arvatud (pp.kk.aaaa)'),
       kind: z.enum(['image', 'pdf']).optional().describe('Ainult pildid või ainult PDF-id'),
       limit
     },
-    run: async (a) => {
+    run: async (a, ctx) => {
+      const finance = canSeeFinance(ctx);
+      if (a.ownerType && ownerNeedsFinance(a.ownerType) && !finance) throw new ToolInputError('Laokannete manused on nähtavad ainult finantsõigusega');
       const from = parseDateInput(a.from, 'from');
       const to = parseDateInput(a.to, 'to');
       const and: Prisma.AttachmentWhereInput[] = [];
       if (a.kind) and.push({ kind: a.kind === 'pdf' ? 'PDF' : 'IMAGE' });
       if (a.ownerType) and.push({ [OWNER_COLUMN[a.ownerType]]: { not: null } });
+      if (!finance) and.push({ stockDocumentId: null });
+      if (a.article) {
+        const articles = await prisma.article.findMany({ select: { id: true, name: true } });
+        const hit = pickOne('Artikkel', a.article, articles.map((x) => ({ id: x.id, label: x.name, keys: [x.name] })));
+        and.push({ OR: [{ articleId: hit.id }, ...(finance ? [{ stockDocument: { lines: { some: { articleId: hit.id } } } }] : [])] });
+      }
       if (from || to) {
         // takenAt on ajahetk: piirid on Tallinna kalendripäeva piirid (poolavatud vahemik)
         const ymd = (d: Date) => d.toISOString().slice(0, 10);
@@ -96,9 +105,9 @@ export const attachmentTools = [
       id: z.string().min(1).describe('Manuse id'),
       offset: z.number().int().min(0).optional().describe('PDF-i teksti algus märgi järgi (vaikimisi 0)')
     },
-    run: async (a) => {
+    run: async (a, ctx) => {
       const row = await prisma.attachment.findUnique({ where: { id: a.id } });
-      if (!row) throw new ToolInputError('Manust ei leitud');
+      if (!row || (row.stockDocumentId && !canSeeFinance(ctx))) throw new ToolInputError('Manust ei leitud');
       if (row.kind === 'IMAGE') {
         const tooBig = row.sizeBytes > MAX_IMAGE_BYTES_FOR_AI;
         if (tooBig && !row.hasThumbnail) throw new ToolInputError('Pilt on AI jaoks liiga suur');

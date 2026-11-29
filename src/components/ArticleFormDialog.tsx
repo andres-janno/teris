@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Edit2 } from 'lucide-react';
 import { api } from '../services/api';
+import { OwnerAttachments } from './attachments/OwnerAttachments';
 import { alertDialog, confirmDialog } from './ConfirmDialog';
 import type { Article, ArticleCategory } from '../types/fieldWork';
 import type { Warehouse } from '../types/stock';
@@ -9,7 +10,7 @@ import { ARTICLE_GROUPS, ARTICLE_GROUP_LABEL, articleFieldRules, sanitizeArticle
 import { convertQty } from '../services/units';
 import { SEED_REGISTERS, SEED_CATEGORIES, FERTILIZER_REGISTERS, LIMING_REGISTERS, PLANT_PROTECTION_REGISTERS } from '../services/pria';
 import {
-  Button, CheckboxField, Dialog, DialogBody, DialogContent, DialogFooter, DialogForm, DialogHeader, Field, FormGrid, Input, NumberInput, Select, Textarea, SectionTitle } from './ui';
+  Alert, Button, CheckboxField, Dialog, DialogBody, DialogContent, DialogFooter, DialogForm, DialogHeader, Field, FormGrid, Input, NumberInput, Select, Textarea, SectionTitle } from './ui';
 
 // Kordusteta (tõstutundetult) ja tähestiku järjekorras
 const distinctValues = (values: (string | null | undefined)[]) => {
@@ -242,6 +243,11 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
               />
             </Field>
           </FormGrid>
+          {initial.id ? (
+            <OwnerAttachments owner={{ type: 'article', id: initial.id }} title="Dokumendid ja pildid" />
+          ) : (
+            <Alert tone="info">Sertifikaadi, analüüsi protokolli või muu dokumendi saab lisada pärast artikli salvestamist.</Alert>
+          )}
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose}>Loobu</Button>

@@ -7,7 +7,7 @@ import type { PointOfInterest } from '../types/poi';
 import type { RelatedParty } from '../types/party';
 import type { Crop } from '../types/crop';
 import type { SoilSample, SoilGeometry } from '../types/soilSample';
-import type { AttachmentDto, AttachmentOwnerRef, MapPhotoDto } from './attachmentTypes';
+import type { AttachmentDto, AttachmentOwnerRef, LinkedAttachmentDto, MapPhotoDto } from './attachmentTypes';
 import type { PreparedUpload } from './attachmentFiles';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
@@ -787,6 +787,11 @@ export const api = {
   async listAttachments(owner: AttachmentOwnerRef): Promise<AttachmentDto[]> {
     const q = new URLSearchParams({ ownerType: owner.type, ownerId: String(owner.id) });
     return jsonOrThrow(await apiFetch(`/api/attachments?${q.toString()}`), 'Manuste laadimine ebaõnnestus');
+  },
+
+  /** Laokannete manused, mille ridadel see artikkel on (ainult finantsjuht ja admin). */
+  async listArticleDocumentAttachments(articleId: string): Promise<LinkedAttachmentDto[]> {
+    return jsonOrThrow(await apiFetch(`/api/attachments/article-documents?articleId=${encodeURIComponent(articleId)}`), 'Laokannete manuste laadimine ebaõnnestus');
   },
 
   async updateAttachment(id: string, patch: { description: string | null }): Promise<AttachmentDto> {
