@@ -37,6 +37,7 @@ import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
 import { api, setLicenseErrorHandler, isLicenseError } from './services/api';
 import type { MapPhotoDto } from './services/attachmentTypes';
+import { resolvePhotoOwner, yearInTallinn } from './services/photoTargets';
 import { MapPhotoViewer } from './components/attachments/MapPhotoViewer';
 import { ATTACHMENTS_CHANGED_EVENT, SHOW_ON_MAP_EVENT, type ShowOnMapDetail } from './lib/attachmentEvents';
 import { matchImportedFields } from './services/fieldIdentity';
@@ -1775,6 +1776,8 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
       const d = (e as CustomEvent<ShowOnMapDetail>).detail;
       closeEditFieldRef.current();
       changeMainViewRef.current('map');
+      const photoYear = yearInTallinn(d.takenAt);
+      if (photoYear) setSelectedYear(photoYear); // kiht laeb ainult valitud aasta pilte
       setVisibility((prev) => ({ ...prev, photos: true }));
       setFocusedTarget({ coords: [d.lat, d.lng], zoom: 18 });
     };
@@ -1788,16 +1791,19 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
 
   // Vaatajast „Ava kirje“: mullaproov → põllu aken selle prooviga, kanne → Põllutööd selle tööga, masin/haakeriist → Tehnika
   const openPhotoOwner = (p: MapPhotoDto) => {
-    setPhotoViewer(null);
-    if (p.ownerType === 'soilSample') {
-      const sample = soilSamples.find((s) => s.id === Number(p.ownerId));
+    const target = resolvePhotoOwner(p, (id) => {
+      const sample = soilSamples.find((s) => s.id === id);
       const field = sample && masterFields.find((f) => f.fieldCode === sample.fieldCode);
-      if (sample && field) { setEditFieldId(Number(field.id)); setReopenSoilSampleId(sample.id); }
-    } else if (p.ownerType === 'workEntry' && p.workId && p.year) {
-      openFieldWork(p.workId, p.year);
-    } else {
-      changeMainView('fleet');
+      return field ? { fieldId: Number(field.id) } : null;
+    });
+    if (target.kind === 'missing') {
+      void alertDialog('Kirjet ei leitud valitud hooajast.'); // vaataja jääb lahti
+      return;
     }
+    setPhotoViewer(null);
+    if (target.kind === 'soilSample') { setEditFieldId(target.fieldId); setReopenSoilSampleId(target.sampleId); }
+    else if (target.kind === 'workEntry') openFieldWork(target.workId, target.year);
+    else changeMainView('fleet');
   };
 
   const soilFieldNames = React.useMemo(

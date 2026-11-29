@@ -951,6 +951,8 @@ export const MapView: React.FC<MapViewProps> = ({
       marker.addTo(layerGroup);
     }
   }, [photos, visibility.photos, mapZoom]);
+  // Hüpik sulgub, kui kiht lülitatakse välja või pildid laetakse uuesti (sisu oleks aegunud)
+  useEffect(() => { mapInstanceRef.current?.closePopup(); }, [photos, visibility.photos]);
 
   // 7. Handle Camera Pan/Zoom Focus
   useEffect(() => {
