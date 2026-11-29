@@ -111,7 +111,7 @@ export const fieldTools = [
         }
       });
       const soilSamples = s.field.fieldCode
-        ? await prisma.soilSample.findMany({ where: { fieldCode: s.field.fieldCode }, orderBy: [{ year: 'desc' }, { sampleNumber: 'asc' }] })
+        ? await prisma.soilSample.findMany({ where: { fieldCode: s.field.fieldCode }, orderBy: [{ year: 'desc' }, { sampleNumber: 'asc' }], include: { _count: { select: { attachments: true } } } })
         : [];
       return {
         field: fs.label, year: y, areaHa: round2(s.areaHa), eligibleAreaHa: round2(s.eligibleAreaHa), workedAreaHa: round2(s.workedAreaHa),

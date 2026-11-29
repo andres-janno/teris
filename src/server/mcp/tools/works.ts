@@ -580,7 +580,7 @@ export const workTools = [
   defineTool({
     name: 'list_work_entries',
     title: 'Kanded (põlluraamat)',
-    description: 'Tegelikult tehtud tööd: kuupäev, põld, töö, tegija, masin, haakeriist, pindala, töötunnid, kütus, materjalid (kogus, ühik, norm/ha, toimeaine, NPK) ja saak. Finantsõigusega ka hinnad, kulud ja kinnitamise staatus. Ilma aasta ja vahemikuta: jooksev aasta. unpricedLines > 0 tähendab, et totalCost on osaline. Ajavahemik filtreerib alguskuupäeva järgi.',
+    description: 'Tegelikult tehtud tööd: kuupäev, põld, töö, tegija, masin, haakeriist, pindala, töötunnid, kütus, materjalid (kogus, ühik, norm/ha, toimeaine, NPK) ja saak. Finantsõigusega ka hinnad, kulud ja kinnitamise staatus. Ilma aasta ja vahemikuta: jooksev aasta. unpricedLines > 0 tähendab, et totalCost on osaline. Ajavahemik filtreerib alguskuupäeva järgi. attachmentCount = kande külge lisatud manuste arv (sisu: list_attachments / get_attachment).',
     input: { ...entryFilters, limit },
     run: async (a, ctx) => {
       const finance = canSeeFinance(ctx);
@@ -592,7 +592,8 @@ export const workTools = [
           worker: { select: { name: true } }, vehicle: { select: { name: true } }, implement: { select: { name: true } },
           harvestLot: { select: { name: true } }, warehouse: { select: { name: true } },
           financeConfirmedBy: { select: { displayName: true, username: true } },
-          lines: { orderBy: { sortOrder: 'asc' } }
+          lines: { orderBy: { sortOrder: 'asc' } },
+          _count: { select: { attachments: true } }
         }
       });
       const out = limitRows(rows, a.limit);
@@ -615,7 +616,7 @@ export const workTools = [
             areaHa: round2(e.areaHa), telemetryAreaHa: round2(e.telemetryAreaHa),
             equipmentHours: round2(e.equipmentHours), laborHours: round2(e.laborHours), fuelLiters: round2(e.fuelLiters),
             harvestBunkers: round2(e.harvestBunkers), harvestLot: e.harvestLot?.name ?? null, warehouse: e.warehouse?.name ?? null, tripId: e.tripId,
-            method: e.method, notes: e.notes,
+            method: e.method, notes: e.notes, attachmentCount: e._count.attachments,
             articles: e.lines.filter((l) => l.kind === 'MATERIAL').map((l) => articleLineOut(l, ctx)),
             services: e.lines.filter((l) => l.kind === 'LABOR' || l.kind === 'MACHINE' || l.kind === 'IMPLEMENT').map(costLineOut),
             fuelLines: e.lines.filter((l) => l.kind === 'FUEL').map(costLineOut),

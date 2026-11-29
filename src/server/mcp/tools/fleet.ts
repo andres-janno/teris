@@ -26,7 +26,7 @@ export const fleetTools = [
   defineTool({
     name: 'list_vehicles',
     title: 'Masinad ja haakeriistad',
-    description: 'Masinad (liik, mudel, reg nr, VIN, aasta, paak, laius, praegu haagitud haakeriist, viimane aktiivsus) ja haakeriistad. Telemeetria mooduliga ka viimane asukoht; finantsõigusega soetusmaksumus, amortisatsioon ja tunnihind.',
+    description: 'Masinad (liik, mudel, reg nr, VIN, aasta, paak, laius, praegu haagitud haakeriist, viimane aktiivsus) ja haakeriistad. attachmentCount = külge lisatud manuste arv (sisu: list_attachments / get_attachment). Telemeetria mooduliga ka viimane asukoht; finantsõigusega soetusmaksumus, amortisatsioon ja tunnihind.',
     input: { type: z.string().optional().describe('Masina või haakeriista liik (nt TRACTOR, COMBINE, SEEDER)') },
     run: async (a, ctx) => {
       const finance = canSeeFinance(ctx);
@@ -36,11 +36,11 @@ export const fleetTools = [
       const [vehicles, implementRows, hitches] = await Promise.all([
         prisma.vehicle.findMany({
           orderBy: { name: 'asc' },
-          include: { fuelArticle: { select: { name: true } }, serviceArticle: { select: { name: true } } }
+          include: { fuelArticle: { select: { name: true } }, serviceArticle: { select: { name: true } }, _count: { select: { attachments: true } } }
         }),
         prisma.implement.findMany({
           orderBy: { name: 'asc' },
-          include: { serviceArticle: { select: { name: true } } }
+          include: { serviceArticle: { select: { name: true } }, _count: { select: { attachments: true } } }
         }),
         prisma.implementAssignment.findMany({
           where: { startedAt: { lte: now }, OR: [{ endedAt: null }, { endedAt: { gt: now } }] },
@@ -56,7 +56,7 @@ export const fleetTools = [
           name: v.name, type: v.type, category: v.category, manufacturer: v.manufacturer, model: v.model, regNumber: v.regNumber,
           serialNumber: v.serialNumber, year: v.year, powerKw: v.powerKw, workingWidthM: v.workingWidthM, fuelCapacityL: v.fuelCapacityL,
           fuelArticle: v.fuelArticle?.name ?? null, serviceArticle: v.serviceArticle?.name ?? null,
-          implement: hitchOf.get(v.id) ?? null, notes: v.notes,
+          implement: hitchOf.get(v.id) ?? null, notes: v.notes, attachmentCount: v._count.attachments,
           ...(telemetry ? { lastActive: fmtDateTime(v.lastActiveAt) } : {}),
           ...(telemetry && v.lastLatitude != null && v.lastLongitude != null ? { lastPosition: { lat: v.lastLatitude, lng: v.lastLongitude } } : {}),
           ...(finance ? financeOut(v) : {})
@@ -64,7 +64,7 @@ export const fleetTools = [
         implements: iOut.map((i) => ({
           name: i.name, type: i.type, category: i.category, manufacturer: i.manufacturer, model: i.model, regNumber: i.regNumber,
           serialNumber: i.serialNumber, year: i.year, workingWidthM: i.workingWidthM,
-          serviceArticle: i.serviceArticle?.name ?? null, notes: i.notes,
+          serviceArticle: i.serviceArticle?.name ?? null, notes: i.notes, attachmentCount: i._count.attachments,
           ...(finance ? financeOut(i) : {})
         }))
       };

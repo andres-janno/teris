@@ -23,6 +23,10 @@ describe('MCP mullaproovi rida', () => {
     expect(r.levels).not.toHaveProperty('limeRequirement'); // väärtus puudub
     expect(r).not.toHaveProperty('labRatings'); // tühi → välja
   });
+  it('manuste arv ainult siis, kui see on antud', () => {
+    expect(soilSampleMcpRow({ ...row, _count: { attachments: 2 } } as any).attachmentCount).toBe(2);
+    expect(soilSampleMcpRow(row as any)).not.toHaveProperty('attachmentCount');
+  });
   it('asukohata → none', () => {
     expect(soilSampleMcpRow({ ...row, geometry: null } as any).location).toBe('none');
   });

@@ -5,7 +5,7 @@ import { fmtDate, round2 } from './format.ts';
 
 const LEVEL_WORD = { bad: 'low', warn: 'borderline', good: 'good' } as const;
 
-export function soilSampleMcpRow(s: SoilSampleRow) {
+export function soilSampleMcpRow(s: SoilSampleRow & { _count?: { attachments: number } }) {
   const geometryType = (s.geometry as { type?: string } | null)?.type;
   const levels: Record<string, string> = {};
   for (const key of Object.keys(SOIL_METRIC_CONFIG) as SoilSampleMetricKey[]) {
@@ -25,6 +25,7 @@ export function soilSampleMcpRow(s: SoilSampleRow) {
     limeRequirementTHa: round2(s.limeRequirement),
     sandPct: round2(s.sand), siltPct: round2(s.silt), clayPct: round2(s.clay), textureClass: s.textureClass,
     levels,
+    ...(s._count ? { attachmentCount: s._count.attachments } : {}),
     ...(ratings ? { labRatings: ratings } : {})
   };
 }

@@ -9,8 +9,9 @@ import { fleetTools } from './tools/fleet.ts';
 import { weatherTools } from './tools/weather.ts';
 import { harvestTools } from './tools/harvest.ts';
 import { registryTools } from './tools/registers.ts';
+import { attachmentTools } from './tools/attachments.ts';
 
-export const ALL_TOOLS: ToolDef[] = [...accountTools, ...fieldTools, ...workTools, ...stockTools, ...fleetTools, ...weatherTools, ...harvestTools, ...registryTools];
+export const ALL_TOOLS: ToolDef[] = [...accountTools, ...fieldTools, ...workTools, ...stockTools, ...fleetTools, ...weatherTools, ...harvestTools, ...registryTools, ...attachmentTools];
 
 export function createMcpServer(ctx: McpContext, instructions: string): McpServer {
   const server = new McpServer({ name: 'teris', title: 'Teris', version: '1.0.0' }, { instructions });

@@ -16,7 +16,7 @@ export const registryTools = [
   defineTool({
     name: 'list_soil_samples',
     title: 'Mullaproovid',
-    description: 'Mullaproovid: pH, P, K, Ca, Mg, S, Cu, Zn, B, Mn, Fe, Mo, Na (mg/kg), Corg ja orgaaniline aine (%), CEC (meq/100 g), lubjatarve (t/ha), lõimis (liiv/tolm/savi %). Labor (PMK/YARA), proovi nimi, kultuur, proovivõtu kuupäev, asukoht (point/line/none). levels = Terise ühtne tase (low/borderline/good); labRatings = labori kultuurikohane hinnang, kui olemas. NB: eri laborite väärtused ei pruugi olla otse võrreldavad (erinev ekstraktsioonimeetod). levels võtmed kasutavad täisnimesid (ph, phosphorus, potassium, calcium, magnesium, sulphur, copper, zinc, boron, manganese, iron, molybdenum, organicCarbon, organicMatter, cec, limeRequirement), väärtused on lühikesed (low/borderline/good). Proovid seotakse põlluga PRIA massiivi numbri (fieldCode) kaudu, seega mitut põldu katvale massiivile tagastatakse samad proovid igale põllule (rakenduse põllu aken kasutab lisaks joonistatud asukohta).',
+    description: 'Mullaproovid: pH, P, K, Ca, Mg, S, Cu, Zn, B, Mn, Fe, Mo, Na (mg/kg), Corg ja orgaaniline aine (%), CEC (meq/100 g), lubjatarve (t/ha), lõimis (liiv/tolm/savi %). Labor (PMK/YARA), proovi nimi, kultuur, proovivõtu kuupäev, asukoht (point/line/none). attachmentCount = proovi külge lisatud manuste arv (sisu: list_attachments / get_attachment). levels = Terise ühtne tase (low/borderline/good); labRatings = labori kultuurikohane hinnang, kui olemas. NB: eri laborite väärtused ei pruugi olla otse võrreldavad (erinev ekstraktsioonimeetod). levels võtmed kasutavad täisnimesid (ph, phosphorus, potassium, calcium, magnesium, sulphur, copper, zinc, boron, manganese, iron, molybdenum, organicCarbon, organicMatter, cec, limeRequirement), väärtused on lühikesed (low/borderline/good). Proovid seotakse põlluga PRIA massiivi numbri (fieldCode) kaudu, seega mitut põldu katvale massiivile tagastatakse samad proovid igale põllule (rakenduse põllu aken kasutab lisaks joonistatud asukohta).',
     input: {
       field: z.string().optional().describe('Põllu nimi või number'),
       year: z.number().int().min(1990).max(2100).optional().describe('Proovivõtu aasta'),
@@ -33,7 +33,8 @@ export const registryTools = [
       const [rows, allFields] = await Promise.all([
         prisma.soilSample.findMany({
           where: { ...(fieldCode ? { fieldCode } : {}), ...(a.year !== undefined ? { year: a.year } : {}), ...(a.lab ? { lab: a.lab } : {}) },
-          orderBy: [{ year: 'desc' }, { sampleNumber: 'asc' }]
+          orderBy: [{ year: 'desc' }, { sampleNumber: 'asc' }],
+          include: { _count: { select: { attachments: true } } }
         }),
         prisma.field.findMany({ select: { num: true, name: true, fieldCode: true } })
       ]);

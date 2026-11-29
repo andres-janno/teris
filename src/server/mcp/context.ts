@@ -34,6 +34,16 @@ export function defineTool<S extends z.ZodRawShape>(def: {
   return def as ToolDef;
 }
 
+export type McpContentBlock = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
+
+/** Tööriista `run` võib tagastada selle, et saata sisu sellisena (nt pilt); muu tulemus saadetakse JSON-tekstina. */
+export class ToolContent {
+  content: McpContentBlock[];
+  constructor(content: McpContentBlock[]) {
+    this.content = content;
+  }
+}
+
 const text = (s: string) => [{ type: 'text' as const, text: s }];
 
 export function registerTools(server: McpServer, ctx: McpContext, defs: ToolDef[]): void {
@@ -45,6 +55,7 @@ export function registerTools(server: McpServer, ctx: McpContext, defs: ToolDef[
       async (args: unknown) => {
         try {
           const data = await runAsTenant(ctx.user.tenantId, () => def.run(args, ctx), ctx.user.username);
+          if (data instanceof ToolContent) return { content: data.content };
           return { content: text(JSON.stringify(data)) };
         } catch (err) {
           if (err instanceof ToolInputError) return { isError: true, content: text(err.message) };
