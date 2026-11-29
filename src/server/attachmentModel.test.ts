@@ -42,7 +42,7 @@ describe('attachments tabel', () => {
     expect(await inA(() => prisma.attachment.findUnique({ where: { id: row.id } }))).toBeNull();
   });
   it('teise ettevõtte kirjele viitamine ebaõnnestub (tenant_fk triger)', async () => {
-    await expect(inB(() => prisma.attachment.create({ data: { ...base(), storageKey: `${B}/2026/x${++n}.jpg`, vehicleId: vehicleA } }))).rejects.toThrow();
+    await expect(inB(() => prisma.attachment.create({ data: { ...base(), storageKey: `${B}/2026/x${++n}.jpg`, vehicleId: vehicleA } }))).rejects.toThrow(/Viide teise ettevõtte kirjele/);
   });
   it('teise ettevõtte manust ei näe (RLS)', async () => {
     const row = await inA(() => prisma.attachment.findFirstOrThrow({ where: { vehicleId: vehicleA } }));

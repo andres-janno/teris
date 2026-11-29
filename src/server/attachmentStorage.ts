@@ -16,7 +16,10 @@ export const newAttachmentId = (): string => randomBytes(16).toString('hex');
 
 export const storageKeyFor = (tenantId: string, id: string, ext: string, year: number): string => `${tenantId}/${year}/${id}.${ext}`;
 
-export const thumbKeyFor = (key: string): string => key.replace(/\.[^./]+$/, '.thumb.jpg');
+export function thumbKeyFor(key: string): string {
+  if (!/\.[^./]+$/.test(key)) throw new Error('Faili võtmel puudub laiend'); // muidu kirjutaks eelvaade originaali üle
+  return key.replace(/\.[^./]+$/, '.thumb.jpg');
+}
 
 /** Võtmest absoluutne tee; kausta-väline tee viskab (kaitse `..` ja absoluutsete teede vastu). */
 export function resolveStoragePath(key: string): string {

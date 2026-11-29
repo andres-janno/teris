@@ -32,6 +32,7 @@ describe('failihoidla', () => {
     expect(storageKeyFor('t1', 'abc', 'jpg', 2026)).toBe('t1/2026/abc.jpg');
     expect(thumbKeyFor('t1/2026/abc.jpg')).toBe('t1/2026/abc.thumb.jpg');
     expect(thumbKeyFor('t1/2026/abc.pdf')).toBe('t1/2026/abc.thumb.jpg');
+    expect(() => thumbKeyFor('t1/2026/abc')).toThrow('laiend');
   });
   it('resolveStoragePath keelab kaustast väljumise', () => {
     expect(() => resolveStoragePath('../x')).toThrow();
