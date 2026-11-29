@@ -196,6 +196,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   const attachmentsChanged = useRef(false);
   const attachments = useAttachments(entry ? { type: 'workEntry', id: entry.id } : null, () => { attachmentsChanged.current = true; });
   const requestClose = async () => {
+    if (busy) return; // salvestamise ajal ei sulgeta (nagu X ja Esc)
     if (attachments.hasUnsent && !(await confirmDialog(
       'Valitud pildid pole veel üles laaditud ja lähevad sulgemisel kaotsi. Kas sulgeda?',
       { confirmLabel: 'Sulge ilma piltideta', danger: true }
@@ -732,7 +733,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
           </DialogBody>
 
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => void requestClose()}>Loobu</Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => void requestClose()}>Loobu</Button>
             <Button type="submit" variant="primary" disabled={busy}>
               {finish ? 'Salvesta ja lõpeta töö' : 'Salvesta kanne'}
             </Button>
