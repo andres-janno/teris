@@ -36,6 +36,9 @@ import { TelemetrySimulator, buildCompletedPass } from './services/telemetrySimu
 import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
 import { api, setLicenseErrorHandler, isLicenseError } from './services/api';
+import type { MapPhotoDto } from './services/attachmentTypes';
+import { MapPhotoViewer } from './components/attachments/MapPhotoViewer';
+import { ATTACHMENTS_CHANGED_EVENT, SHOW_ON_MAP_EVENT, type ShowOnMapDetail } from './lib/attachmentEvents';
 import { matchImportedFields } from './services/fieldIdentity';
 import { toSoilGeometry, geometryLatLngs } from './services/soilSampleFields';
 import { geometryLeavesField, fieldBounds } from './services/soilSampleGeometry';
@@ -189,6 +192,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
     blockLabels: false,
     swathTrails: true,
     soilSamples: false,
+    photos: false,
     weatherRadar: false,
     satellite: false
   };
@@ -1410,6 +1414,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
         blockLabels: false,
         swathTrails: false,
         soilSamples: false,
+        photos: false,
         weatherRadar: false,
         satellite: false,
         poi: true
@@ -1746,6 +1751,55 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
     setIsSoilUploadOpen(false);
   };
 
+  // Kaardi pildikiht: asukohaga pildid valitud hooaja aastast; laetakse uuesti, kui manuseid lisati/kustutati
+  const [mapPhotos, setMapPhotos] = useState<MapPhotoDto[]>([]);
+  const [photosVersion, setPhotosVersion] = useState(0);
+  const [photoViewer, setPhotoViewer] = useState<MapPhotoDto | null>(null);
+  useEffect(() => {
+    if (!visibility.photos) { setMapPhotos([]); return; }
+    let cancelled = false;
+    api.getMapPhotos(`${selectedYear}-01-01`, `${selectedYear}-12-31`)
+      .then((rows) => { if (!cancelled) setMapPhotos(rows); })
+      .catch((err) => console.error('Piltide laadimine ebaõnnestus:', err));
+    return () => { cancelled = true; };
+  }, [visibility.photos, selectedYear, photosVersion]);
+
+  // „Näita kaardil“ vaatajast: sulge dialoogid ja fookusta punkt (peavaate vahetus sulgeb ka kande/masina aknad)
+  const changeMainViewRef = useRef(changeMainView);
+  changeMainViewRef.current = changeMainView;
+  const closeEditFieldRef = useRef(closeEditField);
+  closeEditFieldRef.current = closeEditField;
+  useEffect(() => {
+    const onChanged = () => setPhotosVersion((v) => v + 1);
+    const onShow = (e: Event) => {
+      const d = (e as CustomEvent<ShowOnMapDetail>).detail;
+      closeEditFieldRef.current();
+      changeMainViewRef.current('map');
+      setVisibility((prev) => ({ ...prev, photos: true }));
+      setFocusedTarget({ coords: [d.lat, d.lng], zoom: 18 });
+    };
+    window.addEventListener(ATTACHMENTS_CHANGED_EVENT, onChanged);
+    window.addEventListener(SHOW_ON_MAP_EVENT, onShow);
+    return () => {
+      window.removeEventListener(ATTACHMENTS_CHANGED_EVENT, onChanged);
+      window.removeEventListener(SHOW_ON_MAP_EVENT, onShow);
+    };
+  }, []);
+
+  // Vaatajast „Ava kirje“: mullaproov → põllu aken selle prooviga, kanne → Põllutööd selle tööga, masin/haakeriist → Tehnika
+  const openPhotoOwner = (p: MapPhotoDto) => {
+    setPhotoViewer(null);
+    if (p.ownerType === 'soilSample') {
+      const sample = soilSamples.find((s) => s.id === Number(p.ownerId));
+      const field = sample && masterFields.find((f) => f.fieldCode === sample.fieldCode);
+      if (sample && field) { setEditFieldId(Number(field.id)); setReopenSoilSampleId(sample.id); }
+    } else if (p.ownerType === 'workEntry' && p.workId && p.year) {
+      openFieldWork(p.workId, p.year);
+    } else {
+      changeMainView('fleet');
+    }
+  };
+
   const soilFieldNames = React.useMemo(
     () => new Map(masterFields.map((f) => [f.fieldCode, [f.num, f.name].filter(Boolean).join(' ')])),
     [masterFields]
@@ -2028,6 +2082,8 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
           selectedCropFilter={selectedCropFilter}
           vehicleFilter="all"
           soilSamples={soilSamples}
+          photos={mapPhotos}
+          onOpenPhoto={setPhotoViewer}
           soilMetric={soilMetric}
           satelliteProduct={satelliteProduct}
           onSelectSatelliteProduct={setSatelliteProduct}
@@ -2059,6 +2115,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
             onSelectBaseMap={handleSelectBaseMap}
             onFitAll={handleFitAll}
             soilSampleCount={soilSamples.length}
+            photoCount={mapPhotos.length}
             soilFieldCount={new Set(soilSamples.map((s) => s.fieldCode)).size}
             soilMetric={soilMetric}
             onSelectSoilMetric={setSoilMetric}
@@ -2177,6 +2234,10 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
           defaultYear={selectedYear}
         />
       </DeferredMount>
+
+      {photoViewer && (
+        <MapPhotoViewer photo={photoViewer} onClose={() => { setPhotoViewer(null); setPhotosVersion((v) => v + 1); }} onOpenOwner={() => openPhotoOwner(photoViewer)} />
+      )}
 
       <DeferredMount when={isSoilUploadOpen}>
         <SoilSampleUploadModal

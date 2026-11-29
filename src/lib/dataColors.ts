@@ -31,6 +31,7 @@ export const LAYER_SWATCH = {
   poi: '#ec4899',
   cadastre: '#f97316',
   soil: '#a16207',
+  photos: '#14b8a6',
   weather: '#1e6fff',
   satellite: 'linear-gradient(135deg, #2b7c4c, #c9d292 50%, #8f6b3a)',
 } as const;

@@ -27,6 +27,7 @@ interface LayerControlProps {
   onFitAll?: () => void;
   soilSampleCount?: number;
   soilFieldCount?: number;
+  photoCount?: number;
   soilMetric?: SoilSampleMetricKey;
   onSelectSoilMetric?: (metric: SoilSampleMetricKey) => void;
 
@@ -97,6 +98,7 @@ export const LayerControl: React.FC<LayerControlProps> = ({
   onFitAll,
   soilSampleCount = 0,
   soilFieldCount = 0,
+  photoCount = 0,
   soilMetric = 'ph',
   onSelectSoilMetric,
   vehicles = [],
@@ -337,6 +339,15 @@ export const LayerControl: React.FC<LayerControlProps> = ({
                 )}
               </LayerRow>
             )}
+
+            {/* Pildid — asukohaga manused (kaamera-ikoonid, valitud hooaasta aasta) */}
+            <LayerRow swatch={LAYER_SWATCH.photos} label="Pildid" checked={visibility.photos} onToggle={() => onToggleLayer('photos')}>
+              {visibility.photos && (
+                <div className={LAYER_SUB_OPTIONS}>
+                  <span className={LAYER_SUBTEXT}>{photoCount} asukohaga pilti valitud aastal</span>
+                </div>
+              )}
+            </LayerRow>
 
             {/* POI / Infrastructure */}
             <LayerRow swatch={LAYER_SWATCH.poi} label="Muud asukohad" checked={visibility.poi} onToggle={() => onToggleLayer('poi')} />

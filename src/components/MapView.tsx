@@ -1,5 +1,5 @@
 // src/components/MapView.tsx
-import { UNDETERMINED_CROP_COLOR, DEFAULT_VEHICLE_COLOR } from '../lib/dataColors';
+import { UNDETERMINED_CROP_COLOR, DEFAULT_VEHICLE_COLOR, LAYER_SWATCH } from '../lib/dataColors';
 import React, { useEffect, useRef, useCallback, useState } from 'react';
 import L from 'leaflet';
 import proj4 from 'proj4';
@@ -23,8 +23,21 @@ import { SatellitePanel } from './SatellitePanel';
 import { Badge, Button, Card, ProgressBar, cn } from './ui';
 import { geometryLatLngs, SOIL_LAB_LABEL } from '../services/soilSampleFields';
 import { escapeHtml } from '../lib/escapeHtml';
+import type { MapPhotoDto } from '../services/attachmentTypes';
+import { clusterPhotos } from '../services/photoClusters';
+import { buildPhotoPopup } from './attachments/mapPhotoPopup';
 
 const NO_VEHICLE_TRACKS: CultivationPass[] = [];
+const NO_PHOTOS: MapPhotoDto[] = [];
+
+const CAMERA_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>';
+// Kihi ikoon: kaamera, rühma korral arv nurgas (andmevärv LAYER_SWATCH.photos; Leafleti HTML, Tailwindi klassid skaneeritakse sellest failist)
+const photoIcon = (count: number): L.DivIcon => L.divIcon({
+  className: 'border-0 bg-transparent',
+  iconSize: [36, 36],
+  iconAnchor: [18, 18],
+  html: `<div class="relative flex size-9 items-center justify-center rounded-full border-2 border-white text-white shadow-md" style="background:${LAYER_SWATCH.photos}">${CAMERA_SVG}${count > 1 ? `<span class="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-white px-1 text-center text-2xs font-semibold text-black">${count}</span>` : ''}</div>`
+});
 
 // Kihid, mille sisse/välja lülitamisel kaart mahutatakse nähtavatele elementidele
 const AUTO_FIT_LAYERS = ['fields', 'cultivation', 'soilSamples', 'vehicles', 'poi'] as const;
@@ -61,6 +74,8 @@ interface MapViewProps {
   selectedCropFilter?: string | null;
   vehicleFilter?: VehicleDisplayFilter;
   soilSamples?: SoilSample[];
+  photos?: MapPhotoDto[];
+  onOpenPhoto?: (photo: MapPhotoDto) => void;
   // Mullaproovi asukoha joonistamine (punkt või joon)
   soilDraw?: { sampleId: number; label: string; points: [number, number][]; leavesField: boolean; saving?: boolean } | null;
   onSoilDrawClick?: (latLng: [number, number]) => void;
@@ -101,6 +116,8 @@ export const MapView: React.FC<MapViewProps> = ({
   selectedCropFilter,
   vehicleFilter = 'active',
   soilSamples = [],
+  photos = NO_PHOTOS,
+  onOpenPhoto,
   soilDraw = null,
   onSoilDrawClick,
   onSoilDrawUndo,
@@ -170,6 +187,8 @@ export const MapView: React.FC<MapViewProps> = ({
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
   const poiLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const soilSampleLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const photoLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const [mapZoom, setMapZoom] = useState(13);
 
   // Mouse coords indicator
   const coordsDisplayRef = useRef<HTMLDivElement>(null);
@@ -222,6 +241,7 @@ export const MapView: React.FC<MapViewProps> = ({
     map.attributionControl.setPrefix(`${COPYRIGHT_TEXT} | <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>`);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     L.control.scale({ imperial: false, metric: true, position: 'bottomleft' }).addTo(map);
+    map.on('zoomend', () => setMapZoom(map.getZoom()));
 
     // Mouse coordinates tracker
     map.on('mousemove', (e) => {
@@ -253,6 +273,7 @@ export const MapView: React.FC<MapViewProps> = ({
     cultivationLayerGroupRef.current = L.layerGroup().addTo(map);
     poiLayerGroupRef.current = L.layerGroup().addTo(map);
     soilSampleLayerGroupRef.current = L.layerGroup().addTo(map);
+    photoLayerGroupRef.current = L.layerGroup().addTo(map);
     soilDrawLayerRef.current = L.layerGroup().addTo(map);
 
     // Auto-fit all elements on initial load
@@ -904,6 +925,32 @@ export const MapView: React.FC<MapViewProps> = ({
       layer.addTo(layerGroup);
     });
   }, [latestSoilSamples, latestByFieldCode, soilSamples, visibility.soilSamples, soilMetric, fields, soilDrawSampleId]);
+
+  // 6c. Piltide kiht: asukohaga pildid kaamera-ikoonidena, lähestikused rühmitatud (ruudustik ekraanipikslites)
+  const onOpenPhotoRef = useRef(onOpenPhoto);
+  onOpenPhotoRef.current = onOpenPhoto;
+  useEffect(() => {
+    const layerGroup = photoLayerGroupRef.current;
+    const map = mapInstanceRef.current;
+    if (!layerGroup || !map) return;
+    layerGroup.clearLayers();
+    if (!visibility.photos) return;
+    const byId = new Map(photos.map((p) => [p.id, p]));
+    for (const cluster of clusterPhotos(photos, mapZoom)) {
+      const items = cluster.ids.map((id) => byId.get(id)).filter((p): p is MapPhotoDto => !!p);
+      const marker = L.marker([cluster.lat, cluster.lng], { icon: photoIcon(items.length), zIndexOffset: 400 });
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        const sameSpot = items.every((p) => p.lat === items[0].lat && p.lng === items[0].lng);
+        if (items.length > 1 && !sameSpot && map.getZoom() < map.getMaxZoom()) {
+          map.fitBounds(L.latLngBounds(items.map((p) => [p.lat, p.lng] as [number, number])).pad(0.3), { maxZoom: 19 });
+          return;
+        }
+        L.popup({ maxWidth: 280 }).setLatLng(marker.getLatLng()).setContent(buildPhotoPopup(items, (p) => onOpenPhotoRef.current?.(p))).openOn(map);
+      });
+      marker.addTo(layerGroup);
+    }
+  }, [photos, visibility.photos, mapZoom]);
 
   // 7. Handle Camera Pan/Zoom Focus
   useEffect(() => {

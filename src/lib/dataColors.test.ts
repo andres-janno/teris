@@ -25,11 +25,11 @@ describe('andmevärvid', () => {
 });
 
 describe('kihtide värvimärgid (etapp 4d)', () => {
-  it('on kaheksa kihti; fields ja vehicles järgivad teemat (CSS-muutuja), ülejäänud hex või gradient', () => {
-    expect(Object.keys(dc.LAYER_SWATCH).sort()).toEqual(['cadastre', 'cultivation', 'fields', 'poi', 'satellite', 'soil', 'vehicles', 'weather']);
+  it('on üheksa kihti; fields ja vehicles järgivad teemat (CSS-muutuja), ülejäänud hex või gradient', () => {
+    expect(Object.keys(dc.LAYER_SWATCH).sort()).toEqual(['cadastre', 'cultivation', 'fields', 'photos', 'poi', 'satellite', 'soil', 'vehicles', 'weather']);
     expect(dc.LAYER_SWATCH.fields).toBe('var(--amber-400)');
     expect(dc.LAYER_SWATCH.vehicles).toBe('var(--emerald-400)');
-    for (const k of ['cultivation', 'poi', 'cadastre', 'soil', 'weather'] as const) expect(dc.LAYER_SWATCH[k]).toMatch(HEX);
+    for (const k of ['cultivation', 'poi', 'cadastre', 'soil', 'photos', 'weather'] as const) expect(dc.LAYER_SWATCH[k]).toMatch(HEX);
     expect(dc.LAYER_SWATCH.satellite).toMatch(/^linear-gradient\(/);
   });
 });

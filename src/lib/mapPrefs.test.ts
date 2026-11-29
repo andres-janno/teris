@@ -5,7 +5,7 @@ import { applyModuleLimits, parseCollapsedPanels, restoreLayerVisibility, restor
 
 const DEFAULTS: LayerVisibility = {
   baseMap: 'maaamet-pohikaart', cadastre: false, fields: true, vehicles: false, cultivation: false, poi: false,
-  fieldLabels: false, blockLabels: false, swathTrails: true, soilSamples: false, weatherRadar: false, satellite: false
+  fieldLabels: false, blockLabels: false, swathTrails: true, soilSamples: false, photos: false, weatherRadar: false, satellite: false
 };
 const BASE_MAPS = ['maaamet-pohikaart', 'maaamet-foto'];
 const restore = (saved: string | null) => restoreLayerVisibility(saved, DEFAULTS, BASE_MAPS);
@@ -46,6 +46,13 @@ describe('restoreLayerVisibility', () => {
     const copy = { ...DEFAULTS };
     restore(JSON.stringify({ fields: false }));
     expect(DEFAULTS).toEqual(copy);
+  });
+});
+
+describe('photos lüliti', () => {
+  it('photos lüliti taastub mälust', () => {
+    expect(restore(JSON.stringify({ photos: true })).photos).toBe(true);
+    expect(restore(JSON.stringify({ photos: 'jah' })).photos).toBe(false);
   });
 });
 

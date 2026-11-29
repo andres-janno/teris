@@ -26,6 +26,7 @@ export interface LayerVisibility {
   blockLabels: boolean;     // Massiivi numbrid massiivi keskel (Põllud → Massiivi numbrid)
   swathTrails: boolean;     // Töötrajektoori joonekesed
   soilSamples: boolean;     // Mullaproovide punktid
+  photos: boolean;          // Asukohaga pildid (manused)
   weatherRadar: boolean;    // Sajuradar (Keskkonnaagentuur, KAIA)
   satellite: boolean;       // Satelliidipilt (Maa- ja Ruumiamet, Satiladu: Sentinel-2)
 }

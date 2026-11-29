@@ -1,11 +1,12 @@
 // src/components/attachments/AttachmentViewer.tsx — pildivaataja: suur pilt, nooled/pühkimine sama omaniku piltide vahel,
 // muudetav kirjeldus, aeg (Tallinna aeg), lisaja, allalaadimine ja kustutamine.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Image as ImageIcon, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Image as ImageIcon, MapPin, Trash2 } from 'lucide-react';
 import { api } from '../../services/api';
 import { attachmentUrl, type AttachmentDto } from '../../services/attachmentTypes';
 import { formatFileSize } from '../../services/attachmentMeta';
 import { formatDateTimeTallinn } from '../../services/dateFormat';
+import { requestShowOnMap } from '../../lib/attachmentEvents';
 import { confirmDialog } from '../ConfirmDialog';
 import { Alert, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field, Input } from '../ui';
 
@@ -16,9 +17,10 @@ interface ViewerProps {
   onUpdated: (dto: AttachmentDto) => void;
   onDelete: (id: string) => Promise<void>;
   extraActions?: React.ReactNode;
+  allowShowOnMap?: boolean; // „Näita kaardil“ (vaikimisi sees; kaardilt avatud vaatajas välja)
 }
 
-export const AttachmentViewer: React.FC<ViewerProps> = ({ items, startId, onClose, onUpdated, onDelete, extraActions }) => {
+export const AttachmentViewer: React.FC<ViewerProps> = ({ items, startId, onClose, onUpdated, onDelete, extraActions, allowShowOnMap = true }) => {
   const images = useMemo(() => items.filter((a) => a.kind === 'IMAGE'), [items]);
   const [currentId, setCurrentId] = useState(startId);
   const index = Math.max(0, images.findIndex((a) => a.id === currentId));
@@ -64,6 +66,14 @@ export const AttachmentViewer: React.FC<ViewerProps> = ({ items, startId, onClos
     } finally {
       setBusy(false);
     }
+  };
+
+  const showOnMap = async () => {
+    if (!current.location) return;
+    if (!(await confirmDialog('Kaardile minnes sulgub see aken. Salvestamata muudatused lähevad kaotsi. Kas jätkan?', { confirmLabel: 'Näita kaardil' }))) return;
+    const [lng, lat] = current.location.coordinates;
+    onClose();
+    requestShowOnMap({ lat, lng });
   };
 
   const remove = async () => {
@@ -121,6 +131,9 @@ export const AttachmentViewer: React.FC<ViewerProps> = ({ items, startId, onClos
         </DialogBody>
         <DialogFooter>
           {extraActions}
+          {allowShowOnMap && current.location && (
+            <Button variant="ghost" onClick={() => void showOnMap()}><MapPin size={14} /><span>Näita kaardil</span></Button>
+          )}
           <Button asChild variant="ghost">
             <a href={attachmentUrl(current.id, 'file', true)} download={current.fileName}><Download size={14} /><span>Laadi alla</span></a>
           </Button>
