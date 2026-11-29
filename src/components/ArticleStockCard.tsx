@@ -5,9 +5,6 @@ import { formatQty } from '../services/units';
 import { api } from '../services/api';
 import { formatDate } from '../services/dateFormat';
 import { warehouseFilterOptions } from './WarehouseOptions';
-import { OwnerAttachments } from './attachments/OwnerAttachments';
-import { LinkedAttachments } from './attachments/LinkedAttachments';
-import type { LinkedAttachmentDto } from '../services/attachmentTypes';
 import type { Article } from '../types/fieldWork';
 import type { ArticleMovements, PlannedStockUse, StockMovement, Warehouse } from '../types/stock';
 import { STOCK_DOC_KIND_LABEL, WRITE_OFF_REASON_LABEL } from '../types/stock';
@@ -46,17 +43,6 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
   const [warehouseId, setWarehouseId] = useState(initialWh);
   const [data, setData] = useState<ArticleMovements | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [docAttachments, setDocAttachments] = useState<LinkedAttachmentDto[] | null>(null);
-
-  // Laokannete dokumendid (tarne saatelehed, analüüsid) näeb ainult finantsjuht ja admin
-  useEffect(() => {
-    if (!canSeeMoney) return;
-    let alive = true;
-    api.listArticleDocumentAttachments(article.id)
-      .then((rows) => alive && setDocAttachments(rows))
-      .catch((e) => alive && setError(e instanceof Error ? e.message : 'Laokannete manuste laadimine ebaõnnestus'));
-    return () => { alive = false; };
-  }, [article.id, canSeeMoney]);
 
   useEffect(() => {
     let alive = true;
@@ -150,10 +136,6 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
               </span>
             );
           })()}
-          <OwnerAttachments owner={{ type: 'article', id: article.id }} title="Artikli dokumendid ja pildid" />
-          {canSeeMoney && docAttachments && (
-            <LinkedAttachments items={docAttachments} title="Laokannete dokumendid" onChange={setDocAttachments} />
-          )}
         </DialogBody>
       </DialogContent>
     </Dialog>

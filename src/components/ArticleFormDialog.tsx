@@ -3,6 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { Edit2 } from 'lucide-react';
 import { api } from '../services/api';
 import { OwnerAttachments } from './attachments/OwnerAttachments';
+import { LinkedAttachments } from './attachments/LinkedAttachments';
+import type { LinkedAttachmentDto } from '../services/attachmentTypes';
 import { alertDialog, confirmDialog } from './ConfirmDialog';
 import type { Article, ArticleCategory } from '../types/fieldWork';
 import type { Warehouse } from '../types/stock';
@@ -42,6 +44,16 @@ interface ArticleFormDialogProps {
 
 export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, onClose, onSaved, canManageFinance }) => {
   const [form, setForm] = useState<Partial<Article>>(initial);
+  // Laokannete dokumendid selle artikliga (tarne saatelehed, analüüsid): ainult finantsjuht ja admin
+  const [docAttachments, setDocAttachments] = useState<LinkedAttachmentDto[] | null>(null);
+  useEffect(() => {
+    if (!initial.id || !canManageFinance) return;
+    let alive = true;
+    api.listArticleDocumentAttachments(initial.id)
+      .then((rows) => { if (alive) setDocAttachments(rows); })
+      .catch(() => { if (alive) setDocAttachments(null); });
+    return () => { alive = false; };
+  }, [initial.id, canManageFinance]);
   const [busy, setBusy] = useState(false);
   // Tootja ja ühiku valikud: teistel materjalidel kasutatud väärtused; uus väärtus lisandub salvestamisel
   const [manufacturers, setManufacturers] = useState<string[]>([]);
@@ -247,6 +259,9 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
             <OwnerAttachments owner={{ type: 'article', id: initial.id }} title="Dokumendid ja pildid" />
           ) : (
             <Alert tone="info">Sertifikaadi, analüüsi protokolli või muu dokumendi saab lisada pärast artikli salvestamist.</Alert>
+          )}
+          {docAttachments && docAttachments.length > 0 && (
+            <LinkedAttachments items={docAttachments} title="Laokannete dokumendid" onChange={setDocAttachments} />
           )}
         </DialogBody>
         <DialogFooter>
