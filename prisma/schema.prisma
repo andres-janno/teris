@@ -368,6 +368,7 @@ model Vehicle {
   implementAssignments ImplementAssignment[]
   workEntries          WorkEntry[]
   workEntryLines       WorkEntryLine[]
+  attachments         Attachment[]
 
   @@index([serviceArticleId])
   @@index([fuelArticleId])
@@ -403,6 +404,7 @@ model Implement {
   implementAssignments ImplementAssignment[]
   workEntries          WorkEntry[]
   workEntryLines       WorkEntryLine[]
+  attachments         Attachment[]
   serviceArticle       Article?              @relation("ImplementService", fields: [serviceArticleId], references: [id], onDelete: SetNull)
 
   @@index([serviceArticleId])
@@ -776,11 +778,60 @@ model SoilSample {
   createdBy       String? // looja kasutajatunnus (täidetakse automaatselt)
   updatedBy       String? // viimase muutja kasutajatunnus (täidetakse automaatselt)
 
+  attachments     Attachment[]
+
   @@unique([tenantId, sampleNumber])
   @@index([fieldCode])
   @@index([year])
   @@index([tenantId])
   @@map("soil_samples")
+}
+
+// ============================================================================
+// 9a. MANUSED (pildid ja PDF-id)
+// Üks tabel, iga omanikutüübi jaoks oma viiteveerg; täidetud peab olema täpselt üks
+// (CHECK attachments_one_owner: scripts/attachments/01-owner-check.sql — Prisma ei oska CHECK-i väljendada).
+// Failid on kettal (ATTACHMENTS_DIR), siin ainult kirje. Uus omanik = uus viiteveerg + uus CHECK.
+// ============================================================================
+model Attachment {
+  id           String    @id @default(cuid())
+  tenantId     String    @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id") // Ettevõte; täitub päringu kontekstist
+  soilSampleId Int?
+  workEntryId  String?
+  vehicleId    String?
+  implementId  String?
+  kind         String // IMAGE | PDF
+  fileName     String // algne failinimi (kuvamiseks ja allalaadimiseks)
+  mimeType     String // image/jpeg | image/png | image/webp | application/pdf
+  sizeBytes    Int
+  storageKey   String    @unique // tee ATTACHMENTS_DIR-i all: <tenantId>/<aasta>/<id>.<laiend>
+  hasThumbnail Boolean   @default(false) // <id>.thumb.jpg olemas
+  width        Int? // pildi mõõdud pärast vähendamist
+  height       Int?
+  description  String? // kasutaja kirjeldus, muudetav
+  takenAt      DateTime? // võtmise aeg pildi metaandmetest
+  location     Json? // GeoJSON Point [lng, lat]
+  pdfText      String? // PDF-ist välja loetud tekst; skannitud PDF-il null
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  createdBy    String? // looja kasutajatunnus (täidetakse automaatselt)
+  updatedBy    String? // viimase muutja kasutajatunnus (täidetakse automaatselt)
+
+  soilSample    SoilSample? @relation(fields: [soilSampleId], references: [id], onDelete: Cascade)
+  workEntry     WorkEntry?  @relation(fields: [workEntryId], references: [id], onDelete: Cascade)
+  vehicle       Vehicle?    @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  implement     Implement?  @relation(fields: [implementId], references: [id], onDelete: Cascade)
+  createdByUser User?       @relation("AttachmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([soilSampleId])
+  @@index([workEntryId])
+  @@index([vehicleId])
+  @@index([implementId])
+  @@index([createdById])
+  @@index([tenantId, takenAt])
+  @@index([tenantId])
+  @@map("attachments")
 }
 
 // ============================================================================
@@ -1105,6 +1156,7 @@ model WorkEntry {
   harvestLot         HarvestLot?     @relation(fields: [harvestLotId], references: [id], onDelete: SetNull)
   trip               VehicleTrip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
   lines              WorkEntryLine[]
+  attachments        Attachment[]
 
   @@index([fieldWorkId])
   @@index([harvestLotId])
@@ -1394,6 +1446,7 @@ model User {
   createdWorkEntries   WorkEntry[]     @relation("WorkEntryCreatedBy")
   confirmedWorkEntries WorkEntry[]     @relation("WorkEntryConfirmedBy")
   supportGrants        SupportGrant[]  @relation("SupportGrantGrantedBy")
+  attachments          Attachment[]    @relation("AttachmentCreatedBy")
 
   @@index([tenantId])
   @@map("users")
