@@ -123,6 +123,7 @@ export const UiGallery: React.FC = () => {
             <UsageExample as={Badge} name="Badge" props={{ tone: 'success', variant: 'outline', size: 'md', className: 'tabular-nums' }}>Nr 12</UsageExample>
             <UsageExample as={Badge} name="Badge" props={{ size: 'md' }}>Planeerimata</UsageExample>
             <UsageExample as={Badge} name="Badge" props={{ tone: 'success', size: 'md' }}>Suurus md</UsageExample>
+            <UsageExample as={Badge} name="Badge" props={{ size: 'sm' }}>2</UsageExample>
           </div>
           <div className="flex w-full flex-wrap items-center gap-3">
             <UsageExample as={Badge} name="Badge" props={{ tone: 'success', dot: true }}>Punktiga</UsageExample>
