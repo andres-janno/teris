@@ -340,8 +340,8 @@ export const LayerControl: React.FC<LayerControlProps> = ({
               </LayerRow>
             )}
 
-            {/* Pildid — asukohaga manused (kaamera-ikoonid, valitud hooaasta aasta) */}
-            <LayerRow swatch={LAYER_SWATCH.photos} label="Pildid" checked={visibility.photos} onToggle={() => onToggleLayer('photos')}>
+            {/* Pildipank — asukohaga manused (kaamera-ikoonid, valitud hooaasta aasta) */}
+            <LayerRow swatch={LAYER_SWATCH.photos} label="Pildipank" checked={visibility.photos} onToggle={() => onToggleLayer('photos')}>
               {visibility.photos && (
                 <div className={LAYER_SUB_OPTIONS}>
                   <span className={LAYER_SUBTEXT}>{photoCount} asukohaga pilti valitud aastal</span>

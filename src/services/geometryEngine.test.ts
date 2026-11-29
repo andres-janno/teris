@@ -13,6 +13,12 @@ describe('getVisibleElementsBounds', () => {
     expect(getVisibleElementsBounds(params)).toEqual([[58.1, 25.8], [58.3, 26.1]]);
   });
 
+  it('lisab pildipanga pildid, kui kiht on nähtav', () => {
+    const photos = [{ lat: 58.36, lng: 26.84 }, { lat: 58.37, lng: 26.85 }];
+    expect(getVisibleElementsBounds({ visibility: { ...hidden, photos: true }, photos })).toEqual([[58.36, 26.84], [58.37, 26.85]]);
+    expect(getVisibleElementsBounds({ visibility: { ...hidden, photos: false }, photos })).toBeNull();
+  });
+
   it('lisab mullaproovid ja Põllutööde rajad', () => {
     const params = {
       visibility: { ...hidden, cultivation: true, soilSamples: true },

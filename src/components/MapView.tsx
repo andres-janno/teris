@@ -40,7 +40,7 @@ const photoIcon = (count: number): L.DivIcon => L.divIcon({
 });
 
 // Kihid, mille sisse/välja lülitamisel kaart mahutatakse nähtavatele elementidele
-const AUTO_FIT_LAYERS = ['fields', 'cultivation', 'soilSamples', 'vehicles', 'poi'] as const;
+const AUTO_FIT_LAYERS = ['fields', 'cultivation', 'soilSamples', 'vehicles', 'poi', 'photos'] as const;
 
 // Mandri-Eesti ja saared (sajuradari sisselülitamisel kuvatakse kogu Eesti)
 const ESTONIA_BOUNDS = L.latLngBounds([57.5, 21.7], [59.75, 28.25]);
@@ -992,7 +992,8 @@ export const MapView: React.FC<MapViewProps> = ({
     cultivationPass,
     vehicleTracks,
     soilSamples: latestSoilSamples,
-    pois
+    pois,
+    photos
   });
 
   useEffect(() => {
@@ -1003,9 +1004,10 @@ export const MapView: React.FC<MapViewProps> = ({
       cultivationPass,
       vehicleTracks,
       soilSamples: latestSoilSamples,
-      pois
+      pois,
+      photos
     };
-  }, [visibility, fields, displayedVehicles, cultivationPass, vehicleTracks, latestSoilSamples, pois]);
+  }, [visibility, fields, displayedVehicles, cultivationPass, vehicleTracks, latestSoilSamples, pois, photos]);
 
   const handleFitAllBounds = useCallback(() => {
     const map = mapInstanceRef.current;
@@ -1066,27 +1068,41 @@ export const MapView: React.FC<MapViewProps> = ({
   // katastripiirid ei muuda sisu). Asukoha valimise ajutist kihivahetust ei mahutata.
   const prevAutoFitVisibilityRef = useRef(visibility);
   const prevAddPoiModeRef = useRef(isAddPoiMode);
-  // Põllutööde rajad laaditakse asünkroonselt — mahuta uuesti, kui need saabuvad
+  // Põllutööde rajad ja pildipanga pildid laaditakse asünkroonselt — mahuta uuesti, kui need saabuvad
   const pendingTracksFitRef = useRef(false);
+  const pendingPhotosFitRef = useRef(false);
+  const prevAutoFitFocusRef = useRef(focusedTarget);
 
   useEffect(() => {
     const prev = prevAutoFitVisibilityRef.current;
     const wasPickMode = prevAddPoiModeRef.current;
+    const focusChanged = prevAutoFitFocusRef.current !== focusedTarget;
     prevAutoFitVisibilityRef.current = visibility;
     prevAddPoiModeRef.current = isAddPoiMode;
+    prevAutoFitFocusRef.current = focusedTarget;
     if (!visibility.cultivation) pendingTracksFitRef.current = false;
+    if (!visibility.photos) pendingPhotosFitRef.current = false;
     if (isAddPoiMode || wasPickMode || soilDraw) return;
     const changed = AUTO_FIT_LAYERS.filter((k) => prev[k] !== visibility[k]);
     if (!changed.length) return;
+    // Sama hetke fookus (nt „Näita kaardil“ lülitab kihi sisse ja liigub pildini) on tähtsam kui „mahuta kõik“
+    if (focusChanged && focusedTarget) return;
     if (changed.includes('cultivation') && visibility.cultivation) pendingTracksFitRef.current = true;
+    if (changed.includes('photos') && visibility.photos && !photos.length) pendingPhotosFitRef.current = true;
     handleFitAllBounds();
-  }, [visibility, isAddPoiMode, soilDraw, handleFitAllBounds]);
+  }, [visibility, isAddPoiMode, soilDraw, focusedTarget, photos.length, handleFitAllBounds]);
 
   useEffect(() => {
     if (!pendingTracksFitRef.current || !vehicleTracks.length) return;
     pendingTracksFitRef.current = false;
     handleFitAllBounds();
   }, [vehicleTracks, handleFitAllBounds]);
+
+  useEffect(() => {
+    if (!pendingPhotosFitRef.current || !photos.length) return;
+    pendingPhotosFitRef.current = false;
+    handleFitAllBounds();
+  }, [photos, handleFitAllBounds]);
 
   // Infokast põllu juures: klõpsukoha (või põllu keskpunkti) kohal, liigub kaardi nihutamise ja suumiga kaasa.
   // Kast hoitakse kaardi piires; kui ülal pole ruumi, kuvatakse see punkti all.

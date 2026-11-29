@@ -139,6 +139,7 @@ export interface BoundsParams {
     cultivation: boolean;
     poi: boolean;
     soilSamples?: boolean;
+    photos?: boolean;
   };
   fields?: { features: FieldFeature[] };
   vehicles?: { position?: [number, number] }[];
@@ -147,6 +148,8 @@ export interface BoundsParams {
   vehicleTracks?: { swathPolygon?: any; trailLine?: any }[];
   soilSamples?: { geometry: SoilGeometry | null }[];
   pois?: { position?: [number, number] }[];
+  /** Pildipanga asukohaga pildid */
+  photos?: { lat: number; lng: number }[];
 }
 
 /**
@@ -224,6 +227,11 @@ export function getVisibleElementsBounds(params: BoundsParams): [[number, number
         points.push([p.position[0], p.position[1]]);
       }
     });
+  }
+
+  // 5. Pildipank
+  if (params.visibility.photos && params.photos) {
+    params.photos.forEach((p) => points.push([p.lat, p.lng]));
   }
 
   if (points.length === 0) return null;
