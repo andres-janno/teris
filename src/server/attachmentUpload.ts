@@ -4,7 +4,7 @@ import Busboy from 'busboy';
 import { createWriteStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
-import { Transform } from 'node:stream';
+import { Transform, type Readable } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
 import { SNIFF_BYTES } from '../services/attachmentTypes.ts';
 import { incomingPath } from './attachmentStorage.ts';
@@ -51,6 +51,8 @@ export function parseUpload(req: IncomingMessage, limits: { fileBytes: number; t
     const fields: Record<string, string> = {};
     const files: Partial<Record<'file' | 'thumb', IncomingFile>> = {};
     const pending: Promise<void>[] = [];
+    const live = new Set<Readable>(); // pooleli failivoogud — vea korral hävitame, et pipeline lõpeks ja ajutine fail kustuks
+    let drained = 0;
     let failure: UploadError | null = null;
     let settled = false;
 
@@ -69,6 +71,13 @@ export function parseUpload(req: IncomingMessage, limits: { fileBytes: number; t
     const fail = (e: UploadError) => {
       failure ??= e;
       req.unpipe(bb);
+      for (const s of live) s.destroy();
+      bb.destroy();
+      // Ülejäänud keha loetakse ära piiratud mahus; liiga suure ülejäägi korral katkestame ühenduse
+      req.on('data', (chunk: Buffer) => {
+        drained += chunk.length;
+        if (drained > limits.fileBytes + limits.thumbBytes) req.destroy();
+      });
       req.resume();
       void settle();
     };
@@ -76,6 +85,9 @@ export function parseUpload(req: IncomingMessage, limits: { fileBytes: number; t
     bb.on('field', (name, value) => { fields[name] = value; });
     bb.on('file', (name, stream, info) => {
       if (name !== 'file' && name !== 'thumb') { stream.resume(); return; }
+      if (failure) { stream.resume(); return; }
+      live.add(stream);
+      stream.once('close', () => live.delete(stream));
       const isMain = name === 'file';
       const max = isMain ? limits.fileBytes : limits.thumbBytes;
       pending.push((async () => {

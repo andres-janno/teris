@@ -59,4 +59,15 @@ describe('parseUpload', () => {
     expect(u.file).toBeNull();
     expect(await incomingFiles()).toEqual([]);
   });
+  it('katkenud üleslaadimine (klient sulgeb keset faili) → viga ja .incoming jääb tühjaks', async () => {
+    const { body, contentType } = multipartBody({ ownerType: 'vehicle' }, [{ name: 'file', filename: 'a.jpg', data: JPEG, type: 'image/jpeg' }]);
+    const cut = body.subarray(0, body.indexOf(Buffer.from([0xff, 0xd8, 0xff])) + 150); // päis + osa faili baite
+    const stream = new Readable({ read() {} });
+    const req = Object.assign(stream, { headers: { 'content-type': contentType }, method: 'POST', url: '/api/attachments' }) as unknown as IncomingMessage;
+    const p = parseUpload(req, LIMITS);
+    stream.push(cut);
+    setTimeout(() => stream.destroy(), 50);
+    await expect(p).rejects.toBeInstanceOf(UploadError);
+    expect(await incomingFiles()).toEqual([]);
+  });
 });

@@ -131,9 +131,9 @@ export async function createAttachment(
   const key = storageKeyFor(requireTenantId(), id, extensionOfMime(mime), new Date().getFullYear());
   const pdfText = kind === 'PDF' ? await extractPdfText(upload.file.tmpPath) : null;
 
-  await moveIntoPlace(upload.file.tmpPath, key);
-  if (upload.thumb) await moveIntoPlace(upload.thumb.tmpPath, thumbKeyFor(key));
   try {
+    await moveIntoPlace(upload.file.tmpPath, key);
+    if (upload.thumb) await moveIntoPlace(upload.thumb.tmpPath, thumbKeyFor(key));
     const row = await prisma.attachment.create({
       data: {
         id, storageKey: key, kind, fileName: safeFileName(upload.file.fileName), mimeType: mime, sizeBytes: upload.file.size,

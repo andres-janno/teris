@@ -202,6 +202,8 @@ describe('kaardi päring', () => {
     const june = r.json.find((x: { id: string }) => x.id === inJune);
     expect(june).toMatchObject({ ownerType: 'vehicle', ownerId: vehicleA, ownerLabel: 'Masin · Traktor', lat: 58.1, lng: 25.9, at: '2026-06-12T11:05:33.000Z', hasThumbnail: true, workId: null });
     expect((await call(ADMIN_A, 'GET', '/api/attachments/map?from=eile&to=2026-12-31')).status).toBe(400);
+    expect((await call(ADMIN_A, 'GET', '/api/attachments/map?from=2026-13-45&to=2026-12-31')).status).toBe(400);
+    expect((await call(ADMIN_A, 'GET', '/api/attachments/map?from=2026-01-01&to=2026-02-30')).status).toBe(400);
     expect((await call(ADMIN_B, 'GET', '/api/attachments/map?from=2026-01-01&to=2026-12-31')).json).toEqual([]);
   });
 });

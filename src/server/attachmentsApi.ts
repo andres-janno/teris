@@ -17,6 +17,11 @@ import { OWNER_LABEL_INCLUDE, ownerLabelOf } from './attachmentLabels.ts';
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAP_LIMIT = 5000;
+const isRealDay = (s: string): boolean => {
+  if (!ISO_DAY.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 const NOT_FOUND = 'Manust ei leitud';
@@ -83,7 +88,7 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
   if (pathname === '/api/attachments/map' && method === 'GET') {
     const from = url.searchParams.get('from') ?? '';
     const to = url.searchParams.get('to') ?? '';
-    if (!ISO_DAY.test(from) || !ISO_DAY.test(to)) {
+    if (!isRealDay(from) || !isRealDay(to)) {
       json(res, { error: 'from ja to peavad olema kujul aaaa-kk-pp' }, 400);
       return true;
     }
@@ -91,6 +96,7 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
     const rows = await prisma.attachment.findMany({
       where: { kind: 'IMAGE', location: { not: Prisma.DbNull }, OR: [{ takenAt: range }, { takenAt: null, createdAt: range }] },
       include: OWNER_LABEL_INCLUDE,
+      orderBy: [{ takenAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
       take: MAP_LIMIT
     });
     const out: MapPhotoDto[] = rows.flatMap((r) => {
