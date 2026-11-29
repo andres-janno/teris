@@ -148,3 +148,31 @@ describe('attachmentCount', () => {
     expect(rows.find((r: { notes: string }) => r.notes === 'manuste test').attachmentCount).toBe(1);
   });
 });
+
+describe('suured pildid ja Tallinna päevapiirid', () => {
+  it('üle 3,5 MB pilt tuleb eelvaatena; eelvaate puudumisel viga', async () => {
+    const THUMB = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100, 7)]);
+    const big = await runAsTenant(A.tenantId, async () => {
+      const mk = (k: string, extra: object) => prisma.attachment.create({
+        data: { vehicleId: A.ids.vehicleId, kind: 'IMAGE', fileName: `${k}.jpg`, mimeType: 'image/jpeg', sizeBytes: 3_600_000, storageKey: `${A.tenantId}/2026/${k}.jpg`, ...extra }
+      });
+      return { withThumb: await mk('suur', { hasThumbnail: true }), noThumb: await mk('suur2', {}) };
+    });
+    await put(`${A.tenantId}/2026/suur.thumb.jpg`, THUMB);
+    const r = await raw(A.plainKey, 'get_attachment', { id: big.withThumb.id });
+    const image = r.content.find((c) => c.type === 'image')!;
+    expect(Buffer.from(image.data!, 'base64').equals(THUMB)).toBe(true);
+    expect((await json(A.plainKey, 'get_attachment', { id: big.noThumb.id })).text).toBe('Pilt on AI jaoks liiga suur');
+  });
+  it('from/to on Tallinna päeva piirid', async () => {
+    await runAsTenant(A.tenantId, async () => {
+      await prisma.attachment.create({
+        data: { vehicleId: A.ids.vehicleId, kind: 'IMAGE', fileName: 'ohtu.jpg', mimeType: 'image/jpeg', sizeBytes: 10, storageKey: `${A.tenantId}/2026/ohtu.jpg`, description: 'öö', takenAt: new Date('2026-06-11T21:30:00Z') } // 12.06 00:30 Tallinna aja järgi
+      });
+    });
+    const has = async (args: Record<string, unknown>) => (await json(A.plainKey, 'list_attachments', args)).data.rows.some((r: { description: string }) => r.description === 'öö');
+    expect(await has({ from: '12.06.2026', to: '12.06.2026' })).toBe(true);
+    expect(await has({ from: '12.06.2026' })).toBe(true);
+    expect(await has({ to: '11.06.2026' })).toBe(false);
+  });
+});

@@ -4,14 +4,16 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db.ts';
 import { defineTool, ToolContent } from '../context.ts';
-import { dayAfter, fieldLabel, fmtDateTime, limitRows, parseDateInput, pickOne, ToolInputError } from '../format.ts';
+import { fieldLabel, fmtDateTime, limitRows, parseDateInput, pickOne, ToolInputError } from '../format.ts';
 import { ATTACHMENT_OWNER_TYPES, isGeoPoint } from '../../../services/attachmentTypes.ts';
 import { OWNER_COLUMN, ownerRefOf } from '../../attachments.ts';
+import { tallinnDayStartIso } from '../../../services/attachmentMeta.ts';
 import { OWNER_LABEL_INCLUDE, ownerLabelOf } from '../../attachmentLabels.ts';
 import { resolveStoragePath, thumbKeyFor } from '../../attachmentStorage.ts';
 
 export const PDF_CHUNK_CHARS = 20_000;
-const MAX_IMAGE_BYTES_FOR_AI = 4 * 1024 * 1024;
+const MAX_IMAGE_BYTES_FOR_AI = 3_500_000; // base64 on ~4/3 suurem; API piir on 5 MB pildi kohta
+const MAX_ROWS_IN_MEMORY = 5000;
 const limit = z.number().int().min(1).max(1000).optional().describe('Ridade arv (vaikimisi 200)');
 
 export const attachmentTools = [
@@ -35,7 +37,12 @@ export const attachmentTools = [
       if (a.kind) and.push({ kind: a.kind === 'pdf' ? 'PDF' : 'IMAGE' });
       if (a.ownerType) and.push({ [OWNER_COLUMN[a.ownerType]]: { not: null } });
       if (from || to) {
-        const range = { ...(from ? { gte: from } : {}), ...(to ? { lt: dayAfter(to) } : {}) };
+        // takenAt on ajahetk: piirid on Tallinna kalendripäeva piirid (poolavatud vahemik)
+        const ymd = (d: Date) => d.toISOString().slice(0, 10);
+        const range = {
+          ...(from ? { gte: new Date(tallinnDayStartIso(ymd(from))) } : {}),
+          ...(to ? { lt: new Date(tallinnDayStartIso(ymd(to), 1)) } : {})
+        };
         and.push({ OR: [{ takenAt: range }, { takenAt: null, createdAt: range }] });
       }
       let fieldFilter: { id: number; fieldCode: string } | null = null;
@@ -44,8 +51,17 @@ export const attachmentTools = [
         const hit = pickOne('Põld', a.field, fields.map((f) => ({ id: String(f.id), label: fieldLabel(f), keys: [f.num, f.name, f.fieldCode] })));
         fieldFilter = fields.find((f) => String(f.id) === hit.id) ?? null;
       }
-      const rows = await prisma.attachment.findMany({ where: and.length ? { AND: and } : {}, orderBy: [{ createdAt: 'desc' }], include: OWNER_LABEL_INCLUDE });
       const needle = a.owner?.trim().toLowerCase();
+      const where: Prisma.AttachmentWhereInput = and.length ? { AND: and } : {};
+      // omaniku nimi ja põld filtreeritakse mälus (silt tuleb seotud kirjetest); muul juhul piirab andmebaas
+      const inMemory = !!needle || !!fieldFilter;
+      const n = Math.min(Math.max(1, Math.floor(a.limit ?? 200)), 1000);
+      const dbTotal = inMemory ? 0 : await prisma.attachment.count({ where });
+      const rows = await prisma.attachment.findMany({
+        where, include: OWNER_LABEL_INCLUDE, omit: { pdfText: true },
+        orderBy: [{ takenAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+        take: inMemory ? MAX_ROWS_IN_MEMORY : n
+      });
       const kept = rows.filter((r) => {
         if (needle && !ownerLabelOf(r).toLowerCase().includes(needle) && !(r.soilSample?.sampleNumber ?? '').toLowerCase().includes(needle)) return false;
         if (fieldFilter) {
@@ -55,7 +71,10 @@ export const attachmentTools = [
         }
         return true;
       });
-      const out = limitRows(kept, a.limit);
+      const out = inMemory ? limitRows(kept, a.limit) : { total: dbTotal, shown: kept.length, rows: kept };
+      const withText = new Set(
+        (await prisma.attachment.findMany({ where: { id: { in: out.rows.map((r) => r.id) }, AND: [{ pdfText: { not: null } }, { pdfText: { not: '' } }] }, select: { id: true } })).map((r) => r.id)
+      );
       return {
         total: out.total,
         shown: out.shown,
@@ -63,7 +82,7 @@ export const attachmentTools = [
           const loc = isGeoPoint(r.location) ? { lat: r.location.coordinates[1], lng: r.location.coordinates[0] } : null;
           return {
             id: r.id, ownerType: ownerRefOf(r).type, owner: ownerLabelOf(r), fileName: r.fileName, kind: r.kind === 'PDF' ? 'pdf' : 'image',
-            description: r.description, takenAt: fmtDateTime(r.takenAt), location: loc, hasText: !!r.pdfText, sizeKb: Math.round(r.sizeBytes / 1024)
+            description: r.description, takenAt: fmtDateTime(r.takenAt), location: loc, hasText: withText.has(r.id), sizeKb: Math.round(r.sizeBytes / 1024)
           };
         })
       };
@@ -83,7 +102,7 @@ export const attachmentTools = [
       if (row.kind === 'IMAGE') {
         const tooBig = row.sizeBytes > MAX_IMAGE_BYTES_FOR_AI;
         if (tooBig && !row.hasThumbnail) throw new ToolInputError('Pilt on AI jaoks liiga suur');
-        const data = await readFile(resolveStoragePath(tooBig ? thumbKeyFor(row.storageKey) : row.storageKey)).catch(() => {
+        const data = await (async () => readFile(resolveStoragePath(tooBig ? thumbKeyFor(row.storageKey) : row.storageKey)))().catch(() => {
           throw new ToolInputError('Faili ei leitud kettalt');
         });
         const meta = {
