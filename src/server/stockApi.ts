@@ -1,13 +1,15 @@
 // src/server/stockApi.ts — laod, laokanded, laoseis ja laokaart (HTTP). Reeglid: stockRules.ts, stock.ts.
 // Laoseisu kogust näevad kõik; raha ning ladude ja laokannete muutmine ainult finantsjuhile ja adminile.
 import type { IncomingMessage, ServerResponse } from 'http';
-import { prisma, tenantTransaction } from './db.ts';
+import { prisma, tenantTransaction, type TxClient } from './db.ts';
 import { json, parseBody } from './http.ts';
 import { sessionUserOf } from './authGate.ts';
 import { parseStockDocument, stockRequiresFinance, stockCardFinanceFields } from './stockRules.ts';
 import { getDefaultWarehouseId, inventoryNotice, loadMovements, saveStockDocument, deleteStockDocument, saveWarehouse, recomputeArticleStock, StockValidationError } from './stock.ts';
 import { fifoReplay, movementCost, sortMovements, stockAtDate } from './stockFifo.ts';
 import { workTypeDisplayName } from '../services/workTypeName.ts';
+import { convertQty } from '../services/units.ts';
+import { plannedRemaining } from './articleUsage.ts';
 
 const FINANCE_FORBIDDEN = 'Laokanded ja laoväärtus on nähtavad ainult finantsjuhile ja adminile';
 const canSeeFinance = (req: IncomingMessage) => {
@@ -50,6 +52,41 @@ function documentDto(d: any) {
     hasShortage: d.kind === 'TRANSFER' && lines.some((l: any) => (l.shortageQty ?? 0) > 0),
     lines
   };
+}
+
+/** Artikli lõpetamata tööde allesjäänud plaanitud kulu laokaardi jaoks (uuemad eespool). */
+async function loadPlannedUse(tx: TxClient, articleId: string, stockUnit: string) {
+  const lines = await tx.fieldWorkLine.findMany({
+    where: { kind: 'MATERIAL', articleId, fieldWork: { status: { not: 'DONE' } } },
+    select: {
+      id: true, ratePerHa: true, unit: true,
+      fieldWork: {
+        select: {
+          id: true, status: true, plannedDateFrom: true, plannedText: true, plannedAreaHa: true,
+          workType: { select: { name: true, shortName: true } },
+          fieldSeason: { select: { year: true, areaHa: true, field: { select: { num: true, name: true } } } },
+          entries: { select: { lines: { where: { articleId, kind: 'MATERIAL' }, select: { quantity: true, unit: true } } } }
+        }
+      }
+    }
+  });
+  const out = lines.flatMap((l) => {
+    const w = l.fieldWork;
+    const use = plannedRemaining({
+      status: w.status, ratePerHa: l.ratePerHa, unit: l.unit, areaHa: w.plannedAreaHa ?? w.fieldSeason.areaHa,
+      usedOnWork: w.entries.flatMap((e) => e.lines)
+    }, stockUnit, convertQty);
+    if (!use) return [];
+    return [{
+      ref: `plan:${l.id}`, fieldWorkId: w.id, status: w.status, year: w.fieldSeason.year,
+      date: isoDate(w.plannedDateFrom), plannedText: w.plannedText,
+      fieldName: `${w.fieldSeason.field.num} ${w.fieldSeason.field.name}`.trim(), workTypeName: workTypeDisplayName(w.workType),
+      ratePerHa: l.ratePerHa, planUnit: l.unit, planQty: use.planQty, quantity: use.quantity
+    }];
+  });
+  // Uuemad eespool nagu liikumistel; kuupäevata plaan aasta järgi (aasta lõpus)
+  const key = (r: { date: string | null; year: number }) => r.date ?? `${r.year}-12-31`;
+  return out.sort((a, b) => key(b).localeCompare(key(a)));
 }
 
 export async function handleStock(req: IncomingMessage, res: ServerResponse, pathname: string, method: string, url: URL): Promise<boolean> {
@@ -227,7 +264,12 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
           fieldName: `${l.entry.fieldWork.fieldSeason.field.num} ${l.entry.fieldWork.fieldSeason.field.name}`.trim(),
           workTypeName: workTypeDisplayName(l.entry.fieldWork.workType) };
       });
-      return { unit: mm.unit, movements: rows.reverse(), issues };
+      // Plaanitud kulu: lõpetamata tööde materjaliread (laoseisu ei muuda). Plaanil ladu pole — kanne võtab artikli
+      // vaikimisi laost (puudumisel põhilaost), seega laofiltriga näidatakse plaane ainult selle lao valikul.
+      const article = await tx.article.findUnique({ where: { id: articleId }, select: { defaultWarehouseId: true } });
+      const planWarehouseId = article?.defaultWarehouseId ?? await getDefaultWarehouseId(tx);
+      const planned = !warehouseId || warehouseId === planWarehouseId ? await loadPlannedUse(tx, articleId, mm.unit) : [];
+      return { unit: mm.unit, movements: rows.reverse(), issues, planned };
     });
     if (!result) json(res, { error: 'Artiklit ei leitud' }, 404);
     else json(res, result);

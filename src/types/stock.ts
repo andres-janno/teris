@@ -106,10 +106,27 @@ export interface StockMovement {
   lotMovement?: 'WEIGHING' | 'COST'; // kaalumine (hinnata) või kuivatuskulu
 }
 
+/** Lõpetamata töö allesjäänud plaanitud kulu (laoseisu ei muuda). */
+export interface PlannedStockUse {
+  ref: string;
+  fieldWorkId: string;
+  status: 'PLANNED' | 'IN_PROGRESS';
+  year: number;
+  date: string | null; // plaanitud algus
+  plannedText: string | null; // ligikaudne aeg, kui kuupäeva pole
+  fieldName: string;
+  workTypeName: string;
+  ratePerHa: number | null;
+  planUnit: string;
+  planQty: number | null; // allesjäänud kogus plaani ühikus; null = norm määramata
+  quantity: number | null; // lao ühikus; null = norm puudub või ühikut ei saa teisendada
+}
+
 export interface ArticleMovements {
   unit: string;
   movements: StockMovement[]; // uuemad eespool
   issues: { entryId: string; date: string; quantity: number; unit: string; fieldName: string; workTypeName: string }[];
+  planned: PlannedStockUse[]; // uuemad eespool; laofiltriga ainult artikli kande lao valikul
 }
 
 export interface StockLevel {

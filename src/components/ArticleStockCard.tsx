@@ -9,10 +9,10 @@ import { OwnerAttachments } from './attachments/OwnerAttachments';
 import { LinkedAttachments } from './attachments/LinkedAttachments';
 import type { LinkedAttachmentDto } from '../services/attachmentTypes';
 import type { Article } from '../types/fieldWork';
-import type { ArticleMovements, StockMovement, Warehouse } from '../types/stock';
+import type { ArticleMovements, PlannedStockUse, StockMovement, Warehouse } from '../types/stock';
 import { STOCK_DOC_KIND_LABEL, WRITE_OFF_REASON_LABEL } from '../types/stock';
-import { Alert, Dialog, DialogBody, DialogContent, DialogHeader, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, FilterClear, FilterSelect } from './ui';
-import { dialogActionsBarClass, tableMutedClass, overuseClass, stockQtyClass } from './ui/variants';
+import { Alert, Badge, Dialog, DialogBody, DialogContent, DialogHeader, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, FilterClear, FilterSelect } from './ui';
+import { dialogActionsBarClass, tableMutedClass, overuseClass, stockQtyClass, cellBadgeLeadClass, hintTextClass } from './ui/variants';
 
 const fmtQty = formatQty;
 const fmtEur = (n: number) => n.toLocaleString('et-EE', { style: 'currency', currency: 'EUR' });
@@ -25,6 +25,13 @@ const describe = (m: StockMovement) => {
   if (m.documentKind === 'WRITE_OFF') return [kind, m.writeOffReason ? WRITE_OFF_REASON_LABEL[m.writeOffReason] : null, m.documentNo].filter(Boolean).join(' · ');
   if (m.documentKind === 'INVENTORY') return [kind, m.countedQty != null ? `loetud ${fmtQty(m.countedQty)}` : null, m.documentNo].filter(Boolean).join(' · ');
   return [kind, `${m.warehouseName} → ${m.toWarehouseName}`, m.documentNo].filter(Boolean).join(' · ');
+};
+
+const plannedWhen = (p: PlannedStockUse) => (p.date ? formatDate(p.date) : p.plannedText ?? String(p.year));
+const plannedQtyText = (p: PlannedStockUse) => {
+  if (p.planQty === null) return 'norm määramata';
+  if (p.quantity === null) return `−${fmtQty(p.planQty)} ${p.planUnit}`; // teisendamatu ühik: plaani ühikus
+  return `−${fmtQty(p.quantity)}`;
 };
 
 interface Props {
@@ -92,9 +99,26 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data && data.movements.length === 0 && (
+              {data && data.movements.length === 0 && data.planned.length === 0 && (
                 <TableEmpty colSpan={4 + (canSeeMoney ? 1 : 0)}>Liikumisi pole.</TableEmpty>
               )}
+              {/* Plaanitud kulu: lõpetamata tööd, laoseisu ei muuda */}
+              {data?.planned.map((p) => (
+                <TableRow key={p.ref} tone="muted">
+                  <TableCell>{plannedWhen(p)}</TableCell>
+                  <TableCell wrap>
+                    <Badge tone="info" className={cellBadgeLeadClass} title={p.status === 'IN_PROGRESS' ? 'Pooleli töö: näidatud on veel tegemata osa' : 'Plaanitud töö, laoseisu ei muuda'}>plaan</Badge>
+                    {p.workTypeName} · {p.fieldName}
+                  </TableCell>
+                  {!warehouseId && <TableCell><span className={tableMutedClass} title="Plaanil ladu pole; kanne võtab artikli vaikimisi laost">–</span></TableCell>}
+                  <TableCell numeric className={p.quantity === null ? tableMutedClass : stockQtyClass({ sign: 'out' })}
+                    title={p.quantity === null && p.planQty !== null ? 'Plaani ühikut ei saa laoühikusse teisendada: prognoosi ei arvestata' : undefined}>
+                    {plannedQtyText(p)}
+                  </TableCell>
+                  {warehouseId && <TableCell />}
+                  {canSeeMoney && <TableCell />}
+                </TableRow>
+              ))}
               {data?.movements.map((m) => (
                 <TableRow key={m.ref}>
                   <TableCell>{formatDate(m.date)}</TableCell>
@@ -114,6 +138,18 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
               ))}
             </TableBody>
           </Table>
+          {data && data.planned.length > 0 && (() => {
+            const plannedTotal = data.planned.reduce((sum, p) => sum + (p.quantity ?? 0), 0);
+            const stockNow = data.movements[0]?.balance ?? 0;
+            const after = Math.round((stockNow - plannedTotal) * 100) / 100;
+            return (
+              <span className={hintTextClass}>
+                Planeeritud kulu kokku <strong className="num">{fmtQty(plannedTotal)} {data.unit}</strong>
+                {' · '}laoseis pärast plaane <strong className={after < 0 ? `${overuseClass} num` : 'num'}>{fmtQty(after)} {data.unit}</strong>
+                {data.planned.some((p) => p.quantity === null && p.planQty !== null) && ' (teisendamatu ühikuga plaane ei arvestata)'}
+              </span>
+            );
+          })()}
           <OwnerAttachments owner={{ type: 'article', id: article.id }} title="Artikli dokumendid ja pildid" />
           {canSeeMoney && docAttachments && (
             <LinkedAttachments items={docAttachments} title="Laokannete dokumendid" onChange={setDocAttachments} />
