@@ -6,8 +6,10 @@ import type { AttachmentDto, AttachmentOwnerRef } from '../../services/attachmen
 import { prepareFile, type FileSource, type PreparedUpload } from '../../services/attachmentFiles';
 import { failedCount, isIdle, nextWaiting, uploadsReducer, type UploadAction, type UploadItem } from '../../lib/attachmentUploads';
 import { notifyAttachmentsChanged } from '../../lib/attachmentEvents';
+import { createLimiter } from '../../lib/concurrencyLimit';
 
 const MAX_PARALLEL = 2;
+const MAX_PREPARING = 2; // korraga töödeldavad pildid (täismõõdus bitmap on telefonis mälusööja)
 let keySeq = 0;
 
 const sameOwner = (a: AttachmentOwnerRef | null, b: AttachmentOwnerRef | null): boolean =>
@@ -42,6 +44,7 @@ export function useAttachments(owner: AttachmentOwnerRef | null, onCountChange?:
   const uploadsRef = useRef<UploadItem[]>([]);
   const prepared = useRef(new Map<string, PreparedUpload>());
   const running = useRef(0);
+  const prepLimit = useRef(createLimiter(MAX_PREPARING));
   const forcedOwner = useRef<AttachmentOwnerRef | null>(null);
   const idleWaiters = useRef<Array<() => void>>([]);
   const pumpRef = useRef<() => void>(() => undefined);
@@ -99,13 +102,18 @@ export function useAttachments(owner: AttachmentOwnerRef | null, onCountChange?:
         dispatch({ type: 'start', key: item.key });
         api.uploadAttachment(target, file, (progress) => dispatch({ type: 'progress', key: item.key, progress }))
           .then((dto) => {
-            revokePreview(uploadsRef.current, item.key);
-            prepared.current.delete(item.key);
-            dispatch({ type: 'remove', key: item.key });
-            if (sameOwner(target, ownerRef.current)) commitSaved([...savedRef.current, dto]);
-            else notifyAttachmentsChanged();
-          })
-          .catch((e) => dispatch({ type: 'fail', key: item.key, error: e instanceof Error ? e.message : 'Üleslaadimine ebaõnnestus' }))
+            // Pärast õnnestunud POST-i ei tohi rida enam veaseisu minna (kordus tekitaks duplikaadi): järgnevad tagasikutsed omaette try-s
+            try {
+              revokePreview(uploadsRef.current, item.key);
+              prepared.current.delete(item.key);
+              dispatch({ type: 'remove', key: item.key });
+              if (sameOwner(target, ownerRef.current)) commitSaved([...savedRef.current, dto]);
+              else notifyAttachmentsChanged();
+            } catch (err) {
+              console.error('Manuse lisamise järeltööd ebaõnnestusid', err);
+              dispatch({ type: 'remove', key: item.key });
+            }
+          }, (e) => dispatch({ type: 'fail', key: item.key, error: e instanceof Error ? e.message : 'Üleslaadimine ebaõnnestus' }))
           .finally(() => {
             running.current -= 1;
             pumpRef.current();
@@ -119,7 +127,7 @@ export function useAttachments(owner: AttachmentOwnerRef | null, onCountChange?:
     for (const file of files) {
       const key = `u${++keySeq}`;
       dispatch({ type: 'add', item: { key, fileName: file.name, kind: null, previewUrl: null, status: 'processing', progress: 0, error: null } });
-      prepareFile(file, source)
+      prepLimit.current(() => prepareFile(file, source))
         .then((p) => {
           if (!uploadsRef.current.some((i) => i.key === key)) return; // vahepeal eemaldatud
           prepared.current.set(key, p);
