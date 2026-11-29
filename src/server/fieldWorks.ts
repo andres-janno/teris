@@ -174,19 +174,20 @@ async function resolveEntryInput(body: any) {
   };
 }
 
-const ENTRY_INCLUDE = {
+export const ENTRY_INCLUDE = {
   worker: { select: { name: true } },
   vehicle: { select: { name: true } },
   implement: { select: { name: true } },
   harvestLot: { select: { name: true, status: true } },
-  lines: { orderBy: { sortOrder: 'asc' as const } }
+  lines: { orderBy: { sortOrder: 'asc' as const } },
+  _count: { select: { attachments: true } }
 };
 
 // Laoarvestusega kanderead: kulumaterjal ja kütus
 const articleIdsOf = (lines: { kind?: string; articleId: string | null }[]) =>
   lines.filter((l) => ['MATERIAL', 'FUEL'].includes(l.kind ?? 'MATERIAL') && l.articleId).map((l) => l.articleId as string);
 
-function entryDto(e: any, withFinance: boolean) {
+export function entryDto(e: any, withFinance: boolean) {
   const lines = (e.lines ?? []) as any[];
   return {
     id: e.id,
@@ -206,6 +207,7 @@ function entryDto(e: any, withFinance: boolean) {
     implementName: e.implement?.name ?? null,
     warehouseId: e.warehouseId ?? null,
     tripId: e.tripId ?? null,
+    attachmentCount: e._count?.attachments ?? 0,
     equipmentHours: e.equipmentHours,
     fuelLiters: e.fuelLiters,
     laborHours: e.laborHours,

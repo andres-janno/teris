@@ -20,6 +20,7 @@ import { AddFieldWorkDialog } from './AddFieldWorkDialog';
 import { FinanceModal } from './FinanceModal';
 import { FieldShapeModal } from './FieldShapeModal';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
+import { AttachmentCount } from './attachments/AttachmentCount';
 import { PRIA_ACTIVITIES } from '../services/pria';
 import { autumnColumns, boardColumns, compareBoardWorks, type AutumnColumn, type BoardColumn } from '../services/fieldWorksBoardColumns';
 import { Alert, Badge, Button, Card, CardButton, Dialog, DialogContent, DialogHeader, DialogBody, ToggleGroup, ToggleGroupItem, type BadgeTone, type BadgeVariant, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, ProgressBar, cn, cornerActionClass, emptyBoxClass, subheadingClass } from './ui';
@@ -1295,6 +1296,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
                           fmtQtyUnit(e.harvestTonnes, 't saaki')
                         ].filter(Boolean).join(' · ') || 'kogused sisestamata'}
                       </div>
+                      {!!e.attachmentCount && <div><AttachmentCount count={e.attachmentCount} /></div>}
                     </div>
                     <div className={cn(ENTRY_WHEN, 'num tabular-nums items-end @max-[561px]:col-start-2 @max-[561px]:-col-end-1 @max-[561px]:row-start-1')}>
                       <strong className="text-sm leading-natural tabular-nums text-foreground">{e.areaHa ? `${fmtHa(e.areaHa)} ha` : '–'}</strong>

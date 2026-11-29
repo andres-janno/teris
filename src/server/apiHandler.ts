@@ -821,8 +821,8 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
       const withLive = telemetry && url.searchParams.get('telemetry') !== '0';
       const finance = canSeeFinance(req);
       const [rawVehicles, rawImplements, rawDevices, activeAssignments, hitches, deviceLinks] = await Promise.all([
-        prisma.vehicle.findMany(),
-        prisma.implement.findMany(),
+        prisma.vehicle.findMany({ include: { _count: { select: { attachments: true } } } }),
+        prisma.implement.findMany({ include: { _count: { select: { attachments: true } } } }),
         prisma.telemetryDevice.findMany(),
         prisma.deviceAssignment.findMany({
           where: { endedAt: null }
@@ -841,6 +841,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
         powerKw: v.powerKw ?? undefined,
         fuelCapacityL: v.fuelCapacityL ?? null,
         year: v.year ?? null,
+        attachmentCount: v._count.attachments,
         ...depreciationOut(v),
         ...resourceCostOut(v, finance),
         registrationPlate: v.regNumber ?? undefined,
@@ -868,6 +869,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
         serialNumber: i.serialNumber ?? undefined,
         workingWidthM: i.workingWidthM,
         year: i.year ?? undefined,
+        attachmentCount: i._count.attachments,
         assignedDeviceId: deviceLinks.byImplement.get(i.id),
         assignedVehicleId: hitches.byImplement.get(i.id),
         notes: i.notes ?? undefined

@@ -2,7 +2,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Info, Radio, Clock } from 'lucide-react';
 import { api } from '../services/api';
-import { alertDialog } from './ConfirmDialog';
+import { alertDialog, confirmDialog } from './ConfirmDialog';
+import { useAttachments } from './attachments/useAttachments';
+import { AttachmentsPanel } from './attachments/AttachmentsPanel';
 import type { FieldWork, Article, WorkEntry, WorkEntryObservation, TelemetrySuggestion } from '../types/fieldWork';
 import type { Warehouse } from '../types/stock';
 import TripRouteView from './TripRouteView';
@@ -189,6 +191,18 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   const defaultWarehouseId = warehouses.find((w) => w.isDefault)?.id ?? '';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Manused: olemasoleval kandel laetakse kohe üles; uuel ootavad brauseris kuni salvestamiseni (flushTo)
+  const attachmentsChanged = useRef(false);
+  const attachments = useAttachments(entry ? { type: 'workEntry', id: entry.id } : null, () => { attachmentsChanged.current = true; });
+  const requestClose = async () => {
+    if (attachments.hasUnsent && !(await confirmDialog(
+      'Valitud pildid pole veel üles laaditud ja lähevad sulgemisel kaotsi. Kas sulgeda?',
+      { confirmLabel: 'Sulge ilma piltideta', danger: true }
+    ))) return;
+    if (attachmentsChanged.current) onSaved(); // värskendab kandeloendi manuste arvu
+    else onClose();
+  };
 
   const [telemetrySuggestions, setTelemetrySuggestions] = useState<TelemetrySuggestion[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
@@ -405,6 +419,9 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
         },
         entry?.id
       );
+      // Pildid: uue kande ootel failid laetakse nüüd üles; olemasoleva kande pooleli üleslaadimised ootame ära
+      const { failed } = await attachments.flushTo({ type: 'workEntry', id: saved.id });
+      if (failed > 0) await alertDialog(`Kanne on salvestatud, aga ${failed} faili jäi üles laadimata. Ava kanne uuesti ja lisa need käsitsi.`);
       if (saved.inventoryNotice) await alertDialog(saved.inventoryNotice);
       onSaved();
     } catch (err) {
@@ -415,7 +432,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   };
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog open onOpenChange={(open) => { if (!open) void requestClose(); }}>
       <DialogContent size="xl" dismissible={!busy}>
         <DialogForm onSubmit={save}>
           <DialogHeader title={`${entry ? 'Muuda kannet' : 'Lisa kanne'}: ${work.workTypeName}`} description={fieldLabel} />
@@ -697,6 +714,8 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               </section>
             )}
 
+            <AttachmentsPanel controller={attachments} title="Pildid ja failid" />
+
             <Field label="Märkus" htmlFor="we-notes">
               <Textarea id="we-notes" rows={2} placeholder="nt mullaniiskus, katkestused, tähelepanekud" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
@@ -713,7 +732,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
           </DialogBody>
 
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>Loobu</Button>
+            <Button type="button" variant="ghost" onClick={() => void requestClose()}>Loobu</Button>
             <Button type="submit" variant="primary" disabled={busy}>
               {finish ? 'Salvesta ja lõpeta töö' : 'Salvesta kanne'}
             </Button>

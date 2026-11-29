@@ -134,6 +134,7 @@ export interface WorkEntry {
   areaHa: number | null;
   telemetryAreaHa?: number | null;
   tripId?: string | null; // sõitude registri sõit, millest kanne tehti
+  attachmentCount?: number; // manuste arv (ainult lugemiseks)
   occurrenceNo: number | null;
   vehicleId: string | null;
   vehicleName: string | null;

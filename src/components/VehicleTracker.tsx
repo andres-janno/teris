@@ -1,6 +1,8 @@
 // src/components/VehicleTracker.tsx
 import { DEFAULT_VEHICLE_COLOR } from '../lib/dataColors';
 import React, { useState, useEffect, useId, useCallback, useMemo } from 'react';
+import { OwnerAttachments } from './attachments/OwnerAttachments';
+import { AttachmentCount } from './attachments/AttachmentCount';
 import {
   Tractor,
   Fuel,
@@ -379,6 +381,10 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
     setDevSim('');
     setDevMac('');
   };
+
+  // Manuste arv kaardil: algväärtus tuleb registrist, muudatused dialoogist
+  const [attCounts, setAttCounts] = useState<Record<string, number>>({});
+  const countOf = (id: string, base?: number) => attCounts[id] ?? base ?? 0;
 
   // Quick swap modals state
   const [swapModal, setSwapModal] = useState<{
@@ -1001,6 +1007,12 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                     />
                   </Field>
                 </FormGrid>
+                {editingVehicleId ? (
+                  <OwnerAttachments owner={{ type: 'vehicle', id: editingVehicleId }} title="Pildid ja dokumendid"
+                    onCountChange={(n) => setAttCounts((c) => ({ ...c, [editingVehicleId]: n }))} />
+                ) : (
+                  <Alert tone="info">Pildid ja dokumendid saab lisada pärast masina salvestamist.</Alert>
+                )}
 
               </DialogBody>
 
@@ -1110,6 +1122,12 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                     />
                   </Field>
                 </FormGrid>
+                {editingImplementId ? (
+                  <OwnerAttachments owner={{ type: 'implement', id: editingImplementId }} title="Pildid ja dokumendid"
+                    onCountChange={(n) => setAttCounts((c) => ({ ...c, [editingImplementId]: n }))} />
+                ) : (
+                  <Alert tone="info">Pildid ja dokumendid saab lisada pärast haakeriista salvestamist.</Alert>
+                )}
 
               </DialogBody>
 
@@ -1365,7 +1383,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                       <Tractor size={20} style={{ color: v.color }} />
                     </IconBox>
                     <div>
-                      <h4 className={CARD_TITLE}>{v.name}</h4>
+                      <div className="flex items-center gap-1.5"><h4 className={CARD_TITLE}>{v.name}</h4><AttachmentCount count={countOf(v.id, v.attachmentCount)} /></div>
                       <span className={CARD_SUB}>{[v.category, [v.manufacturer, v.model].filter(Boolean).join(' '), v.powerKw ? `${v.powerKw} kW` : null, v.registrationPlate || 'Reg. nr puudub'].filter(Boolean).join(' • ')}</span>
                     </div>
                   </div>
@@ -1526,7 +1544,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                     <span>🔧</span>
                   </IconBox>
                   <div className="flex-1">
-                    <h4 className={CARD_TITLE}>{imp.name}</h4>
+                    <div className="flex items-center gap-1.5"><h4 className={CARD_TITLE}>{imp.name}</h4><AttachmentCount count={countOf(imp.id, imp.attachmentCount)} /></div>
                     <span className={CARD_SUB}>{[imp.category, imp.manufacturer, imp.workingWidthM ? `${imp.workingWidthM}m` : null].filter(Boolean).join(' • ')}</span>
                   </div>
                   <CardActions>

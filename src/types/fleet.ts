@@ -45,6 +45,7 @@ export interface Vehicle {
   lastKnownPosition?: [number, number]; // Viimane teadaolev asukoht enne seadme eemaldamist
   lastActiveAt?: string;                // Viimane liikumise / telemeetria aeg
   notes?: string;
+  attachmentCount?: number; // manuste arv (ainult lugemiseks)
 }
 
 /** Telemeetriaseadmete seoste registri kirje: seade on seotud masina VÕI haakeriistaga. */
@@ -112,6 +113,7 @@ export interface Implement {
   assignedDeviceId?: string;     // Külge paigaldatud seade (nt Eye sensor otsikul)
   isActive?: boolean;            // Kas tööasendis (maas)
   notes?: string;
+  attachmentCount?: number; // manuste arv (ainult lugemiseks)
 }
 
 export type DeviceConnectivity = 'cellular' | 'eye_sensor';
