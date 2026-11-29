@@ -8,9 +8,9 @@ const strOrNull = (v: unknown): string | null =>
   typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
 const toDbDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
-/** API vastus: kuupäev 'YYYY-MM-DD', ilma tenantId ja aegunud lat/lng-ita. */
+/** API vastus: kuupäev 'YYYY-MM-DD', ilma tenantId-ta. */
 export function soilSampleDto(row: SoilSampleRow) {
-  const { tenantId: _t, lat: _lat, lng: _lng, sampledAt, ...rest } = row;
+  const { tenantId: _t, sampledAt, ...rest } = row;
   return { ...rest, sampledAt: sampledAt ? sampledAt.toISOString().slice(0, 10) : null };
 }
 

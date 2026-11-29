@@ -51,10 +51,9 @@ describe('mullaproovi muutmine', () => {
 });
 
 describe('soilSampleDto', () => {
-  it('kuupäev YYYY-MM-DD, lat/lng ja tenantId välja', () => {
-    const dto = soilSampleDto({ id: 1, tenantId: 't', lat: 58, lng: 25, sampledAt: new Date('2025-10-30T00:00:00Z'), geometry: null } as any);
+  it('kuupäev YYYY-MM-DD, tenantId välja', () => {
+    const dto = soilSampleDto({ id: 1, tenantId: 't', sampledAt: new Date('2025-10-30T00:00:00Z'), geometry: null } as any);
     expect(dto.sampledAt).toBe('2025-10-30');
-    expect('lat' in dto).toBe(false);
     expect('tenantId' in dto).toBe(false);
   });
 });

@@ -749,8 +749,6 @@ model SoilSample {
   cropName        String? // Kultuur, mille kohta labor hinnangu andis
   sampledAt       DateTime? @db.Date // Proovivõtu kuupäev (Yara CSV-s puudub, sisestatakse käsitsi)
   geometry        Json? // Asukoht GeoJSON Point | LineString ([lng, lat]); null = joonistamata
-  lat             Float? // AEGUNUD: asendatud geometry-ga, kustutatakse (vt plaan T7)
-  lng             Float? // AEGUNUD
   ph              Float?
   phosphorus      Float? // Fosfor (P)
   potassium       Float? // Kaalium (K)

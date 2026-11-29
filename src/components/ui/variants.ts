@@ -131,7 +131,7 @@ export const menuContentClass =
 export const menuItemClass =
   'flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 outline-none data-[highlighted]:bg-secondary-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0';
 export const menuSeparatorClass = 'my-1 h-px bg-border';
-export const menuLabelClass = 'px-2 py-1 text-2xs font-semibold uppercase tracking-wide text-subtle';
+export const menuLabelClass = 'px-2 py-1 text-2xs font-bold uppercase tracking-wide text-subtle';
 
 export const popoverContentClass =
   'z-2100 w-72 overflow-y-auto rounded-md border border-border bg-popover p-3 text-sm text-foreground shadow-dialog outline-none';
