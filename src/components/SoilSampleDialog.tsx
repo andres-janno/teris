@@ -1,5 +1,5 @@
 // src/components/SoilSampleDialog.tsx — ühe mullaproovi kõik näitajad, labori hinnang, proovivõtu kuupäev ja asukoht.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FlaskConical, PenLine, Trash2, AlertCircle } from 'lucide-react';
 import type { SoilSample } from '../types/soilSample';
 import { SOIL_METRIC_CONFIG, SOIL_METRIC_GROUPS, getSoilMetricLevel, type SoilSampleMetricKey } from '../types/soilSample';
@@ -22,9 +22,9 @@ type ValueKey = Exclude<SoilSampleMetricKey, 'age'>;
 const fmt = (n: number | null | undefined) =>
   n === null || n === undefined ? '–' : String(Math.round(n * 100) / 100).replace('.', ',');
 
-// Värvita lisaread (naatrium, lõimis)
-const EXTRA_ROWS: { label: string; unit: string; get: (s: SoilSample) => number | null | undefined }[] = [
-  { label: 'Naatrium (Na)', unit: 'mg/kg', get: (s) => s.sodium },
+// Värvita lisaread (naatrium, lõimis); ratingKey = labori hinnangu võti, kui labor seda annab
+const EXTRA_ROWS: { label: string; unit: string; get: (s: SoilSample) => number | null | undefined; ratingKey?: string }[] = [
+  { label: 'Naatrium (Na)', unit: 'mg/kg', get: (s) => s.sodium, ratingKey: 'sodium' },
   { label: 'Liiv', unit: '%', get: (s) => s.sand },
   { label: 'Tolm', unit: '%', get: (s) => s.silt },
   { label: 'Savi', unit: '%', get: (s) => s.clay }
@@ -32,6 +32,8 @@ const EXTRA_ROWS: { label: string; unit: string; get: (s: SoilSample) => number 
 
 export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose, onSaved, onStartDraw }) => {
   const [sampledAt, setSampledAt] = useState(sample.sampledAt ?? '');
+  // Labori PDF-ist võidakse kuupäev täita (vt onAttachmentsChanged)
+  useEffect(() => { setSampledAt(sample.sampledAt ?? ''); }, [sample.sampledAt]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const title = sample.sampleName ?? `Proov ${sample.sampleNumber}`;
@@ -44,16 +46,33 @@ export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose,
     finally { setBusy(false); }
   };
 
+  // Labori hinnangu veerg ainult siis, kui proovil on mõni hinnang (CSV/SHP import neid ei too; Yara PDF-ist loetakse)
+  const hasRatings = !!sample.labRatings && Object.keys(sample.labRatings).length > 0;
+  const cols = hasRatings ? 4 : 3;
+  const ratingText = (key: string | undefined) => {
+    const r = key ? sample.labRatings?.[key] : undefined;
+    return r ? `${r.rating.toLowerCase()}${r.reference !== null ? ` (võrdlus ${fmt(r.reference)})` : ''}` : '';
+  };
+
+  // Uus Yara PDF võib täita hinnangud ja kuupäeva sellele ja teistele sama PDF-i proovidele → too proovid uuesti
+  const onAttachmentsChanged = (n: number) => {
+    const grew = n > (sample.attachmentCount ?? 0);
+    onSaved({ ...sample, attachmentCount: n });
+    if (!grew || sample.lab !== 'YARA') return;
+    api.getSoilSamples()
+      .then((list) => list.filter((x) => x.lab === 'YARA' && x.year === sample.year).forEach(onSaved))
+      .catch(() => { /* hinnangud ilmuvad järgmisel laadimisel */ });
+  };
+
   const metricRow = (key: ValueKey) => {
     const cfg = SOIL_METRIC_CONFIG[key];
     const v = sample[key];
-    const rating = sample.labRatings?.[key];
     return (
       <TableRow key={key}>
         <TableCell>{cfg.label}</TableCell>
         <TableCell numeric className={soilValueClass} data-level={getSoilMetricLevel(key, v)}>{fmt(v)}</TableCell>
         <TableCell>{cfg.unit}</TableCell>
-        <TableCell>{rating ? `${SOIL_LAB_LABEL[sample.lab]}: ${rating.rating.toLowerCase()}${rating.reference !== null ? ` (võrdlus ${fmt(rating.reference)})` : ''}` : ''}</TableCell>
+        {hasRatings && <TableCell>{ratingText(key)}</TableCell>}
       </TableRow>
     );
   };
@@ -69,20 +88,20 @@ export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose,
         <DialogBody>
           <Table dense bordered scroll="none">
             <TableHeader>
-              <TableRow><TableHead>Näitaja</TableHead><TableHead numeric>Väärtus</TableHead><TableHead>Ühik</TableHead><TableHead>Labori hinnang</TableHead></TableRow>
+              <TableRow><TableHead>Näitaja</TableHead><TableHead numeric>Väärtus</TableHead><TableHead>Ühik</TableHead>{hasRatings && <TableHead>{SOIL_LAB_LABEL[sample.lab]} hinnang</TableHead>}</TableRow>
             </TableHeader>
             <TableBody>
               {SOIL_METRIC_GROUPS.map((g) => (
                 <React.Fragment key={g.label}>
-                  <TableRow tone="group"><TableCell colSpan={4}>{g.label}</TableCell></TableRow>
+                  <TableRow tone="group"><TableCell colSpan={cols}>{g.label}</TableCell></TableRow>
                   {g.keys.filter((k): k is ValueKey => k !== 'age').map(metricRow)}
                 </React.Fragment>
               ))}
-              <TableRow tone="group"><TableCell colSpan={4}>Muu</TableCell></TableRow>
+              <TableRow tone="group"><TableCell colSpan={cols}>Muu</TableCell></TableRow>
               {EXTRA_ROWS.map((r) => (
-                <TableRow key={r.label}><TableCell>{r.label}</TableCell><TableCell numeric>{fmt(r.get(sample))}</TableCell><TableCell>{r.unit}</TableCell><TableCell /></TableRow>
+                <TableRow key={r.label}><TableCell>{r.label}</TableCell><TableCell numeric>{fmt(r.get(sample))}</TableCell><TableCell>{r.unit}</TableCell>{hasRatings && <TableCell>{ratingText(r.ratingKey)}</TableCell>}</TableRow>
               ))}
-              <TableRow><TableCell>Lõimis</TableCell><TableCell colSpan={3}>{sample.textureClass ?? '–'}</TableCell></TableRow>
+              <TableRow><TableCell>Lõimis</TableCell><TableCell colSpan={cols - 1}>{sample.textureClass ?? '–'}</TableCell></TableRow>
             </TableBody>
           </Table>
 
@@ -108,7 +127,7 @@ export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose,
           <OwnerAttachments
             owner={{ type: 'soilSample', id: sample.id }}
             title="Manused (labori PDF, pildid)"
-            onCountChange={(n) => onSaved({ ...sample, attachmentCount: n })}
+            onCountChange={onAttachmentsChanged}
           />
 
           {error && <Alert tone="error"><AlertCircle size={18} /><span>{error}</span></Alert>}

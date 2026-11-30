@@ -8,6 +8,7 @@ import {
 } from '../services/attachmentTypes.ts';
 import { moveIntoPlace, newAttachmentId, removeAttachmentFiles, storageKeyFor, thumbKeyFor } from './attachmentStorage.ts';
 import { extractPdfText } from './pdfText.ts';
+import { applyYaraPdfToSoilSamples } from './soilSamplePdf.ts';
 import { UploadError, type ParsedUpload } from './attachmentUpload.ts';
 
 export const OWNER_COLUMN = {
@@ -160,6 +161,10 @@ export async function createAttachment(
       },
       include: ATTACHMENT_INCLUDE
     });
+    // Labori PDF mullaproovil: loe hinnangud kõigile PDF-is olevatele proovidele (viga ei takista üleslaadimist)
+    if (fields.owner.type === 'soilSample' && pdfText) {
+      await applyYaraPdfToSoilSamples(pdfText).catch((err) => console.error('[soilSamplePdf]', err instanceof Error ? err.message : err));
+    }
     return attachmentDto(row, user);
   } catch (e) {
     await removeAttachmentFiles(key, !!upload.thumb);

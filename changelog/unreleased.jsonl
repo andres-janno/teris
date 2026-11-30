@@ -1,1 +1,2 @@
-{"commit":"9dd1354","date":"2026-11-30","type":"IMPROVEMENT","area":"Kasutajaliides","text":"Uuenduste teates on muudatused nüüd rühmitatud mooduli kaupa ning mooduli sees uuteks võimalusteks, täiustusteks ja parandusteks"}
+{"commit":"aa15389","date":"2026-11-30","type":"FEATURE","area":"Põllud","text":"Mullaproovi juurde lisatud Yara PDF-ist loetakse labori hinnangud ja proovivõtu kuupäev kõigile PDF-is olevatele proovidele"}
+{"commit":"aa15389","date":"2026-11-30","type":"IMPROVEMENT","area":"Põllud","text":"Mullaproovi aknas on labori hinnangu veerg ainult siis, kui proovil on hinnang olemas"}
