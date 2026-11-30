@@ -39,7 +39,7 @@ const local = (url: string) => `${base}${new URL(url).pathname}`;
 
 async function post(url: string, fields: Record<string, string>, file: { filename: string; data: Buffer; type: string }) {
   const m = multipartBody(fields, [{ name: 'file', ...file }]);
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': m.contentType }, body: m.body });
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': m.contentType }, body: new Uint8Array(m.body) });
   return { status: r.status, json: await r.json() };
 }
 
