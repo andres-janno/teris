@@ -1352,85 +1352,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
         json(res, { error: 'Hooaeg (year) on kohustuslik' }, 400);
         return true;
       }
-      const crops = await prisma.crop.findMany({ select: { id: true, name: true, isWinterCrop: true } });
-      const seasons = await prisma.fieldSeason.findMany({
-        where: { year },
-        select: {
-          id: true,
-          fieldId: true,
-          crop: true,
-          cropId: true,
-          cropColor: true,
-          areaHa: true,
-          field: { select: { id: true, num: true, name: true } },
-          fieldWorks: { select: { phase: true, entries: { select: { financeStatus: true, lines: { select: { kind: true, quantity: true, unitPrice: true } } } } } }
-        }
-      });
-      // Partii kuivatuskulu põldudele: partii kulu × põllu võrdpunkrid / partii võrdpunkrid (arvutatakse lugemisel)
-      const lots = await prisma.harvestLot.findMany({
-        where: { season: { year } },
-        select: {
-          name: true, bunkerTonnes: true,
-          costs: { select: { quantity: true, unitPrice: true } },
-          entries: { select: { harvestBunkers: true, harvestTonnesManual: true, fieldWork: { select: { fieldSeasonId: true } }, lines: { where: { kind: 'HARVEST' }, select: { quantity: true } } } }
-        }
-      });
-      const drying = new Map<number, { total: number; lots: { name: string; amount: number }[] }>();
-      for (const lot of lots) {
-        const total = lot.costs.reduce((sum, c) => sum + c.quantity * (decimalToNumber(c.unitPrice) ?? 0), 0);
-        if (!(total > 0)) continue;
-        const shares = lotCostShares(lot.bunkerTonnes, lot.entries.map((e) => ({
-          key: String(e.fieldWork.fieldSeasonId), bunkers: e.harvestBunkers, manual: e.harvestTonnesManual, tonnes: e.lines[0]?.quantity ?? 0
-        })));
-        for (const [key, share] of shares) {
-          const amount = Math.round(total * share * 100) / 100;
-          const cur = drying.get(Number(key)) ?? { total: 0, lots: [] };
-          cur.total = Math.round((cur.total + amount) * 100) / 100;
-          cur.lots.push({ name: lot.name, amount });
-          drying.set(Number(key), cur);
-        }
-      }
-      const results = [];
-      for (const s of seasons) {
-        let entries = s.fieldWorks.flatMap((w) => w.entries);
-        const isWinter = isWinterSeason(s, crops);
-        // Kui tegemist on taliviljaga, kaasame saagiaasta tulemusse ka eelmise sügise ettevalmistuse ja külvi kanded!
-        if (isWinter) {
-          const prevSeason = await prisma.fieldSeason.findUnique({
-            where: { fieldId_year: { fieldId: s.fieldId, year: year - 1 } },
-            select: {
-              fieldWorks: {
-                where: { phase: { in: ['PREPARATION', 'SOWING'] } },
-                select: { entries: { select: { financeStatus: true, lines: { select: { kind: true, quantity: true, unitPrice: true } } } } }
-              }
-            }
-          });
-          if (prevSeason) {
-            const prevEntries = prevSeason.fieldWorks.flatMap((w) => w.entries);
-            entries = [...prevEntries, ...entries];
-          }
-        }
-        const confirmed = entries.filter((e) => e.financeStatus === 'CONFIRMED');
-        const resObj = summarizeLines(confirmed.flatMap((e) => e.lines.map((l) => ({ kind: l.kind, quantity: l.quantity, unitPrice: decimalToNumber(l.unitPrice) }))));
-        const dry = drying.get(s.id);
-        results.push({
-          fieldSeasonId: s.id,
-          fieldId: s.field.id,
-          fieldNum: s.field.num,
-          fieldName: s.field.name,
-          crop: s.crop,
-          cropColor: s.cropColor,
-          areaHa: s.areaHa,
-          entriesTotal: entries.length,
-          entriesConfirmed: confirmed.length,
-          ...resObj,
-          drying: dry?.total ?? 0,
-          dryingLots: dry?.lots ?? [],
-          costTotal: resObj.costTotal + (dry?.total ?? 0),
-          profit: resObj.profit - (dry?.total ?? 0)
-        });
-      }
-      json(res, results.filter((r) => r.entriesTotal > 0));
+      json(res, await computeFieldResults(year));
       return true;
     }
     json(res, { error: 'Tundmatu finantspäring' }, 404);
@@ -1438,4 +1360,90 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
   }
 
   return false;
+}
+
+/** Põldude majandustulemus hooajal (ainult kinnitatud kanded + saagipartii kuivatuskulu jaotus; taliviljal ka eelmise sügise
+ * ettevalmistus ja külv). Kasutavad finantsvaade (/api/finance/field-results) ja AI ühendus (summarize_field_results).
+ * includeUnconfirmed: AI ühenduse hinnang ka kinnitamata kannetega (finantsvaade kasutab ainult kinnitatuid). */
+export async function computeFieldResults(year: number, opts: { includeUnconfirmed?: boolean } = {}) {
+  const crops = await prisma.crop.findMany({ select: { id: true, name: true, isWinterCrop: true } });
+  const seasons = await prisma.fieldSeason.findMany({
+    where: { year },
+    select: {
+      id: true,
+      fieldId: true,
+      crop: true,
+      cropId: true,
+      cropColor: true,
+      areaHa: true,
+      field: { select: { id: true, num: true, name: true } },
+      fieldWorks: { select: { phase: true, entries: { select: { financeStatus: true, lines: { select: { kind: true, quantity: true, unitPrice: true } } } } } }
+    }
+  });
+  // Partii kuivatuskulu põldudele: partii kulu × põllu võrdpunkrid / partii võrdpunkrid (arvutatakse lugemisel)
+  const lots = await prisma.harvestLot.findMany({
+    where: { season: { year } },
+    select: {
+      name: true, bunkerTonnes: true,
+      costs: { select: { quantity: true, unitPrice: true } },
+      entries: { select: { harvestBunkers: true, harvestTonnesManual: true, fieldWork: { select: { fieldSeasonId: true } }, lines: { where: { kind: 'HARVEST' }, select: { quantity: true } } } }
+    }
+  });
+  const drying = new Map<number, { total: number; lots: { name: string; amount: number }[] }>();
+  for (const lot of lots) {
+    const total = lot.costs.reduce((sum, c) => sum + c.quantity * (decimalToNumber(c.unitPrice) ?? 0), 0);
+    if (!(total > 0)) continue;
+    const shares = lotCostShares(lot.bunkerTonnes, lot.entries.map((e) => ({
+      key: String(e.fieldWork.fieldSeasonId), bunkers: e.harvestBunkers, manual: e.harvestTonnesManual, tonnes: e.lines[0]?.quantity ?? 0
+    })));
+    for (const [key, share] of shares) {
+      const amount = Math.round(total * share * 100) / 100;
+      const cur = drying.get(Number(key)) ?? { total: 0, lots: [] };
+      cur.total = Math.round((cur.total + amount) * 100) / 100;
+      cur.lots.push({ name: lot.name, amount });
+      drying.set(Number(key), cur);
+    }
+  }
+  const results = [];
+  for (const s of seasons) {
+    let entries = s.fieldWorks.flatMap((w) => w.entries);
+    const isWinter = isWinterSeason(s, crops);
+    // Kui tegemist on taliviljaga, kaasame saagiaasta tulemusse ka eelmise sügise ettevalmistuse ja külvi kanded!
+    if (isWinter) {
+      const prevSeason = await prisma.fieldSeason.findUnique({
+        where: { fieldId_year: { fieldId: s.fieldId, year: year - 1 } },
+        select: {
+          fieldWorks: {
+            where: { phase: { in: ['PREPARATION', 'SOWING'] } },
+            select: { entries: { select: { financeStatus: true, lines: { select: { kind: true, quantity: true, unitPrice: true } } } } }
+          }
+        }
+      });
+      if (prevSeason) {
+        const prevEntries = prevSeason.fieldWorks.flatMap((w) => w.entries);
+        entries = [...prevEntries, ...entries];
+      }
+    }
+    const confirmed = entries.filter((e) => e.financeStatus === 'CONFIRMED');
+    const counted = opts.includeUnconfirmed ? entries : confirmed;
+    const resObj = summarizeLines(counted.flatMap((e) => e.lines.map((l) => ({ kind: l.kind, quantity: l.quantity, unitPrice: decimalToNumber(l.unitPrice) }))));
+    const dry = drying.get(s.id);
+    results.push({
+      fieldSeasonId: s.id,
+      fieldId: s.field.id,
+      fieldNum: s.field.num,
+      fieldName: s.field.name,
+      crop: s.crop,
+      cropColor: s.cropColor,
+      areaHa: s.areaHa,
+      entriesTotal: entries.length,
+      entriesConfirmed: confirmed.length,
+      ...resObj,
+      drying: dry?.total ?? 0,
+      dryingLots: dry?.lots ?? [],
+      costTotal: resObj.costTotal + (dry?.total ?? 0),
+      profit: resObj.profit - (dry?.total ?? 0)
+    });
+  }
+  return results.filter((r) => r.entriesTotal > 0);
 }

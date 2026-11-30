@@ -338,6 +338,42 @@ describe('satelliit', () => {
   });
 });
 
+describe('koondvaated', () => {
+  it('summarize_field_results ainult finantsõigusega; vaikimisi ainult kinnitatud kanded', async () => {
+    const plain = await connect(A.plainKey);
+    const { tools } = await plain.listTools();
+    await plain.close();
+    expect(tools.map((t) => t.name)).not.toContain('summarize_field_results');
+    const r = (await call(A.financeKey, 'summarize_field_results', { year: 2026 })).data;
+    expect(r.year).toBe(2026);
+    expect(r.includeUnconfirmed).toBe(false);
+    expect(Array.isArray(r.crops)).toBe(true);
+    expect(Array.isArray(r.fields)).toBe(true);
+    const all = (await call(A.financeKey, 'summarize_field_results', { year: 2026, includeUnconfirmed: true })).data;
+    expect(all.includeUnconfirmed).toBe(true);
+  });
+
+  it('get_crop_rotation: põllu hooajad ja kõigi põldude tabel', async () => {
+    const one = (await call(A.plainKey, 'get_crop_rotation', { field: 'Toosi' })).data;
+    expect(one.field).toBe('Nr 4 Toosi');
+    expect(one.seasons).toEqual([expect.objectContaining({ year: 2026, crop: 'Talinisu', variety: 'Ada', areaHa: 12.4 })]);
+    const all = (await call(A.plainKey, 'get_crop_rotation', { fromYear: 2025, toYear: 2026 })).data;
+    expect(all.rows).toContainEqual({ field: 'Nr 4 Toosi', crops: { 2025: null, 2026: 'Talinisu' } });
+  });
+
+  it('get_user_guide: peatükid mooduli järgi, tundmatu peatükk annab vea', async () => {
+    const noWeather = (await call(B.plainKey, 'get_user_guide', {})).data;
+    expect(noWeather.chapters.map((c: { key: string }) => c.key)).not.toContain('guide.weather');
+    const withWeather = (await call(W.plainKey, 'get_user_guide', {})).data;
+    expect(withWeather.chapters.map((c: { key: string }) => c.key)).toContain('guide.weather');
+    const ch = (await call(B.plainKey, 'get_user_guide', { chapter: 'Laoarvestus' })).data;
+    expect(ch.key).toBe('guide.stock');
+    const bad = await call(B.plainKey, 'get_user_guide', { chapter: 'Ilm' });
+    expect(bad.isError).toBe(true);
+    expect(bad.text).toContain('eeldab moodulit Ilm');
+  });
+});
+
 describe('tehnika', () => {
   it('list_vehicles: soetusmaksumus ainult finantsjuhile, asukoht ainult telemeetriaga', async () => {
     const plain = (await call(A.plainKey, 'list_vehicles')).data;

@@ -1,1 +1,1 @@
-{"commit":"e9c156c","date":"2026-11-30","type":"FEATURE","area":"AI ühendus","text":"AI-abiline näeb nüüd satelliidiandmeid: millistel päevadel on põllu kohal pilvevaba Sentinel-2 pilt ja milline on põllu NDVI (taimkatte tihedus)."}
+{"commit":"fd289a4","date":"2026-11-30","type":"FEATURE","area":"AI ühendus","text":"AI-abiline näeb nüüd põldude ja kultuuride kulusid ja tulemust hektari kohta, põldude külvikorda üle aastate ning oskab vastata kasutusjuhendi põhjal."}
