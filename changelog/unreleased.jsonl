@@ -1,1 +1,1 @@
-{"commit":"994bf45","date":"2026-11-30","type":"FEATURE","area":"AI ühendus","text":"AI-abiline näeb nüüd ilma ka kuude kaupa: iga kuu sademed ja temperatuurisumma koos pikaajalise keskmisega."}
+{"commit":"e9c156c","date":"2026-11-30","type":"FEATURE","area":"AI ühendus","text":"AI-abiline näeb nüüd satelliidiandmeid: millistel päevadel on põllu kohal pilvevaba Sentinel-2 pilt ja milline on põllu NDVI (taimkatte tihedus)."}

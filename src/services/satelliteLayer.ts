@@ -12,7 +12,8 @@ const EPSG3301_DEF = '+proj=lcc +lat_1=59.33333333333334 +lat_2=58 +lat_0=57.517
 proj4.defs('EPSG:3301', EPSG3301_DEF);
 const toLest = proj4('EPSG:4326', 'EPSG:3301');
 
-export type SatelliteProductId = 'rgb' | 'nrg' | 'ndvi' | 'ndpi' | 'dnp';
+import { satelliteWmsUrl, type SatelliteProductId } from './satelliteWms';
+export { satelliteWmsUrl, type SatelliteProductId };
 
 export const SATELLITE_PRODUCTS: Record<SatelliteProductId, { label: string; title: string }> = {
   rgb: { label: 'RGB', title: 'Tavavärvid — nagu inimsilm näeb' },
@@ -60,24 +61,6 @@ export const SATELLITE_ATTRIBUTION =
 const SATELLITE_BOUNDS = L.latLngBounds([56.72, 20.77], [59.99, 29.9]);
 const GRID = 4;
 const MAX_SOURCE_PX = 1024;
-
-export function satelliteWmsUrl(product: SatelliteProductId, date: string, bbox: [number, number, number, number], width: number, height: number): string {
-  const params = new URLSearchParams({
-    date,
-    service: 'WMS',
-    request: 'GetMap',
-    version: '1.1.1',
-    layers: `sentinel_2_${product}`,
-    styles: '',
-    format: 'image/png',
-    transparent: 'true',
-    srs: 'EPSG:3301',
-    bbox: bbox.join(','),
-    width: String(width),
-    height: String(height)
-  });
-  return `https://teenus.maaamet.ee/ows/wms-sentinel-2-${product}?${params}`;
-}
 
 /** Põld lõikamiseks: ümbris (WGS84) ja rõngad [pikkus, laius] */
 export interface ClipField {

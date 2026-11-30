@@ -327,6 +327,17 @@ describe('ilm', () => {
   });
 });
 
+describe('satelliit', () => {
+  it('list_satellite_images ja get_field_ndvi ainult SATELLITE mooduliga', async () => {
+    const client = await connect(W.plainKey);
+    const { tools } = await client.listTools();
+    await client.close();
+    const names = tools.map((t) => t.name);
+    expect(names).not.toContain('list_satellite_images');
+    expect(names).not.toContain('get_field_ndvi');
+  });
+});
+
 describe('tehnika', () => {
   it('list_vehicles: soetusmaksumus ainult finantsjuhile, asukoht ainult telemeetriaga', async () => {
     const plain = (await call(A.plainKey, 'list_vehicles')).data;
