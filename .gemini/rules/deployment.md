@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Server ja Release / Deployment info
 
 - **Server:** `debian@uvn-243-120.tll07.zonevs.eu`

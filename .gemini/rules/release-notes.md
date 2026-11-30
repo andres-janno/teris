@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Release Notes ja kliendikommunikatsioon (`changelog/unreleased.jsonl`)
 
 - Iga **kliendile nähtava** muudatuse või paranduse (`feat`, `fix`, nähtav parendus kasutajaliideses, aruannetes, laos, kaartidel või AI/MCP tööriistades) juures lisa **üks lühike eestikeelne inimkeelne rida** faili `changelog/unreleased.jsonl`.
