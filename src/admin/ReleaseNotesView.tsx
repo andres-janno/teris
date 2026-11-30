@@ -15,6 +15,8 @@ import {
   adminToolbarClass
 } from './adminUi.ts';
 import {
+  groupReleaseNoteItems,
+  RELEASE_NOTE_AREAS,
   RELEASE_NOTE_AUDIENCE_LABELS,
   RELEASE_NOTE_CATEGORIES,
   RELEASE_NOTE_CATEGORY_LABELS,
@@ -35,14 +37,20 @@ function todayVersion(): string {
   return `${g('year')}.${g('month')}.${g('day')}`;
 }
 
-function newItem(category: ReleaseNoteCategory = 'FEATURE'): ReleaseNoteItem {
+function newItem(category: ReleaseNoteCategory = 'FEATURE', area = ''): ReleaseNoteItem {
   return {
     id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     category,
-    area: '',
+    area,
     text: ''
   };
 }
+
+const CATEGORY_OPTIONS = RELEASE_NOTE_CATEGORIES.map((c) => ({ value: c, label: RELEASE_NOTE_CATEGORY_LABELS[c].singular }));
+
+// Sama rühm = sama valdkond ja liik; nooled liigutavad punkti ainult oma rühma sees.
+const sameGroup = (a: ReleaseNoteItem, b: ReleaseNoteItem) =>
+  (a.area?.trim() ?? '') === (b.area?.trim() ?? '') && a.category === b.category;
 
 const CATEGORY_TONE: Record<ReleaseNoteCategory, 'success' | 'info' | 'warning'> = {
   FEATURE: 'success',
@@ -276,7 +284,8 @@ export function ReleaseNotesView() {
 
   const moveItem = (idx: number, dir: -1 | 1) => {
     setItems((prev) => {
-      const target = idx + dir;
+      let target = idx + dir;
+      while (target >= 0 && target < prev.length && !sameGroup(prev[target], prev[idx])) target += dir;
       if (target < 0 || target >= prev.length) return prev;
       const copy = [...prev];
       [copy[idx], copy[target]] = [copy[target], copy[idx]];
@@ -288,15 +297,19 @@ export function ReleaseNotesView() {
     setItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const groupedPreview = useMemo(
-    () =>
-      RELEASE_NOTE_CATEGORIES.map((cat) => ({
-        category: cat,
-        label: RELEASE_NOTE_CATEGORY_LABELS[cat].plural,
-        items: items.filter((i) => i.category === cat && i.text.trim() !== '')
-      })).filter((g) => g.items.length > 0),
-    [items]
-  );
+  const groupedPreview = useMemo(() => groupReleaseNoteItems(items.filter((i) => i.text.trim() !== '')), [items]);
+
+  // Redaktoris on iga punkti juures selle indeks massiivis (muutmiseks/liigutamiseks).
+  const groupedEditor = useMemo(() => groupReleaseNoteItems(items.map((it, idx) => ({ ...it, idx }))), [items]);
+
+  // Valdkonna valikud: Terise menüü + vanades punktides olevad muud väärtused.
+  const areaOptions = useMemo(() => {
+    const extra = [...new Set(items.map((i) => i.area?.trim() ?? '').filter((a) => a && !RELEASE_NOTE_AREAS.includes(a)))];
+    return [
+      { value: '', label: 'Valdkond määramata' },
+      ...[...RELEASE_NOTE_AREAS, ...extra].map((a) => ({ value: a, label: a }))
+    ];
+  }, [items]);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
@@ -389,21 +402,23 @@ export function ReleaseNotesView() {
                 {groupedPreview.length === 0 ? (
                   <p className="mt-4 text-sm text-muted-foreground">Muudatuse punkte veel pole.</p>
                 ) : (
-                  <div className="mt-4 flex flex-col gap-4">
-                    {groupedPreview.map((g) => (
-                      <div key={g.category}>
-                        <div className="mb-2 flex items-center gap-2">
-                          <Badge tone={CATEGORY_TONE[g.category]}>{g.label}</Badge>
-                        </div>
-                        <ul className="list-disc space-y-1.5 pl-4 text-sm text-foreground">
-                          {g.items.map((it) => (
-                            <li key={it.id}>
-                              {it.area?.trim() && <strong className="font-semibold">{it.area.trim()}: </strong>}
-                              {it.text}
-                            </li>
+                  <div className="mt-4 flex flex-col gap-5">
+                    {groupedPreview.map((ag) => (
+                      <section key={ag.area || '__none'}>
+                        <h4 className="mb-2 border-b border-border pb-1 text-base font-semibold text-foreground">{ag.label}</h4>
+                        <div className="flex flex-col gap-3">
+                          {ag.categories.map((g) => (
+                            <div key={g.category}>
+                              <Badge tone={CATEGORY_TONE[g.category]} className="mb-1.5">{g.label}</Badge>
+                              <ul className="list-disc space-y-1.5 pl-4 text-sm text-foreground">
+                                {g.items.map((it) => (
+                                  <li key={it.id}>{it.text}</li>
+                                ))}
+                              </ul>
+                            </div>
                           ))}
-                        </ul>
-                      </div>
+                        </div>
+                      </section>
                     ))}
                   </div>
                 )}
@@ -438,41 +453,72 @@ export function ReleaseNotesView() {
                       <Plus size={14} /> Lisa punkt
                     </Button>
                   </div>
-                  <div className="flex flex-col gap-2">
-                    {items.map((it, idx) => (
-                      <div key={it.id} className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-muted/20 p-2.5 sm:grid-cols-[155px_130px_1fr_auto]">
-                        <Select
-                          value={it.category}
-                          onValueChange={(v) => updateItem(idx, { category: v as ReleaseNoteCategory })}
-                          options={RELEASE_NOTE_CATEGORIES.map((c) => ({
-                            value: c,
-                            label: RELEASE_NOTE_CATEGORY_LABELS[c].singular
-                          }))}
-                        />
-                        <Input
-                          value={it.area ?? ''}
-                          onChange={(e) => updateItem(idx, { area: e.target.value })}
-                          placeholder="Valdkond (nt Ladu)"
-                        />
-                        <Input
-                          value={it.text}
-                          onChange={(e) => updateItem(idx, { text: e.target.value })}
-                          placeholder="Inimkeelne kirjeldus kliendile..."
-                        />
-                        <div className="flex items-center gap-1">
-                          <Button size="icon-sm" variant="ghost" title="Liiguta üles" disabled={idx === 0} onClick={() => moveItem(idx, -1)}>
-                            <ArrowUp size={14} />
-                          </Button>
-                          <Button size="icon-sm" variant="ghost" title="Liiguta alla" disabled={idx === items.length - 1} onClick={() => moveItem(idx, 1)}>
-                            <ArrowDown size={14} />
-                          </Button>
-                          <Button size="icon-sm" variant="ghost" title="Eemalda" onClick={() => removeItem(idx)}>
-                            <Trash2 size={14} />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  {items.length === 0 ? (
+                    <p className={adminMutedClass}>Muudatuse punkte veel pole.</p>
+                  ) : (
+                    <div className="flex flex-col gap-5">
+                      {groupedEditor.map((ag) => (
+                        <section key={ag.area || '__none'}>
+                          <div className="mb-2 flex items-center justify-between gap-2 border-b border-border pb-1">
+                            <h3 className="text-base font-semibold text-foreground">
+                              {ag.area ? ag.label : 'Valdkond määramata'}
+                            </h3>
+                            <Button size="sm" variant="ghost" onClick={() => setItems((prev) => [...prev, newItem('FEATURE', ag.area)])}>
+                              <Plus size={14} /> Lisa siia
+                            </Button>
+                          </div>
+                          <div className="flex flex-col gap-3">
+                            {ag.categories.map((g) => (
+                              <div key={g.category}>
+                                <Badge tone={CATEGORY_TONE[g.category]} className="mb-1.5">{g.label}</Badge>
+                                <div className="flex flex-col gap-2">
+                                  {g.items.map((it, pos) => (
+                                    <div key={it.id} className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-2.5">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <Select
+                                          className="w-40"
+                                          aria-label="Liik"
+                                          value={it.category}
+                                          onValueChange={(v) => updateItem(it.idx, { category: v as ReleaseNoteCategory })}
+                                          options={CATEGORY_OPTIONS}
+                                        />
+                                        <Select
+                                          className="w-48"
+                                          aria-label="Valdkond"
+                                          value={it.area?.trim() ?? ''}
+                                          onValueChange={(v) => updateItem(it.idx, { area: v })}
+                                          options={areaOptions}
+                                        />
+                                        <div className="ml-auto flex items-center gap-1">
+                                          <Button size="icon-sm" variant="ghost" title="Liiguta üles" disabled={pos === 0} onClick={() => moveItem(it.idx, -1)}>
+                                            <ArrowUp size={14} />
+                                          </Button>
+                                          <Button size="icon-sm" variant="ghost" title="Liiguta alla" disabled={pos === g.items.length - 1} onClick={() => moveItem(it.idx, 1)}>
+                                            <ArrowDown size={14} />
+                                          </Button>
+                                          <Button size="icon-sm" variant="ghost" title="Eemalda" onClick={() => removeItem(it.idx)}>
+                                            <Trash2 size={14} />
+                                          </Button>
+                                        </div>
+                                      </div>
+                                      <Textarea
+                                        autosize
+                                        rows={2}
+                                        aria-label="Kirjeldus"
+                                        value={it.text}
+                                        onChange={(e) => updateItem(it.idx, { text: e.target.value })}
+                                        placeholder="Inimkeelne kirjeldus kliendile..."
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </>
             )}

@@ -88,3 +88,70 @@ export const RELEASE_NOTE_STATUS_LABELS: Record<ReleaseNoteStatus, string> = {
   PUBLISHED: 'Avaldatud',
   ARCHIVED: 'Arhiveeritud'
 };
+
+// Terise menüü järjekorras valdkonnad (moodulid); vt .claude/CLAUDE.md.
+export const RELEASE_NOTE_AREAS: readonly string[] = [
+  'Kaart',
+  'Põllud',
+  'Kultuurid',
+  'Külvikord',
+  'Põllutööd',
+  'Laoarvestus',
+  'Tehnika',
+  'Sõidud',
+  'Taristu',
+  'Isikud',
+  'Ilm',
+  'Hooajad',
+  'AI ühendus',
+  'Kasutajaliides',
+  'Juhend'
+];
+
+export const RELEASE_NOTE_NO_AREA_LABEL = 'Muu';
+
+export interface ReleaseNoteCategoryGroup<T extends ReleaseNoteItem = ReleaseNoteItem> {
+  category: ReleaseNoteCategory;
+  label: string;
+  items: T[];
+}
+
+export interface ReleaseNoteAreaGroup<T extends ReleaseNoteItem = ReleaseNoteItem> {
+  /** Valdkonna väärtus nagu punktil (tühi = valdkond puudub). */
+  area: string;
+  label: string;
+  categories: ReleaseNoteCategoryGroup<T>[];
+}
+
+function areaRank(area: string): number {
+  if (!area) return Number.MAX_SAFE_INTEGER;
+  const idx = RELEASE_NOTE_AREAS.indexOf(area);
+  return idx >= 0 ? idx : RELEASE_NOTE_AREAS.length;
+}
+
+/**
+ * Rühmitab punktid esmalt valdkonna (mooduli) järgi Terise menüü järjekorras,
+ * seejärel liigi järgi (uus võimalus → täiustus → parandus). Tundmatud valdkonnad
+ * tulevad pärast tuntuid tähestiku järjekorras, valdkonnata punktid viimasena.
+ * Rühma sees säilib punktide algne järjekord.
+ */
+export function groupReleaseNoteItems<T extends ReleaseNoteItem>(items: readonly T[]): ReleaseNoteAreaGroup<T>[] {
+  const byArea = new Map<string, T[]>();
+  for (const it of items) {
+    const area = it.area?.trim() ?? '';
+    const list = byArea.get(area);
+    if (list) list.push(it);
+    else byArea.set(area, [it]);
+  }
+  return [...byArea.entries()]
+    .sort(([a], [b]) => areaRank(a) - areaRank(b) || a.localeCompare(b, 'et'))
+    .map(([area, list]) => ({
+      area,
+      label: area || RELEASE_NOTE_NO_AREA_LABEL,
+      categories: RELEASE_NOTE_CATEGORIES.map((category) => ({
+        category,
+        label: RELEASE_NOTE_CATEGORY_LABELS[category].plural,
+        items: list.filter((i) => i.category === category)
+      })).filter((g) => g.items.length > 0)
+    }));
+}

@@ -2,8 +2,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
-  RELEASE_NOTE_CATEGORIES,
-  RELEASE_NOTE_CATEGORY_LABELS,
+  groupReleaseNoteItems,
   type ReleaseNoteItem
 } from '../types/releaseNotes.ts';
 
@@ -101,20 +100,16 @@ export function buildReleaseNoteMail(o: {
   const greeting = o.displayName ? `Tere, ${o.displayName}!` : 'Tere!';
   const boundary = `teris_${randomBytes(12).toString('hex')}`;
 
-  const groups = RELEASE_NOTE_CATEGORIES.map((category) => ({
-    category,
-    label: RELEASE_NOTE_CATEGORY_LABELS[category].plural,
-    items: o.items.filter((i) => i.category === category)
-  })).filter((g) => g.items.length > 0);
+  const groups = groupReleaseNoteItems(o.items);
 
   // Plain-text versioon
   const textLines: string[] = [greeting, '', `TERIS on uuenenud (${o.version}) — ${o.title}`];
   if (o.summary?.trim()) textLines.push('', o.summary.trim());
-  for (const g of groups) {
-    textLines.push('', g.label.toUpperCase());
-    for (const item of g.items) {
-      const areaPrefix = item.area?.trim() ? `[${item.area.trim()}] ` : '';
-      textLines.push(`- ${areaPrefix}${item.text}`);
+  for (const ag of groups) {
+    textLines.push('', ag.label.toUpperCase());
+    for (const g of ag.categories) {
+      textLines.push(`${g.label}:`);
+      for (const item of g.items) textLines.push(`- ${item.text}`);
     }
   }
   textLines.push('', `Vaata kõiki uuendusi TERISes: ${o.appLink}`);
@@ -124,16 +119,16 @@ export function buildReleaseNoteMail(o: {
 
   // HTML versioon
   const htmlGroups = groups
-    .map((g) => {
-      const lis = g.items
-        .map((item) => {
-          const areaBadge = item.area?.trim()
-            ? `<strong style="color:#0f172a;">${escapeHtml(item.area.trim())}:</strong> `
-            : '';
-          return `<li style="margin:6px 0;line-height:1.5;color:#1e293b;">${areaBadge}${escapeHtml(item.text)}</li>`;
+    .map((ag) => {
+      const cats = ag.categories
+        .map((g) => {
+          const lis = g.items
+            .map((item) => `<li style="margin:6px 0;line-height:1.5;color:#1e293b;">${escapeHtml(item.text)}</li>`)
+            .join('');
+          return `<div style="margin:10px 0 0;font-size:12px;font-weight:600;letter-spacing:0.03em;text-transform:uppercase;color:#15803d;">${escapeHtml(g.label)}</div><ul style="margin:4px 0 0;padding-left:20px;">${lis}</ul>`;
         })
         .join('');
-      return `<h3 style="margin:20px 0 8px;font-size:15px;color:#0f172a;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">${escapeHtml(g.label)}</h3><ul style="margin:0;padding-left:20px;">${lis}</ul>`;
+      return `<h3 style="margin:20px 0 4px;font-size:15px;color:#0f172a;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">${escapeHtml(ag.label)}</h3>${cats}`;
     })
     .join('');
 

@@ -13,8 +13,7 @@ import {
   DialogHeader
 } from './ui';
 import {
-  RELEASE_NOTE_CATEGORIES,
-  RELEASE_NOTE_CATEGORY_LABELS,
+  groupReleaseNoteItems,
   type ClientReleaseNote,
   type ReleaseNoteCategory
 } from '../types/releaseNotes';
@@ -85,11 +84,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
             <p className="text-sm text-muted-foreground">Avaldatud uuendusi veel pole.</p>
           ) : (
             releases.map((rel) => {
-              const groups = RELEASE_NOTE_CATEGORIES.map((cat) => ({
-                category: cat,
-                label: RELEASE_NOTE_CATEGORY_LABELS[cat].plural,
-                items: rel.items.filter((i) => i.category === cat)
-              })).filter((g) => g.items.length > 0);
+              const groups = groupReleaseNoteItems(rel.items);
 
               return (
                 <article key={rel.id} className="rounded-lg border border-border bg-card p-4">
@@ -108,21 +103,25 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                   )}
 
                   {groups.length > 0 && (
-                    <div className="mt-3 space-y-3">
-                      {groups.map((g) => (
-                        <div key={g.category}>
-                          <Badge tone={CATEGORY_TONE[g.category]} className="mb-1.5">
-                            {g.label}
-                          </Badge>
-                          <ul className="list-disc space-y-1 pl-4 text-sm leading-relaxed text-foreground">
-                            {g.items.map((it) => (
-                              <li key={it.id}>
-                                {it.area && <strong className="font-medium">{it.area}: </strong>}
-                                {it.text}
-                              </li>
+                    <div className="mt-3 space-y-4">
+                      {groups.map((ag) => (
+                        <section key={ag.area || '__none'}>
+                          <h4 className="mb-1.5 text-sm font-semibold text-foreground">{ag.label}</h4>
+                          <div className="space-y-2">
+                            {ag.categories.map((g) => (
+                              <div key={g.category}>
+                                <Badge tone={CATEGORY_TONE[g.category]} className="mb-1">
+                                  {g.label}
+                                </Badge>
+                                <ul className="list-disc space-y-1 pl-4 text-sm leading-relaxed text-foreground">
+                                  {g.items.map((it) => (
+                                    <li key={it.id}>{it.text}</li>
+                                  ))}
+                                </ul>
+                              </div>
                             ))}
-                          </ul>
-                        </div>
+                          </div>
+                        </section>
                       ))}
                     </div>
                   )}

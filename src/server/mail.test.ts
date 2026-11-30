@@ -82,7 +82,7 @@ describe('buildReleaseNoteMail', () => {
     const textPart = decodePart(parts[1]);
     const htmlPart = decodePart(parts[2]);
 
-    expect(textPart).toContain('- [Ladu] Artiklite vaates on näha koguväärtus <EUR>.');
+    expect(textPart).toContain('LADU\nUued võimalused:\n- Artiklite vaates on näha koguväärtus <EUR>.');
     expect(textPart).toContain('https://teris.ee/#releases');
     expect(htmlPart).toContain('Artiklite vaates on näha koguväärtus &lt;EUR&gt;.');
     expect(htmlPart).toContain('Lao koguväärtus &amp; kiirem sisestus');
