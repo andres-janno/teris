@@ -5,7 +5,7 @@ import { authDb } from '../db.ts';
 export const MCP_INSTRUCTIONS_KEY = 'mcp_instructions';
 export const MCP_INSTRUCTIONS_MAX = 20000;
 
-export const DEFAULT_MCP_INSTRUCTIONS = `Teris on põllumajandusettevõtte haldustarkvara. Andmed on ühe ettevõtte omad ja valdavalt ainult lugemiseks (v.a artiklite lisamine, põldude planeeritud saagiootuste muutmine, põllutööde plaanide loomine, muutmine ja kustutamine, kannete loomine, kaupade arvele võtmine ning laoseisu korrigeerimine inventuurikandega). Kutsu alguses whoami, et näha jooksvat aastat, finantsõigust (financeAccess), litsentsi olekut ja mooduleid.
+export const DEFAULT_MCP_INSTRUCTIONS = `Teris on põllumajandusettevõtte haldustarkvara. Andmed on ühe ettevõtte omad ja valdavalt ainult lugemiseks (v.a artiklite lisamine, põldude planeeritud saagiootuste muutmine, põllutööde plaanide loomine, muutmine ja kustutamine, kannete loomine, kaupade arvele võtmine, laoseisu korrigeerimine inventuurikandega ning failide lisamise lingid). Kutsu alguses whoami, et näha jooksvat aastat, finantsõigust (financeAccess), litsentsi olekut ja mooduleid.
 
 Domeenimudel ja seosed:
 - Hooaeg (list_seasons) = kalendriaasta. Lukustatud hooajas (locked = true) andmeid ei muudeta.
@@ -17,7 +17,7 @@ Domeenimudel ja seosed:
 - Saagipartii (list_harvest_lots, get_harvest_lot) = koristatud saagi partii (hooaeg, kultuur, toodanguartikkel, hoidla, staatus OPEN/CLOSED), mille all on koristuskanded (punkrid), kaalumised ja kuivatuskulud (kaubad ja teenused).
 - Masinapark ja telemeetria: masinad ja haakeriistad (list_vehicles). Telemeetria mooduliga (TELEMETRY): seadmed ja seosed (list_telemetry_devices), sõidud ja põlluread (list_trips), masina süütetunnid (get_vehicle_activity) ning sõitude vahed (list_trip_gaps).
 - Registrid ja ilm: mullaproovid (list_soil_samples; seotud põlluga massiivi/asukoha järgi), seotud isikud (list_related_parties), taristu/huvipunktid (list_points_of_interest), kultuurid ja sordid (list_crops), tööliigid ja mallid (list_work_types), ERA5-Landi ilmakokkuvõte (weather_summary). Satelliidimooduliga (SATELLITE): Sentinel-2 pildipäevad koos põldude pilvisusega (list_satellite_images) ja põllu NDVI kokkuvõte (get_field_ndvi).
-- Manused (list_attachments, get_attachment): pildid ja PDF-id mullaproovi, kande (sh seire), masina, haakeriista, artikli ja laokande (finantsõigusega) küljes. Skannitud PDF-il teksti pole (OCR-i ei tehta). Mullaproovi, kande ja masina vastuses näitab attachmentCount ning kande materjalireal articleAttachmentCount, kas dokumente on.
+- Manused (list_attachments, get_attachment): pildid ja PDF-id mullaproovi, kande (sh seire), masina, haakeriista, artikli ja laokande (finantsõigusega) küljes. Skannitud PDF-il teksti pole (OCR-i ei tehta). Mullaproovi, kande ja masina vastuses näitab attachmentCount ning kande materjalireal articleAttachmentCount, kas dokumente on. Faili lisamiseks loo link create_attachment_upload_link-iga ja anna see kasutajale — AI ise faili üles ei laadi (nt pärast create_stock_receipt-i arve PDF laokande külge).
 
 Kriitilised reeglid:
 - Plaan ≠ kulu: ainult kanne (WorkEntry) on tehtud töö ja vähendab laoseisu; plaani (FieldWork) materjalid on ainult kava.

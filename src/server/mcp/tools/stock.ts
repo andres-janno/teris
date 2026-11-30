@@ -111,10 +111,10 @@ export const stockTools = [
           include: { article: { select: { name: true, unit: true, defaultWarehouse: { select: { name: true } } } }, lot: { select: { name: true, warehouse: { select: { name: true } } } } }
         })
       ]);
-      type Row = { sortDate: Date; date: string | null; type: string; warehouse: string; toWarehouse?: string | null; article: string; quantity: number | null; counted?: number | null; shortageQty?: number | null; unit: string; supplier?: string | null; documentNo?: string | null; reason?: string | null; notes?: string | null; field?: string; work?: string; lot?: string; cost: number | null };
+      type Row = { sortDate: Date; documentId?: string; date: string | null; type: string; warehouse: string; toWarehouse?: string | null; article: string; quantity: number | null; counted?: number | null; shortageQty?: number | null; unit: string; supplier?: string | null; documentNo?: string | null; reason?: string | null; notes?: string | null; field?: string; work?: string; lot?: string; cost: number | null };
       const rows: Row[] = [
         ...docLines.map((l) => ({
-          sortDate: l.document.date, date: fmtDate(l.document.date), type: l.document.kind, warehouse: l.document.warehouse.name, toWarehouse: l.document.toWarehouse?.name ?? null,
+          sortDate: l.document.date, documentId: l.document.id, date: fmtDate(l.document.date), type: l.document.kind, warehouse: l.document.warehouse.name, toWarehouse: l.document.toWarehouse?.name ?? null,
           article: l.article.name,
           quantity: l.document.kind === 'INVENTORY' ? round2(l.diffQty ?? 0) : round2(l.quantity),
           ...(l.document.kind === 'INVENTORY' ? { counted: round2(l.countedQty ?? 0) } : {}),

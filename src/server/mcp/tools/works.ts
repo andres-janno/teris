@@ -587,7 +587,7 @@ export const workTools = [
         rows: out.rows.map((e) => {
           const costed = e.lines.filter((l) => l.unitPrice !== null);
           return {
-            date: fmtDate(e.date), dateTo: fmtDate(e.dateTo), startTime: e.startTime, endTime: e.endTime, occurrenceNo: e.occurrenceNo,
+            id: e.id, date: fmtDate(e.date), dateTo: fmtDate(e.dateTo), startTime: e.startTime, endTime: e.endTime, occurrenceNo: e.occurrenceNo,
             field: fieldLabel({ num: e.fieldWork.fieldSeason.num ?? e.fieldWork.fieldSeason.field.num, name: e.fieldWork.fieldSeason.field.name }),
             work: workTypeDisplayName(e.fieldWork.workType), source: e.source,
             worker: e.worker?.name ?? null, vehicle: e.vehicle?.name ?? null, implement: e.implement?.name ?? null,

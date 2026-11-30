@@ -5,6 +5,7 @@ import type { Plugin } from 'vite';
 import { handleApiRequest } from './apiHandler.ts';
 import { hasValidSession } from './authGate.ts';
 import { handleMcpRequest, isMcpPath, isOAuthDiscoveryPath } from './mcp/handler.ts';
+import { handleUploadRequest, isUploadPath } from './mcp/uploadLink.ts';
 import { json } from './http.ts';
 import { decideLandingRoute, needsSessionCheck } from './landing/landingRoute.ts';
 
@@ -28,6 +29,10 @@ export function dbApiPlugin(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         if (isMcpPath(new URL(req.url ?? '/', 'http://localhost').pathname)) {
           await handleMcpRequest(req, res);
+          return;
+        }
+        if (isUploadPath(new URL(req.url ?? '/', 'http://localhost').pathname)) {
+          await handleUploadRequest(req, res);
           return;
         }
         if (isOAuthDiscoveryPath(new URL(req.url ?? '/', 'http://localhost').pathname)) {

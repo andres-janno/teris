@@ -15,7 +15,7 @@ export function soilSampleMcpRow(s: SoilSampleRow & { _count?: { attachments: nu
   }
   const ratings = s.labRatings && typeof s.labRatings === 'object' && Object.keys(s.labRatings).length > 0 ? s.labRatings : undefined;
   return {
-    sampleNumber: s.sampleNumber, lab: s.lab, orderNo: s.orderNo, sampleName: s.sampleName, crop: s.cropName,
+    id: s.id, sampleNumber: s.sampleNumber, lab: s.lab, orderNo: s.orderNo, sampleName: s.sampleName, crop: s.cropName,
     year: s.year, sampledAt: fmtDate(s.sampledAt),
     location: geometryType === 'LineString' ? 'line' : geometryType === 'Point' ? 'point' : 'none',
     ph: round2(s.ph), p: round2(s.phosphorus), k: round2(s.potassium), ca: round2(s.calcium), mg: round2(s.magnesium),

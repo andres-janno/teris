@@ -66,7 +66,7 @@ export async function handleMcpRequest(req: IncomingMessage, res: ServerResponse
       authDb().tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } }),
       loadMcpInstructions()
     ]);
-    const server = createMcpServer({ user, tenantName: tenant?.name ?? '', license }, instructions);
+    const server = createMcpServer({ user, tenantName: tenant?.name ?? '', license, keyId }, instructions);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => {
       void transport.close();

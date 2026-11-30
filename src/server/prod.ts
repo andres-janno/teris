@@ -6,6 +6,7 @@ import { handleApiRequest } from './apiHandler';
 import { serveStatic, serveFile } from './static';
 import { isPlatformHost } from './platformHost';
 import { handleMcpRequest, isMcpPath, isOAuthDiscoveryPath } from './mcp/handler';
+import { handleUploadRequest, isUploadPath } from './mcp/uploadLink';
 import { json } from './http';
 import { hasValidSession } from './authGate';
 import { decideLandingRoute, needsSessionCheck, PUBLIC_ONLY_FILES } from './landing/landingRoute';
@@ -50,6 +51,8 @@ const server = http.createServer(async (req, res) => {
       await handleApiRequest(req, res, API_OPTIONS);
     } else if (!isPlatformHost(req) && isMcpPath(new URL(req.url ?? '/', 'http://localhost').pathname)) {
       await handleMcpRequest(req, res);
+    } else if (!isPlatformHost(req) && isUploadPath(new URL(req.url ?? '/', 'http://localhost').pathname)) {
+      await handleUploadRequest(req, res);
     } else if (!isPlatformHost(req) && isOAuthDiscoveryPath(new URL(req.url ?? '/', 'http://localhost').pathname)) {
       json(res, { error: 'Not found' }, 404);
     } else if (isPlatformHost(req)) {

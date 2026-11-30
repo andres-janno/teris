@@ -36,8 +36,18 @@ export type ApiKeyUser = {
 /** Kehtiv võti: pole tühistatud, kasutaja aktiivne ega pea parooli vahetama, ettevõte aktiivne. */
 export async function findActiveApiKey(key: string): Promise<{ keyId: string; lastUsedAt: Date | null; user: ApiKeyUser } | null> {
   if (!key.startsWith(API_KEY_PREFIX) || key.length > 100) return null;
+  return activeKeyWhere({ keyHash: hashToken(key) });
+}
+
+/** Sama kehtivuse kontroll võtme id järgi (AI ühenduse üleslaadimislink). */
+export async function findActiveApiKeyById(id: string): Promise<{ keyId: string; lastUsedAt: Date | null; user: ApiKeyUser } | null> {
+  if (!id || id.length > 64) return null;
+  return activeKeyWhere({ id });
+}
+
+async function activeKeyWhere(where: { keyHash: string } | { id: string }): Promise<{ keyId: string; lastUsedAt: Date | null; user: ApiKeyUser } | null> {
   const row = await authDb().apiKey.findUnique({
-    where: { keyHash: hashToken(key) },
+    where,
     include: { user: { select: { id: true, username: true, displayName: true, tenantId: true, isAdmin: true, isFinanceManager: true, isActive: true, mustChangePassword: true } } }
   });
   if (!row || row.revokedAt || !row.user.isActive || row.user.mustChangePassword) return null;

@@ -86,7 +86,7 @@ describe('server', () => {
     const { tools } = await client.listTools();
     expect(tools.length).toBeGreaterThan(0);
     for (const t of tools) {
-      expect(t.annotations?.readOnlyHint, t.name).toBe(!['create_article', 'create_field_work', 'create_work_entry', 'update_field_target_yields', 'update_field_work', 'delete_field_work'].includes(t.name));
+      expect(t.annotations?.readOnlyHint, t.name).toBe(!['create_article', 'create_field_work', 'create_work_entry', 'update_field_target_yields', 'update_field_work', 'delete_field_work', 'create_attachment_upload_link'].includes(t.name));
     }
     await client.close();
   });

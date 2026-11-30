@@ -3,13 +3,15 @@ import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db.ts';
-import { canSeeFinance, defineTool, ToolContent } from '../context.ts';
+import { canSeeFinance, defineTool, ToolContent, type McpContext } from '../context.ts';
 import { fieldLabel, fmtDateTime, limitRows, parseDateInput, pickOne, ToolInputError } from '../format.ts';
 import { ATTACHMENT_OWNER_TYPES, isGeoPoint, ownerNeedsFinance } from '../../../services/attachmentTypes.ts';
 import { OWNER_COLUMN, ownerRefOf } from '../../attachments.ts';
 import { tallinnDayStartIso } from '../../../services/attachmentMeta.ts';
 import { OWNER_LABEL_INCLUDE, ownerLabelOf } from '../../attachmentLabels.ts';
 import { resolveStoragePath, thumbKeyFor } from '../../attachmentStorage.ts';
+import { signUploadToken, uploadUrlFor, UPLOAD_LINK_TTL_MS, NO_UPLOAD_SECRET } from '../uploadLink.ts';
+import { secretsKey } from '../../weather/credentials.ts';
 
 export const PDF_CHUNK_CHARS = 20_000;
 const MAX_IMAGE_BYTES_FOR_AI = 3_500_000; // base64 on ~4/3 suurem; API piir on 5 MB pildi kohta
@@ -128,6 +130,72 @@ export const attachmentTools = [
       const text = row.pdfText.slice(offset, offset + PDF_CHUNK_CHARS);
       const next = offset + text.length;
       return { id: row.id, fileName: row.fileName, totalChars: row.pdfText.length, offset, nextOffset: next < row.pdfText.length ? next : null, text };
+    }
+  }),
+  defineTool({
+    name: 'create_attachment_upload_link',
+    title: 'Faili lisamise link',
+    description: `Loob lühiajalise (${UPLOAD_LINK_TTL_MS / 60000} min) lingi, millega kasutaja lisab faili (PDF kuni 20 MB; JPEG/PNG/WebP pilt kuni 8 MB) ühe kirje külge: kanne (workEntry, id list_work_entries / create_work_entry), laokanne (stockDocument, documentId list_stock_movements / create_stock_receipt / create_stock_inventory; ainult finantsõigusega), mullaproov (soilSample, id list_soil_samples), masin (vehicle), haakeriist (implement) või artikkel (article) — viimased ka nime järgi (owner). AI ise faili üles laadida ei saa: anna link kasutajale — ta avab selle ja valib faili (võib mitu). Kui klient saab käivitada käske, saab faili saata ka otse: curl -F file=@<fail> -F description=<tekst> <link>. Pärast lisamist näeb faili list_attachments / get_attachment. Pildi EXIF-asukohta ja võtmisaega link ei loe — põllupildid lisa rakenduses.`,
+    readOnly: false,
+    when: (ctx: McpContext) => !ctx.license.readOnly && !!ctx.keyId,
+    input: {
+      ownerType: z.enum(ATTACHMENT_OWNER_TYPES).describe('Kirje liik: workEntry, stockDocument, soilSample, vehicle, implement, article'),
+      ownerId: z.string().max(64).optional().describe('Kirje id (kanne, laokanne, mullaproov; masin/haakeriist/artikkel võib olla ka nimega owner)'),
+      owner: z.string().max(200).optional().describe('Masina, haakeriista või artikli nimi; mullaproovi number'),
+      description: z.string().max(500).optional().describe('Faili kirjeldus (nt "Arve 77, Testväetis OÜ"); kasutaja saab lehel muuta')
+    },
+    run: async (a, ctx) => {
+      if (ownerNeedsFinance(a.ownerType) && !canSeeFinance(ctx)) throw new ToolInputError('Laokannete manuseid saab lisada ainult finantsõigusega');
+      if (!secretsKey()) throw new ToolInputError(NO_UPLOAD_SECRET);
+      const byName = async (rows: { id: string | number; name: string; extra?: string[] }[], kind: string) => {
+        if (a.ownerId) {
+          const hit = rows.find((r) => String(r.id) === a.ownerId);
+          if (!hit) throw new ToolInputError(`${kind} id-ga ${a.ownerId} ei leitud`);
+          return hit;
+        }
+        if (!a.owner) throw new ToolInputError('Anna ownerId või owner');
+        const pick = pickOne(kind, a.owner, rows.map((r) => ({ id: String(r.id), label: r.name, keys: [r.name, ...(r.extra ?? [])] })));
+        return rows.find((r) => String(r.id) === pick.id)!;
+      };
+      const none = { soilSample: null, workEntry: null, vehicle: null, implement: null, article: null, stockDocument: null };
+      let id: string;
+      let label: string;
+      switch (a.ownerType) {
+        case 'workEntry':
+        case 'stockDocument': {
+          if (!a.ownerId) throw new ToolInputError(a.ownerType === 'workEntry' ? 'Anna kande id (list_work_entries)' : 'Anna laokande documentId (list_stock_movements)');
+          const row = a.ownerType === 'workEntry'
+            ? await prisma.workEntry.findUnique({ where: { id: a.ownerId }, select: OWNER_LABEL_INCLUDE.workEntry.select })
+            : await prisma.stockDocument.findUnique({ where: { id: a.ownerId }, select: OWNER_LABEL_INCLUDE.stockDocument.select });
+          if (!row) throw new ToolInputError(`Kirjet id-ga ${a.ownerId} ei leitud`);
+          id = a.ownerId;
+          label = ownerLabelOf({ ...none, [a.ownerType]: row } as Parameters<typeof ownerLabelOf>[0]);
+          break;
+        }
+        case 'soilSample': {
+          const rows = await prisma.soilSample.findMany({ select: { id: true, sampleNumber: true, sampleName: true, year: true, fieldCode: true } });
+          const hit = await byName(rows.map((r) => ({ id: r.id, name: `${r.sampleName ?? r.sampleNumber} (${r.year})`, extra: [r.sampleNumber] })), 'Mullaproov');
+          const r = rows.find((x) => x.id === hit.id)!;
+          id = String(r.id);
+          label = ownerLabelOf({ ...none, soilSample: r });
+          break;
+        }
+        default: {
+          const t = a.ownerType;
+          const rows = t === 'vehicle' ? await prisma.vehicle.findMany({ select: { id: true, name: true } })
+            : t === 'implement' ? await prisma.implement.findMany({ select: { id: true, name: true } })
+            : await prisma.article.findMany({ select: { id: true, name: true } });
+          const hit = await byName(rows, t === 'vehicle' ? 'Masin' : t === 'implement' ? 'Haakeriist' : 'Artikkel');
+          id = String(hit.id);
+          label = ownerLabelOf({ ...none, [t]: { name: hit.name } } as Parameters<typeof ownerLabelOf>[0]);
+        }
+      }
+      const expires = Date.now() + UPLOAD_LINK_TTL_MS;
+      const url = uploadUrlFor(signUploadToken({ k: ctx.keyId!, t: a.ownerType, o: id, l: label, e: expires, ...(a.description?.trim() ? { d: a.description.trim() } : {}) }));
+      return {
+        url, owner: label, expiresAt: fmtDateTime(new Date(expires)),
+        message: 'Anna link kasutajale: ta avab selle ja valib faili. Link kehtib tund aega ja lisab faile ainult sellele kirjele.'
+      };
     }
   })
 ];

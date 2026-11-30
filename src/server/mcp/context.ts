@@ -7,7 +7,7 @@ import type { ApiKeyUser } from '../apiKeys.ts';
 import type { LicenseState } from '../license.ts';
 import { ToolInputError } from './format.ts';
 
-export type McpContext = { user: ApiKeyUser; tenantName: string; license: LicenseState };
+export type McpContext = { user: ApiKeyUser; tenantName: string; license: LicenseState; keyId?: string };
 
 export const canSeeFinance = (ctx: McpContext): boolean => ctx.user.isAdmin || ctx.user.isFinanceManager;
 export const hasTelemetry = (ctx: McpContext): boolean => ctx.license.modules.includes('TELEMETRY');
