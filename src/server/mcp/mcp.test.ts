@@ -341,6 +341,58 @@ describe('arvele võtmine', () => {
   });
 });
 
+describe('saagipartii kirjutamine', () => {
+  let H: TestTenant;
+  beforeAll(async () => {
+    H = await createTestTenant('h');
+    await runAsTenant(H.tenantId, async () => {
+      await prisma.crop.create({ data: { id: 'test-talinisu-' + H.tenantId, name: 'Talinisu' } });
+      await prisma.warehouse.create({ data: { name: 'Kuivati' } });
+    });
+  });
+  afterAll(async () => { await H?.cleanup(); });
+
+  it('partii elutsükkel: loomine, kaalumine, kulu, sulgemise viga ilma punkriteta, kustutamised', async () => {
+    const plain = await connect(H.plainKey);
+    const { tools } = await plain.listTools();
+    await plain.close();
+    expect(tools.map((t) => t.name).filter((n) => /harvest_lot/.test(n) && !n.startsWith('list_') && !n.startsWith('get_'))).toEqual([]);
+
+    const created = (await call(H.financeKey, 'create_harvest_lot', { name: 'Talinisu 1', crop: 'Talinisu', warehouse: 'Kuivati', year: 2026 })).data;
+    expect(created).toMatchObject({ created: true, name: 'Talinisu 1', year: 2026, crop: 'Talinisu', warehouse: 'Kuivati', status: 'OPEN' });
+    const dup = await call(H.financeKey, 'create_harvest_lot', { name: 'Talinisu 1', crop: 'Talinisu', warehouse: 'Kuivati', year: 2026 });
+    expect(dup.isError).toBe(true);
+    const fieldWh = await call(H.financeKey, 'create_harvest_lot', { name: 'X', crop: 'Talinisu', warehouse: 'Põhi', year: 2026 });
+    expect(fieldWh.isError).toBe(false); // põhiladu sobib hoidlaks
+
+    const w = (await call(H.financeKey, 'create_harvest_lot_weighing', { lot: 'Talinisu 1', tonnes: 12.5, date: '05.08.2026', notes: 'Kaalusedel 7' })).data;
+    expect(w.weighing).toMatchObject({ date: '05.08.2026', tonnes: 12.5 });
+    expect(w.lot.totalWeighedTonnes).toBe(12.5);
+
+    const cost = (await call(H.financeKey, 'create_harvest_lot_cost', { lot: 'Talinisu 1', article: 'Ammooniumnitraat', quantity: 10, date: '06.08.2026' })).data;
+    expect(cost.cost).toMatchObject({ article: 'Ammooniumnitraat', isService: false, quantity: 10, unit: 'kg' });
+
+    const detail = (await call(H.financeKey, 'get_harvest_lot', { lot: 'Talinisu 1' })).data;
+    expect(detail.weighings[0].id).toBe(w.weighing.id);
+    expect(detail.costs[0].id).toBe(cost.cost.id);
+
+    // Ilma koristuskanneteta (punkriteta) partiid sulgeda ei saa — viga tuleb rakenduse reeglist
+    const close = await call(H.financeKey, 'update_harvest_lot', { lot: 'Talinisu 1', status: 'CLOSE' });
+    expect(close.isError).toBe(true);
+
+    const renamed = (await call(H.financeKey, 'update_harvest_lot', { lot: 'Talinisu 1', name: 'Talinisu A', notes: 'Kuivatis' })).data;
+    expect(renamed).toMatchObject({ name: 'Talinisu A', notes: 'Kuivatis', status: 'OPEN' });
+
+    expect((await call(H.financeKey, 'delete_harvest_lot_cost', { lot: 'Talinisu A', costId: cost.cost.id })).data.deleted).toBe(true);
+    expect((await call(H.financeKey, 'delete_harvest_lot_weighing', { lot: 'Talinisu A', weighingId: w.weighing.id })).data.lot.totalWeighedTonnes).toBe(0);
+    const missing = await call(H.financeKey, 'delete_harvest_lot_weighing', { lot: 'Talinisu A', weighingId: 'olematu' });
+    expect(missing.isError).toBe(true);
+    expect(missing.text).toContain('Kaalumist ei leitud');
+    expect((await call(H.financeKey, 'delete_harvest_lot', { lot: 'Talinisu A' })).data).toEqual({ deleted: true, lot: 'Talinisu A (2026)' });
+    expect((await call(H.financeKey, 'list_harvest_lots', { year: 2026 })).data.rows.map((r: { name: string }) => r.name)).toEqual(['X']);
+  });
+});
+
 describe('ilm', () => {
   it('weather_summary ainult WEATHER mooduliga', async () => {
     const client = await connect(A.plainKey);

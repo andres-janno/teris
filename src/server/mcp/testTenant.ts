@@ -30,6 +30,7 @@ export async function createTestTenant(suffix: string, opts: { modules?: License
   const cleanup = async () => {
     await runAsTenant(tenantId, async () => {
       await prisma.workEntry.deleteMany({});
+      await prisma.harvestLot.deleteMany({});
       await prisma.fieldWork.deleteMany({});
       await prisma.workType.deleteMany({});
       await prisma.fieldCadastralParcel.deleteMany({});
@@ -41,6 +42,7 @@ export async function createTestTenant(suffix: string, opts: { modules?: License
       await prisma.relatedParty.deleteMany({});
       await prisma.articleStock.deleteMany({});
       await prisma.article.deleteMany({});
+      await prisma.crop.deleteMany({});
       await prisma.articleCategory.deleteMany({});
       await prisma.warehouse.deleteMany({});
       await prisma.vehicle.deleteMany({});
