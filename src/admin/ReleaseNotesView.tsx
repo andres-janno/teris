@@ -581,7 +581,7 @@ export function ReleaseNotesView() {
             {/* Testkiri */}
             <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
               <div className="min-w-60 flex-1">
-                <label className={adminFieldLabelClass}>Saada testkiri enne avaldamist</label>
+                <label className={adminFieldLabelClass}>{editable ? 'Saada testkiri enne avaldamist' : 'Saada testkiri'}</label>
                 <Input
                   type="email"
                   value={testEmail}
