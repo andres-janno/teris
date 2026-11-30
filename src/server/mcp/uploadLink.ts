@@ -72,7 +72,8 @@ function sendHtml(res: ServerResponse, status: number, html: string): void {
 
 const PAGE_STYLE = `
 :root{--bg:#f6f7f4;--card:#fff;--fg:#1d2420;--muted:#5d665f;--line:#d9ddd6;--accent:#2f6b3f;--ok:#2f6b3f;--err:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#141815;--card:#1d221e;--fg:#e8ebe6;--muted:#a3aba4;--line:#343b35;--accent:#7cc08e;--ok:#7cc08e;--err:#f2b8b5}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141815;--card:#1d221e;--fg:#e8ebe6;--muted:#a3aba4;--line:#343b35;--accent:#7cc08e;--ok:#7cc08e;--err:#f2b8b5}}
+:root[data-theme=dark]{--bg:#141815;--card:#1d221e;--fg:#e8ebe6;--muted:#a3aba4;--line:#343b35;--accent:#7cc08e;--ok:#7cc08e;--err:#f2b8b5}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:520px;margin:48px auto;padding:0 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px}
 h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:var(--muted)}.target{color:var(--fg);font-weight:600}
@@ -82,7 +83,7 @@ label{display:block;font-weight:600;margin:16px 0 6px}input[type=text]{width:100
 .ok{color:var(--ok)}.err{color:var(--err)}small{color:var(--muted)}`;
 
 function page(title: string, inner: string): string {
-  return `<!doctype html><html lang="et"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Teris</title><style>${PAGE_STYLE}</style></head><body><main><div class="card">${inner}</div></main></body></html>`;
+  return `<!doctype html><html lang="et"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Teris</title><script>try{const t=localStorage.getItem('agrimap_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch{}</script><style>${PAGE_STYLE}</style></head><body><main><div class="card">${inner}</div></main></body></html>`;
 }
 
 function uploadPage(p: UploadTokenPayload): string {
