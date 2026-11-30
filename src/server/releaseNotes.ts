@@ -336,7 +336,7 @@ export async function queueReleaseNoteEmails(
 
   const audience = normalizeAudience(audienceRaw, release.emailAudience ?? 'ALL_ACTIVE_USERS');
 
-  // Leia kõik aktiivsete ettevõtete aktiivsed, e-postiga ja teavitustega nõustunud kasutajad
+  // Leia kõik aktiivsete ettevõtete aktiivsed (kutse vastu võtnud / parooliga), e-postiga ja teavitustega nõustunud kasutajad
   const activeTenants = await authDb().tenant.findMany({
     where: { status: 'ACTIVE' },
     select: { id: true }
@@ -348,6 +348,7 @@ export async function queueReleaseNoteEmails(
         where: {
           tenantId: { in: activeTenantIds },
           isActive: true,
+          passwordHash: { not: '' },
           receiveReleaseNotes: true,
           email: { not: null },
           ...(audience === 'TENANT_ADMINS' ? { isAdmin: true } : {})

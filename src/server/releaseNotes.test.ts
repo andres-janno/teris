@@ -81,6 +81,8 @@ describe('releaseNotes DB voog', () => {
   let regularUserId = '';
   let optOutUserId = '';
   let suspendedUserId = '';
+  let invitedUserId = '';
+  let inactiveUserId = '';
 
   beforeAll(async () => {
     await authDb().platformUser.upsert({
@@ -99,16 +101,19 @@ describe('releaseNotes DB voog', () => {
       create: { id: SUSPENDED_TENANT, name: 'Test Suspended OÜ', status: 'SUSPENDED' }
     });
 
-    const mkUser = async (suffix: string, data: { tenantId: string; isAdmin?: boolean; receiveReleaseNotes?: boolean; email?: string | null }) => {
+    const mkUser = async (
+      suffix: string,
+      data: { tenantId: string; isAdmin?: boolean; isActive?: boolean; passwordHash?: string; receiveReleaseNotes?: boolean; email?: string | null }
+    ) => {
       const u = await authDb().user.create({
         data: {
           username: `${TEST_PREFIX}-${suffix}`,
-          passwordHash: 'x',
+          passwordHash: data.passwordHash ?? 'x',
           displayName: `Test ${suffix}`,
           email: data.email === undefined ? `${TEST_PREFIX}-${suffix}@example.com` : data.email,
           tenantId: data.tenantId,
           isAdmin: data.isAdmin ?? false,
-          isActive: true,
+          isActive: data.isActive ?? true,
           receiveReleaseNotes: data.receiveReleaseNotes ?? true
         }
       });
@@ -120,6 +125,8 @@ describe('releaseNotes DB voog', () => {
     regularUserId = await mkUser('usr', { tenantId: ACTIVE_TENANT, isAdmin: false });
     optOutUserId = await mkUser('optout', { tenantId: ACTIVE_TENANT, receiveReleaseNotes: false });
     suspendedUserId = await mkUser('susp', { tenantId: SUSPENDED_TENANT, isAdmin: true });
+    invitedUserId = await mkUser('inv', { tenantId: ACTIVE_TENANT, isAdmin: true, passwordHash: '' });
+    inactiveUserId = await mkUser('inact', { tenantId: ACTIVE_TENANT, isAdmin: true, isActive: false });
   });
 
   afterAll(async () => {
@@ -177,9 +184,10 @@ describe('releaseNotes DB voog', () => {
     // Avaldame ainult adminitele
     const pub = await publishReleaseNote(draft.id, { sendEmail: true, audience: 'TENANT_ADMINS' }, PU);
     expect(pub.row.status).toBe('PUBLISHED');
-    // Meie test-kasutajatest läheb järjekorda adminUserId (mitte regularUserId, optOutUserId ega suspendedUserId)
+    // Meie test-kasutajatest läheb järjekorda adminUserId (mitte regularUserId, optOutUserId, suspendedUserId, invitedUserId ega inactiveUserId)
+    const allTestUserIds = [adminUserId, regularUserId, optOutUserId, suspendedUserId, invitedUserId, inactiveUserId];
     const deliveries1 = await authDb().releaseNoteDelivery.findMany({
-      where: { releaseNoteId: draft.id, userId: { in: [adminUserId, regularUserId, optOutUserId, suspendedUserId] } }
+      where: { releaseNoteId: draft.id, userId: { in: allTestUserIds } }
     });
     expect(deliveries1.map((d) => d.userId)).toEqual([adminUserId]);
 
@@ -195,10 +203,10 @@ describe('releaseNotes DB voog', () => {
     expect(recipients[0].tenantName).toBeTruthy();
     expect(recipients[0].status).toBe('PENDING');
 
-    // Lisame ülejäänud aktiivsed kasutajad (ALL_ACTIVE_USERS) — admin ei dubleeru, optOut ja suspended ei lisandu
+    // Lisame ülejäänud aktiivsed kasutajad (ALL_ACTIVE_USERS) — admin ei dubleeru; optOut, suspended, invited ja inactive ei lisandu
     await queueReleaseNoteEmails(draft.id, 'ALL_ACTIVE_USERS', PU);
     const deliveries2 = await authDb().releaseNoteDelivery.findMany({
-      where: { releaseNoteId: draft.id, userId: { in: [adminUserId, regularUserId, optOutUserId, suspendedUserId] } }
+      where: { releaseNoteId: draft.id, userId: { in: allTestUserIds } }
     });
     expect(deliveries2.map((d) => d.userId).sort()).toEqual([adminUserId, regularUserId].sort());
 
