@@ -356,7 +356,7 @@ describe('saagipartii kirjutamine', () => {
     const plain = await connect(H.plainKey);
     const { tools } = await plain.listTools();
     await plain.close();
-    expect(tools.map((t) => t.name).filter((n) => /harvest_lot/.test(n) && !n.startsWith('list_') && !n.startsWith('get_'))).toEqual([]);
+    expect(tools.map((t) => t.name).filter((n) => /harvest_lot/.test(n))).toEqual([]);
 
     const created = (await call(H.financeKey, 'create_harvest_lot', { name: 'Talinisu 1', crop: 'Talinisu', warehouse: 'Kuivati', year: 2026 })).data;
     expect(created).toMatchObject({ created: true, name: 'Talinisu 1', year: 2026, crop: 'Talinisu', warehouse: 'Kuivati', status: 'OPEN' });
@@ -662,7 +662,7 @@ describe('registrid ja saagipartiid (MCP)', () => {
     const samples = (await call(A.plainKey, 'list_soil_samples')).data;
     expect(Array.isArray(samples.rows)).toBe(true);
 
-    const lots = (await call(A.plainKey, 'list_harvest_lots')).data;
+    const lots = (await call(A.financeKey, 'list_harvest_lots')).data;
     expect(Array.isArray(lots.rows)).toBe(true);
   });
 });

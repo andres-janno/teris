@@ -1,1 +1,1 @@
-{"commit":"57d9de7","date":"2026-11-30","type":"FEATURE","area":"AI ühendus","text":"AI-abiline saab nüüd saagipartiisid hallata: luua, kaalumisi ja kuivatuskulusid lisada või kustutada ning partiid sulgeda ja uuesti avada."}
+{"commit":"de0f9bb","date":"2026-11-30","type":"FIX","area":"AI ühendus","text":"AI-abiline näitab saagipartiisid nüüd ainult finantsõigusega kasutajale, nagu rakenduses."}

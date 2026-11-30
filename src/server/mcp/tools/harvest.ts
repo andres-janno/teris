@@ -13,6 +13,7 @@ export const harvestTools = [
     name: 'list_harvest_lots',
     title: 'Saagipartiid',
     description: 'Saagipartiid: nimi, hooaeg, kultuur, toodanguartikkel, hoidla, staatus (OPEN/CLOSED), punkrite arv ja arvutatud punkri kaal (t), kaalutud tonnid kokku. Finantsõigusega ka kuivatuskulud kokku (€).',
+    when: canSeeFinance, // nagu rakenduses: saagipartiid näeb ainult finantsjuht ja admin
     input: {
       year: z.number().int().min(1990).max(2100).optional().describe('Hooaja aasta'),
       crop: z.string().optional().describe('Kultuur (osaline nimi)'),
@@ -72,6 +73,7 @@ export const harvestTools = [
     name: 'get_harvest_lot',
     title: 'Saagipartii detailid',
     description: 'Ühe saagipartii täisvaade: seotud koristuskanded (põld, kuupäev, punkrid, tonnid), kaalumised ja kuivatuskulud (kaubad ja teenused; hinnad finantsõigusega).',
+    when: canSeeFinance, // nagu rakenduses: saagipartiid näeb ainult finantsjuht ja admin
     input: { lot: z.string().min(1).describe('Saagipartii nimi') },
     run: async (a, ctx) => {
       const finance = canSeeFinance(ctx);
