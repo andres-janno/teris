@@ -341,6 +341,51 @@ describe('arvele võtmine', () => {
   });
 });
 
+describe('mahakandmine ja ülekanne', () => {
+  let W: TestTenant;
+  beforeAll(async () => {
+    W = await createTestTenant('wo');
+    await runAsTenant(W.tenantId, async () => { await prisma.warehouse.create({ data: { name: 'Rõngu' } }); });
+  });
+  afterAll(async () => { await W?.cleanup(); });
+
+  it('create_stock_write_off ja create_stock_transfer: eelvaade, FIFO, seis, puudujäägi viga', async () => {
+    const plain = await connect(W.plainKey);
+    const names = (await plain.listTools()).tools.map((t) => t.name);
+    await plain.close();
+    expect(names).not.toContain('create_stock_write_off');
+    expect(names).not.toContain('create_stock_transfer');
+
+    const other = await call(W.financeKey, 'create_stock_write_off', { reason: 'OTHER', lines: [{ article: 'Ammooniumnitraat', quantity: 1 }] });
+    expect(other.isError).toBe(true);
+
+    const wArgs = { reason: 'SPOILED', date: '15.05.2026', lines: [{ article: 'Ammooniumnitraat', quantity: 0.1, unit: 't' }] };
+    const dry = (await call(W.financeKey, 'create_stock_write_off', { ...wArgs, dryRun: true })).data;
+    expect(dry).toMatchObject({ dryRun: true, warehouse: 'Põhiladu', reasonText: 'riknenud' });
+    expect(dry.lines[0]).toMatchObject({ article: 'Ammooniumnitraat', quantity: 100, unit: 'kg', documentQty: '0.1 t' });
+    const off = (await call(W.financeKey, 'create_stock_write_off', wArgs)).data;
+    expect(off.documentId).toBeTruthy();
+    expect(off.lines[0]).toMatchObject({ quantity: 100 });
+    expect(off.lines[0].cost).toBeGreaterThan(0);
+    const mainQty = async () => (await call(W.plainKey, 'list_stock_levels', { warehouse: 'Põhiladu' })).data.rows[0].quantity as number;
+    const before = await mainQty();
+
+    const tooMuch = await call(W.financeKey, 'create_stock_transfer', { toWarehouse: 'Rõngu', date: '16.05.2026', lines: [{ article: 'Ammooniumnitraat', quantity: before + 1000 }] });
+    expect(tooMuch.isError).toBe(true);
+    expect(tooMuch.text).toContain('saadaval');
+
+    const same = await call(W.financeKey, 'create_stock_transfer', { fromWarehouse: 'Põhiladu', toWarehouse: 'Põhiladu', lines: [{ article: 'Ammooniumnitraat', quantity: 1 }] });
+    expect(same.isError).toBe(true);
+
+    const tr = (await call(W.financeKey, 'create_stock_transfer', { toWarehouse: 'Rõngu', date: '16.05.2026', documentNo: 'SL-1', lines: [{ article: 'Ammooniumnitraat', quantity: 200 }] })).data;
+    expect(tr).toMatchObject({ kind: 'TRANSFER', fromWarehouse: 'Põhiladu', toWarehouse: 'Rõngu', documentNo: 'SL-1' });
+
+    const levels = (await call(W.plainKey, 'list_stock_levels', { article: 'Ammooniumnitraat' })).data.rows;
+    expect(levels.find((r: { warehouse: string }) => r.warehouse === 'Rõngu').quantity).toBe(200);
+    expect(levels.find((r: { warehouse: string }) => r.warehouse === 'Põhiladu').quantity).toBe(before - 200);
+  });
+});
+
 describe('saagipartii kirjutamine', () => {
   let H: TestTenant;
   beforeAll(async () => {

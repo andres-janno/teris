@@ -22,6 +22,66 @@ async function resolveWarehouseId(query: string | undefined): Promise<string | u
 const ci = (s: string) => ({ contains: s, mode: 'insensitive' as const });
 const money = (x: unknown) => (x === null || x === undefined ? null : round2(Number(x)));
 
+type StockArticle = { id: string; name: string; unit: string };
+type MoveLineArg = { article: string; quantity: number; unit?: string };
+
+async function pickWarehouse(query: string | undefined, label: string): Promise<{ id: string; name: string; isActive: boolean; fieldId: number | null }> {
+  const rows = await prisma.warehouse.findMany({ select: { id: true, name: true, isActive: true, fieldId: true, isDefault: true } });
+  if (!query) {
+    const def = rows.find((w) => w.isDefault);
+    if (!def) throw new ToolInputError('Põhiladu ei leitud');
+    return def;
+  }
+  const hit = pickOne(label, query, rows.map((w) => ({ id: w.id, label: w.name, keys: [w.name] })));
+  return rows.find((w) => w.id === hit.id)!;
+}
+
+/** Väljamineku read (mahakandmine, ülekanne): artikkel registrist, kogus laoühikusse; eelvaatesse praegune seis lähtelaos. */
+async function outgoingLines(items: MoveLineArg[], warehouseId: string) {
+  const allArticles = await prisma.article.findMany({ select: { id: true, name: true, unit: true, category: { select: { group: true } } } });
+  const candidates = allArticles.map((r) => ({ id: r.id, label: r.name, keys: [r.name] }));
+  const byId = new Map(allArticles.map((r) => [r.id, r]));
+  const lines: { articleId: string; quantity: number; amount: null; countedQty: null }[] = [];
+  const arts: StockArticle[] = [];
+  const docQty: (string | undefined)[] = [];
+  for (const l of items) {
+    const art = byId.get(pickOne('Artikkel', l.article, candidates).id)!;
+    if (art.category.group === 'SERVICE') throw new ToolInputError(`"${art.name}" on teenus — teenusel laoseisu pole`);
+    const unit = l.unit?.trim() || art.unit;
+    const qty = convertQty(l.quantity, unit, art.unit);
+    if (qty === null) throw new ToolInputError(`"${art.name}": ühikut ${unit} ei saa teisendada artikli laoühikusse ${art.unit}`);
+    if (!(qty > 0)) throw new ToolInputError(`"${art.name}": kogus peab olema suurem kui 0`);
+    lines.push({ articleId: art.id, quantity: qty, amount: null, countedQty: null });
+    arts.push(art);
+    docQty.push(unit !== art.unit ? `${l.quantity} ${unit}` : undefined);
+  }
+  const stock = await prisma.articleStock.findMany({ where: { warehouseId, articleId: { in: lines.map((l) => l.articleId) } }, select: { articleId: true, qty: true } });
+  const stockQty = new Map(stock.map((r) => [r.articleId, r.qty]));
+  const preview = lines.map((l, i) => ({
+    article: arts[i].name, quantity: round2(l.quantity), unit: arts[i].unit,
+    ...(docQty[i] ? { documentQty: docQty[i] } : {}),
+    stockNow: round2(stockQty.get(l.articleId) ?? 0)
+  }));
+  return { lines, preview };
+}
+
+/** Salvestatud väljamineku kande read koos FIFO kuluga (finantsõigus on kirjutamiseks nagunii nõutud). */
+async function savedOutgoing(documentId: string) {
+  const saved = await prisma.stockDocument.findUniqueOrThrow({
+    where: { id: documentId },
+    include: { lines: { orderBy: { sortOrder: 'asc' }, include: { article: { select: { name: true, unit: true } } } } }
+  });
+  return saved.lines.map((l) => ({ article: l.article.name, quantity: round2(l.quantity), unit: l.article.unit, cost: money(l.fifoCost), ...(l.shortageQty ? { shortageQty: round2(l.shortageQty) } : {}) }));
+}
+
+const moveLinesInput = z.array(z.object({
+  article: z.string().min(1).describe('Artikli nimi registris'),
+  quantity: z.number().positive().describe('Kogus'),
+  unit: z.string().max(20).optional().describe('Koguse ühik (vaikimisi artikli laoühik); massiühikud teisendatakse')
+})).min(1).max(200);
+
+const WRITE_OFF_REASONS = { SPOILED: 'riknenud', SOLD: 'müük', OTHER: 'muu' } as const;
+
 export const stockTools = [
   defineTool({
     name: 'list_stock_levels',
@@ -372,6 +432,85 @@ export const stockTools = [
         throw err;
       }
       return { documentId, ...summary, ...(summary.supplier?.willBeCreated ? { supplier: { name: supplier!.name, created: true } } : {}) };
+    }
+  }),
+  defineTool({
+    name: 'create_stock_write_off',
+    title: 'Loo mahakandmise laokanne',
+    description: 'Kannab kaubad laost maha (WRITE_OFF): põhjus SPOILED (riknenud), SOLD (müük) või OTHER (muu — täpsusta märkuses). Read: artikkel ja kogus (unit-iga teisendatakse laoühikusse, nt t → kg). Väärtus arvutatakse FIFO järgi. Laoseis võib minna miinusesse (nagu rakenduses) — eelvaates on stockNow = praegune seis laos. Laoseisu parandamiseks loenduse järgi kasuta create_stock_inventory, mitte mahakandmist. Kasuta enne dryRun = true ja salvesta alles kasutaja kinnituse järel. Nõuab finantsõigust ja aktiivset litsentsi.',
+    readOnly: false,
+    when: canWriteStock,
+    input: {
+      reason: z.enum(['SPOILED', 'SOLD', 'OTHER']).describe('Põhjus: SPOILED riknenud, SOLD müük, OTHER muu'),
+      warehouse: z.string().optional().describe('Lao nimi (tühi = põhiladu)'),
+      date: z.string().optional().describe('Kuupäev (pp.kk.aaaa; vaikimisi täna)'),
+      documentNo: z.string().max(80).optional().describe('Dokumendi number (nt müügiarve)'),
+      notes: z.string().max(2000).optional().describe('Märkus (OTHER puhul kohustuslik selgitus)'),
+      lines: moveLinesInput.describe('Mahakantavad read'),
+      dryRun: z.boolean().optional().describe('Ainult eelvaade: kontrolli, ära salvesta')
+    },
+    run: async (a) => {
+      const notes = a.notes?.trim() || null;
+      if (a.reason === 'OTHER' && !notes) throw new ToolInputError('Põhjusel OTHER (muu) lisa märkusesse selgitus');
+      const warehouse = await pickWarehouse(a.warehouse, 'Ladu');
+      const date = parseDateInput(a.date, 'date') ?? tallinnTodayUtc();
+      const { lines, preview } = await outgoingLines(a.lines, warehouse.id);
+      const summary = { kind: 'WRITE_OFF', reason: a.reason, reasonText: WRITE_OFF_REASONS[a.reason], date: fmtDate(date), warehouse: warehouse.name, documentNo: a.documentNo?.trim() || null, notes };
+      if (a.dryRun) {
+        const negative = preview.filter((p) => p.stockNow! - p.quantity! < 0).map((p) => p.article);
+        return { dryRun: true, ...summary, lines: preview, ...(negative.length ? { warning: `Laoseis läheb miinusesse: ${negative.join(', ')}` } : {}), message: 'Eelvaade — midagi ei salvestatud. Kinnita kasutajaga ja kutsu uuesti ilma dryRun-ita.' };
+      }
+      let documentId: string;
+      try {
+        documentId = await tenantTransaction((tx) => saveStockDocument(tx, null, {
+          kind: 'WRITE_OFF', date, warehouseId: warehouse.id, toWarehouseId: null, supplierId: null,
+          documentNo: summary.documentNo, writeOffReason: a.reason, notes, lines
+        }), { timeout: 60000 });
+      } catch (err) {
+        if (err instanceof StockValidationError) throw new ToolInputError(err.message);
+        throw err;
+      }
+      return { documentId, ...summary, lines: await savedOutgoing(documentId) };
+    }
+  }),
+  defineTool({
+    name: 'create_stock_transfer',
+    title: 'Loo ülekande laokanne (ladude vahel)',
+    description: 'Kannab kaubad ühest laost teise (TRANSFER), nt põllu laost kuivatisse või põhilaost teise hoidlasse. Read: artikkel ja kogus (unit-iga teisendatakse laoühikusse). Väärtus liigub FIFO järgi kaasa. Erinevalt mahakandmisest ei saa üle kanda rohkem, kui lähtelaos sel kuupäeval on — siis tuleb viga koos saadaoleva kogusega. Kasuta enne dryRun = true (stockNow = praegune seis lähtelaos) ja salvesta alles kasutaja kinnituse järel. Nõuab finantsõigust ja aktiivset litsentsi.',
+    readOnly: false,
+    when: canWriteStock,
+    input: {
+      fromWarehouse: z.string().optional().describe('Lähteladu (tühi = põhiladu)'),
+      toWarehouse: z.string().min(1).describe('Sihtladu'),
+      date: z.string().optional().describe('Kuupäev (pp.kk.aaaa; vaikimisi täna)'),
+      documentNo: z.string().max(80).optional().describe('Dokumendi number (nt saateleht)'),
+      notes: z.string().max(2000).optional().describe('Märkus'),
+      lines: moveLinesInput.describe('Ülekantavad read'),
+      dryRun: z.boolean().optional().describe('Ainult eelvaade: kontrolli, ära salvesta')
+    },
+    run: async (a) => {
+      const from = await pickWarehouse(a.fromWarehouse, 'Lähteladu');
+      const to = await pickWarehouse(a.toWarehouse, 'Sihtladu');
+      if (from.id === to.id) throw new ToolInputError('Lähte- ja sihtladu peavad erinema');
+      if (!to.isActive) throw new ToolInputError(`Sihtladu „${to.name}“ ei ole aktiivne`);
+      const date = parseDateInput(a.date, 'date') ?? tallinnTodayUtc();
+      const { lines, preview } = await outgoingLines(a.lines, from.id);
+      const summary = { kind: 'TRANSFER', date: fmtDate(date), fromWarehouse: from.name, toWarehouse: to.name, documentNo: a.documentNo?.trim() || null, notes: a.notes?.trim() || null };
+      if (a.dryRun) {
+        const short = preview.filter((p) => p.stockNow! < p.quantity!).map((p) => `${p.article} (laos ${p.stockNow} ${p.unit})`);
+        return { dryRun: true, ...summary, lines: preview, ...(short.length ? { warning: `Lähtelaos pole praegu piisavalt: ${short.join(', ')} — salvestamine võib ebaõnnestuda` } : {}), message: 'Eelvaade — midagi ei salvestatud. Kinnita kasutajaga ja kutsu uuesti ilma dryRun-ita.' };
+      }
+      let documentId: string;
+      try {
+        documentId = await tenantTransaction((tx) => saveStockDocument(tx, null, {
+          kind: 'TRANSFER', date, warehouseId: from.id, toWarehouseId: to.id, supplierId: null,
+          documentNo: summary.documentNo, writeOffReason: null, notes: summary.notes, lines
+        }), { timeout: 60000 });
+      } catch (err) {
+        if (err instanceof StockValidationError) throw new ToolInputError(err.message);
+        throw err;
+      }
+      return { documentId, ...summary, lines: await savedOutgoing(documentId) };
     }
   })
 ];

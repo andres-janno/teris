@@ -1,1 +1,1 @@
-{"commit":"de0f9bb","date":"2026-11-30","type":"FIX","area":"AI ühendus","text":"AI-abiline näitab saagipartiisid nüüd ainult finantsõigusega kasutajale, nagu rakenduses."}
+{"commit":"4dc2f94","date":"2026-11-30","type":"FEATURE","area":"AI ühendus","text":"AI-abiline oskab nüüd teha mahakandmise (riknenud, müük, muu) ja ladude vahelise ülekande laokandeid, näidates enne eelvaadet koos praeguse laoseisuga."}
