@@ -33,6 +33,18 @@ export interface ReleaseNoteDeliveryCounts {
   failed: number;
 }
 
+export interface ReleaseNoteDeliveryRow {
+  id: string;
+  email: string;
+  displayName: string | null;
+  tenantName: string | null;
+  status: ReleaseNoteDeliveryStatus;
+  attempts: number;
+  lastError: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}
+
 export interface PlatformReleaseNoteRow {
   id: string;
   version: string;
@@ -81,6 +93,12 @@ export const RELEASE_NOTE_CATEGORY_LABELS: Record<ReleaseNoteCategory, { singula
 export const RELEASE_NOTE_AUDIENCE_LABELS: Record<ReleaseNoteAudience, string> = {
   ALL_ACTIVE_USERS: 'Kõik aktiivsete ettevõtete kasutajad',
   TENANT_ADMINS: 'Ainult ettevõtete adminid'
+};
+
+export const RELEASE_NOTE_DELIVERY_STATUS_LABELS: Record<ReleaseNoteDeliveryStatus, string> = {
+  PENDING: 'Ootel',
+  SENT: 'Saadetud',
+  FAILED: 'Ebaõnnestus'
 };
 
 export const RELEASE_NOTE_STATUS_LABELS: Record<ReleaseNoteStatus, string> = {

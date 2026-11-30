@@ -1,9 +1,11 @@
 // src/admin/ReleaseNotesView.tsx — teenusepakkuja admini vaade väljalaske märkmete (release notes) haldamiseks.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, Mail, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
-import { platformApi, type PlatformReleaseNoteRow } from './platformApi.ts';
+import { platformApi, type PlatformReleaseNoteRow, type ReleaseNoteDeliveryRow } from './platformApi.ts';
 import { formatTallinn } from './format.ts';
-import { Alert, Badge, Button, Card, CardButton, CheckboxField, Input, Select, Textarea } from '../components/ui';
+import {
+  Alert, Badge, Button, Card, CardButton, CheckboxField, Input, Select, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea
+} from '../components/ui';
 import { cn } from '../components/ui/cn';
 import {
   adminCardClass,
@@ -20,6 +22,7 @@ import {
   RELEASE_NOTE_AUDIENCE_LABELS,
   RELEASE_NOTE_CATEGORIES,
   RELEASE_NOTE_CATEGORY_LABELS,
+  RELEASE_NOTE_DELIVERY_STATUS_LABELS,
   RELEASE_NOTE_STATUS_LABELS,
   type ReleaseNoteAudience,
   type ReleaseNoteCategory,
@@ -51,6 +54,8 @@ const CATEGORY_OPTIONS = RELEASE_NOTE_CATEGORIES.map((c) => ({ value: c, label: 
 // Sama rühm = sama valdkond ja liik; nooled liigutavad punkti ainult oma rühma sees.
 const sameGroup = (a: ReleaseNoteItem, b: ReleaseNoteItem) =>
   (a.area?.trim() ?? '') === (b.area?.trim() ?? '') && a.category === b.category;
+
+const DELIVERY_TONE = { PENDING: 'warning', SENT: 'success', FAILED: 'danger' } as const;
 
 const CATEGORY_TONE: Record<ReleaseNoteCategory, 'success' | 'info' | 'warning'> = {
   FEATURE: 'success',
@@ -106,6 +111,26 @@ export function ReleaseNotesView() {
   }, []);
 
   const current = useMemo(() => rows?.find((r) => r.id === selectedId) ?? null, [rows, selectedId]);
+  // Avaldatud uuendus on lõplik: tekst on klientidele näidatud ja e-kirjaga saadetud
+  const editable = current?.status === 'DRAFT';
+
+  // E-kirja saajad: laetakse uuesti, kui valitud uuendus või kirjade arvud muutuvad
+  const [deliveries, setDeliveries] = useState<ReleaseNoteDeliveryRow[] | null>(null);
+  const deliveriesKey = current
+    ? `${current.id}|${current.deliveryCounts.total}|${current.deliveryCounts.sent}|${current.deliveryCounts.failed}|${current.updatedAt}`
+    : '';
+  useEffect(() => {
+    if (!current || current.deliveryCounts.total === 0) {
+      setDeliveries(current ? [] : null);
+      return;
+    }
+    let cancelled = false;
+    platformApi.listReleaseNoteDeliveries(current.id)
+      .then((list) => { if (!cancelled) setDeliveries(list); })
+      .catch((err) => { if (!cancelled) setError((err as Error).message); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deliveriesKey]);
 
   const selectRow = (row: PlatformReleaseNoteRow) => {
     setSelectedId(row.id);
@@ -378,21 +403,25 @@ export function ReleaseNotesView() {
                 </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" onClick={() => setPreviewMode((p) => !p)}>
-                  <Eye size={14} /> {previewMode ? 'Tagasi redaktorisse' : 'Eelvaade'}
-                </Button>
-                <Button size="sm" variant="primary" disabled={busy || !dirty} onClick={() => void handleSave()}>
-                  Salvesta
-                </Button>
-                {current.status === 'DRAFT' && (
-                  <Button size="sm" variant="danger" disabled={busy} onClick={() => void handleDelete()}>
-                    <Trash2 size={14} /> Kustuta
-                  </Button>
+                {editable ? (
+                  <>
+                    <Button size="sm" onClick={() => setPreviewMode((p) => !p)}>
+                      <Eye size={14} /> {previewMode ? 'Tagasi redaktorisse' : 'Eelvaade'}
+                    </Button>
+                    <Button size="sm" variant="primary" disabled={busy || !dirty} onClick={() => void handleSave()}>
+                      Salvesta
+                    </Button>
+                    <Button size="sm" variant="danger" disabled={busy} onClick={() => void handleDelete()}>
+                      <Trash2 size={14} /> Kustuta
+                    </Button>
+                  </>
+                ) : (
+                  <span className={adminHintClass}>Avaldatud uuendust ei saa muuta</span>
                 )}
               </div>
             </div>
 
-            {previewMode ? (
+            {previewMode || !editable ? (
               <div className="rounded-lg border border-border bg-muted/30 p-4">
                 <div className="text-xs font-semibold uppercase tracking-wide text-primary">
                   Versioon {version}
@@ -632,6 +661,38 @@ export function ReleaseNotesView() {
               )}
               {dirty && <p className={adminHintClass}>Sul on salvestamata muudatused — salvesta enne testkirja või avaldamist.</p>}
             </div>
+
+            {/* E-kirja saajad */}
+            {deliveries && deliveries.length > 0 && (
+              <div>
+                <label className={adminFieldLabelClass}>E-kirja saajad ({deliveries.length})</label>
+                <Table dense bordered containerClassName="max-h-96 overflow-y-auto">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>E-post</TableHead>
+                      <TableHead>Nimi</TableHead>
+                      <TableHead>Ettevõte</TableHead>
+                      <TableHead>Olek</TableHead>
+                      <TableHead>Saadetud</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {deliveries.map((d) => (
+                      <TableRow key={d.id}>
+                        <TableCell>{d.email}</TableCell>
+                        <TableCell>{d.displayName ?? '–'}</TableCell>
+                        <TableCell>{d.tenantName ?? '–'}</TableCell>
+                        <TableCell>
+                          <Badge tone={DELIVERY_TONE[d.status]}>{RELEASE_NOTE_DELIVERY_STATUS_LABELS[d.status]}</Badge>
+                          {d.lastError && <div className="mt-0.5 text-xs text-muted-foreground">{d.lastError}</div>}
+                        </TableCell>
+                        <TableCell>{d.sentAt ? formatTallinn(d.sentAt) : '–'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </div>
         )}
       </Card>

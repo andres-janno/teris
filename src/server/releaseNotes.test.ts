@@ -11,6 +11,7 @@ import {
   getPlatformReleaseNote,
   handleReleaseNoteUnsubscribe,
   handleReleaseNotesApi,
+  listReleaseNoteDeliveries,
   parseReleaseNoteItems,
   publishReleaseNote,
   queueReleaseNoteEmails,
@@ -184,6 +185,15 @@ describe('releaseNotes DB voog', () => {
 
     // Avaldatud kirjet ei saa kustutada
     await expect(deleteReleaseNote(draft.id, PU)).rejects.toThrow(ReleaseNoteError);
+    // Avaldatud kirjet ei saa muuta
+    await expect(updateReleaseNote(draft.id, { title: 'Muudetud' }, PU)).rejects.toThrow('Avaldatud uuendust ei saa muuta');
+
+    // Saajate nimekiri: e-post, ettevõte ja olek
+    const recipients = (await listReleaseNoteDeliveries(draft.id)).filter((r) => r.id === deliveries1[0].id);
+    expect(recipients).toHaveLength(1);
+    expect(recipients[0].email).toBe(deliveries1[0].email);
+    expect(recipients[0].tenantName).toBeTruthy();
+    expect(recipients[0].status).toBe('PENDING');
 
     // Lisame ülejäänud aktiivsed kasutajad (ALL_ACTIVE_USERS) — admin ei dubleeru, optOut ja suspended ei lisandu
     await queueReleaseNoteEmails(draft.id, 'ALL_ACTIVE_USERS', PU);

@@ -2,9 +2,10 @@
 import type {
   PlatformReleaseNoteRow,
   ReleaseNoteAudience,
+  ReleaseNoteDeliveryRow,
   ReleaseNoteItem
 } from '../types/releaseNotes.ts';
-export type { PlatformReleaseNoteRow, ReleaseNoteAudience, ReleaseNoteItem };
+export type { PlatformReleaseNoteRow, ReleaseNoteAudience, ReleaseNoteDeliveryRow, ReleaseNoteItem };
 
 export type LicenseModule = 'TELEMETRY' | 'SATELLITE' | 'WEATHER';
 export const MODULES: { id: LicenseModule; label: string }[] = [
@@ -298,6 +299,8 @@ export const platformApi = {
     request<{ row: PlatformReleaseNoteRow; queued: number }>('POST', `/release-notes/${enc(id)}/publish`, input, 'Avaldamine ebaõnnestus'),
   sendReleaseNoteEmail: (id: string, audience: ReleaseNoteAudience) =>
     request<{ row: PlatformReleaseNoteRow; queued: number }>('POST', `/release-notes/${enc(id)}/send-email`, { audience }, 'E-kirjade saatmine ebaõnnestus'),
+  listReleaseNoteDeliveries: (id: string) =>
+    request<ReleaseNoteDeliveryRow[]>('GET', `/release-notes/${enc(id)}/deliveries`, undefined, 'Saajate laadimine ebaõnnestus'),
   retryFailedReleaseNoteEmails: (id: string) =>
     request<{ row: PlatformReleaseNoteRow; retried: number }>('POST', `/release-notes/${enc(id)}/retry-failed`, {}, 'Uuesti saatmine ebaõnnestus'),
   sendTestReleaseNoteEmail: (id: string, email: string) =>

@@ -31,7 +31,8 @@ import {
   publishReleaseNote,
   queueReleaseNoteEmails,
   retryFailedDeliveries,
-  sendTestReleaseNoteEmail
+  sendTestReleaseNoteEmail,
+  listReleaseNoteDeliveries
 } from './releaseNotes.ts';
 import { triggerReleaseNoteMailFlush } from './releaseNoteMailer.ts';
 
@@ -54,7 +55,7 @@ const WEATHER_RELOAD_ROUTE = /^\/api\/platform\/weather\/(\d{1,9})\/reload$/;
 const DEVICE_RELEASE_ROUTE = /^\/api\/platform\/devices\/([^/]+)\/release$/;
 const INTEREST_ROUTE = /^\/api\/platform\/interest\/([^/]+)$/;
 const INTEREST_NOT_FOUND = 'Huvilist ei leitud';
-const RELEASE_NOTES_ROUTE = /^\/api\/platform\/release-notes\/([^/]+)(?:\/(publish|send-email|retry-failed|test-email))?$/;
+const RELEASE_NOTES_ROUTE = /^\/api\/platform\/release-notes\/([^/]+)(?:\/(publish|send-email|retry-failed|test-email|deliveries))?$/;
 const RELEASE_NOT_FOUND = 'Väljalaset ei leitud';
 const TENANT_ROUTE = /^\/api\/platform\/tenants\/([^/]+)(?:\/(license|suspend|activate|resend-invite|support-session))?$/;
 
@@ -768,6 +769,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     if (action === 'retry-failed' && method === 'POST') {
       return json(res, await retryFailedDeliveries(id, pu, triggerReleaseNoteMailFlush));
     }
+    if (action === 'deliveries' && method === 'GET') return json(res, await listReleaseNoteDeliveries(id));
     if (action === 'test-email' && method === 'POST') {
       const body = (await readBody(req)) ?? {};
       return json(res, await sendTestReleaseNoteEmail(id, body.email, pu));

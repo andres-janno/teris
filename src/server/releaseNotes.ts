@@ -14,6 +14,7 @@ import {
   type ReleaseNoteAudience,
   type ReleaseNoteCategory,
   type ReleaseNoteDeliveryCounts,
+  type ReleaseNoteDeliveryRow,
   type ReleaseNoteItem,
   type ReleaseNoteSourceCommit,
   type ReleaseNoteStatus
@@ -245,6 +246,8 @@ export async function updateReleaseNote(
 ): Promise<PlatformReleaseNoteRow> {
   const existing = await authDb().releaseNote.findUnique({ where: { id } });
   if (!existing) throw new ReleaseNoteError(404, 'Väljalaset ei leitud');
+  // Avaldatud tekst on klientidele juba näidatud ja e-kirjaga saadetud — seda ei muudeta
+  if (existing.status !== 'DRAFT') throw new ReleaseNoteError(400, 'Avaldatud uuendust ei saa muuta');
 
   const version = body.version !== undefined ? normalizeVersion(body.version) : existing.version;
   const title = body.title !== undefined ? normalizeTitle(body.title) : existing.title;
@@ -268,6 +271,28 @@ export async function updateReleaseNote(
     if (err?.code === 'P2002') throw new ReleaseNoteError(409, `Versioon „${version}“ on juba olemas`);
     throw err;
   }
+}
+
+/** Uuenduse e-kirja saajad (kellele kiri on järjekorda pandud või saadetud) koos ettevõtte nimega. */
+export async function listReleaseNoteDeliveries(id: string): Promise<ReleaseNoteDeliveryRow[]> {
+  const exists = await authDb().releaseNote.findUnique({ where: { id }, select: { id: true } });
+  if (!exists) throw new ReleaseNoteError(404, 'Väljalaset ei leitud');
+  const rows = await authDb().releaseNoteDelivery.findMany({ where: { releaseNoteId: id }, orderBy: [{ email: 'asc' }] });
+  const users = await authDb().user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, tenantId: true } });
+  const tenantOfUser = new Map(users.map((u) => [u.id, u.tenantId]));
+  const tenants = await authDb().tenant.findMany({ where: { id: { in: [...new Set(users.map((u) => u.tenantId))] } }, select: { id: true, name: true } });
+  const tenantName = new Map(tenants.map((t) => [t.id, t.name]));
+  return rows.map((r) => ({
+    id: r.id,
+    email: r.email,
+    displayName: r.displayName,
+    tenantName: tenantName.get(tenantOfUser.get(r.userId) ?? '') ?? null,
+    status: r.status,
+    attempts: r.attempts,
+    lastError: r.lastError,
+    sentAt: r.sentAt ? r.sentAt.toISOString() : null,
+    createdAt: r.createdAt.toISOString()
+  }));
 }
 
 export async function deleteReleaseNote(id: string, pu: { id: string; username: string }): Promise<void> {
