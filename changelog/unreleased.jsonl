@@ -1,1 +1,1 @@
-{"commit":"4dc2f94","date":"2026-11-30","type":"FEATURE","area":"AI ühendus","text":"AI-abiline oskab nüüd teha mahakandmise (riknenud, müük, muu) ja ladude vahelise ülekande laokandeid, näidates enne eelvaadet koos praeguse laoseisuga."}
+{"commit":"8d84298","date":"2026-11-30","type":"FEATURE","area":"AI ühendus","text":"AI-abiline oskab nüüd olemasolevat laokannet vaadata, muuta (eelvaatega) ja kustutada; hilisema inventuuri vahe muutumisest annab ta teada."}

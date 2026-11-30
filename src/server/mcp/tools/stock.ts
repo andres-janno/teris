@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { prisma, tenantTransaction } from '../../db.ts';
 import { convertQty } from '../../../services/units.ts';
 import { workTypeDisplayName } from '../../../services/workTypeName.ts';
-import { saveStockDocument, StockValidationError } from '../../stock.ts';
+import { saveStockDocument, deleteStockDocument, inventoryNotice, StockValidationError } from '../../stock.ts';
+import type { TxClient } from '../../db.ts';
+import type { StockDocumentInput } from '../../stockRules.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { pickOne, parseDateInput, dayAfter, fieldLabel, fmtDate, round2, limitRows, ToolInputError } from '../format.ts';
 
@@ -81,6 +83,84 @@ const moveLinesInput = z.array(z.object({
 })).min(1).max(200);
 
 const WRITE_OFF_REASONS = { SPOILED: 'riknenud', SOLD: 'müük', OTHER: 'muu' } as const;
+
+type ReceiptLineArg = { article: string; quantity: number; unit?: string; amount?: number; unitPrice?: number };
+
+/** Arvele võtmise read: kogus laoühikusse, rea summa käibemaksuta (või ühikuhind × kogus dokumendi ühikus). */
+async function receiptLines(items: ReceiptLineArg[]) {
+  const allArticles = await prisma.article.findMany({ select: { id: true, name: true, unit: true, category: { select: { group: true } } } });
+  const candidates = allArticles.map((r) => ({ id: r.id, label: r.name, keys: [r.name] }));
+  const byId = new Map(allArticles.map((r) => [r.id, r]));
+  const lines: { articleId: string; quantity: number; amount: number; countedQty: null }[] = [];
+  const preview: { article: string; quantity: number | null; unit: string; documentQty?: string; amount: number | null; unitPrice: number | null }[] = [];
+  for (const l of items) {
+    const art = byId.get(pickOne('Artikkel', l.article, candidates).id)!;
+    if (art.category.group === 'SERVICE') throw new ToolInputError(`"${art.name}" on teenus — teenust lattu ei võeta`);
+    const unit = l.unit?.trim() || art.unit;
+    const qty = convertQty(l.quantity, unit, art.unit);
+    if (qty === null) throw new ToolInputError(`"${art.name}": ühikut ${unit} ei saa teisendada artikli laoühikusse ${art.unit}`);
+    if (l.amount === undefined && l.unitPrice === undefined) throw new ToolInputError(`"${art.name}": anna rea summa (amount) või ühikuhind (unitPrice) käibemaksuta`);
+    const amount = Math.round((l.amount ?? l.quantity * l.unitPrice!) * 100) / 100;
+    lines.push({ articleId: art.id, quantity: qty, amount, countedQty: null });
+    preview.push({
+      article: art.name, quantity: round2(qty), unit: art.unit,
+      ...(unit !== art.unit ? { documentQty: `${l.quantity} ${unit}` } : {}),
+      amount: round2(amount), unitPrice: qty > 0 ? Math.round((amount / qty) * 10000) / 10000 : null
+    });
+  }
+  return { lines, preview };
+}
+
+/** Inventuuri read: tegelik seis laoühikus. */
+async function inventoryLines(items: { article: string; actualQty: number }[]) {
+  const allArticles = await prisma.article.findMany({ select: { id: true, name: true, category: { select: { group: true } } } });
+  const candidates = allArticles.map((r) => ({ id: r.id, label: r.name, keys: [r.name] }));
+  const byId = new Map(allArticles.map((r) => [r.id, r]));
+  const seen = new Set<string>();
+  return items.map((item) => {
+    const art = byId.get(pickOne('Artikkel', item.article, candidates).id)!;
+    if (art.category.group === 'SERVICE') throw new ToolInputError(`Teenusel "${art.name}" ei ole laoseisu`);
+    if (seen.has(art.id)) throw new ToolInputError(`Artikkel "${art.name}" on inventuuris mitu korda`);
+    seen.add(art.id);
+    return { articleId: art.id, quantity: 0, amount: null, countedQty: item.actualQty };
+  });
+}
+
+const KIND_TEXT = { RECEIPT: 'arvele võtmine', WRITE_OFF: 'mahakandmine', TRANSFER: 'ülekanne', INVENTORY: 'inventuur' } as const;
+
+/** Laokande täisvaade (ka tehingu sees, nt eelvaates enne tagasipööramist). */
+async function stockDocumentView(db: TxClient | typeof prisma, id: string) {
+  const d = await db.stockDocument.findUnique({
+    where: { id },
+    include: {
+      warehouse: { select: { name: true } }, toWarehouse: { select: { name: true } }, supplier: { select: { name: true } },
+      lines: { orderBy: { sortOrder: 'asc' }, include: { article: { select: { name: true, unit: true } } } },
+      _count: { select: { attachments: true } }
+    }
+  });
+  if (!d) throw new ToolInputError(`Laokannet "${id}" ei leitud — id leiad list_stock_movements vastusest (documentId)`);
+  return {
+    documentId: d.id, kind: d.kind, kindText: KIND_TEXT[d.kind], date: fmtDate(d.date),
+    warehouse: d.warehouse.name, ...(d.kind === 'TRANSFER' ? { toWarehouse: d.toWarehouse?.name ?? null } : {}),
+    ...(d.kind === 'RECEIPT' ? { supplier: d.supplier?.name ?? null } : {}),
+    ...(d.kind === 'WRITE_OFF' ? { reason: d.writeOffReason } : {}),
+    documentNo: d.documentNo, notes: d.notes, attachmentCount: d._count.attachments,
+    createdBy: d.createdBy, createdAt: fmtDate(d.createdAt), updatedBy: d.updatedBy,
+    lines: d.lines.map((l) => ({
+      article: l.article.name, unit: l.article.unit,
+      ...(d.kind === 'INVENTORY'
+        ? { countedQty: round2(l.countedQty), diffQty: round2(l.diffQty ?? 0), cost: money((l.diffQty ?? 0) > 0 ? l.amount : (l.diffQty ?? 0) === 0 ? 0 : l.fifoCost) }
+        : { quantity: round2(l.quantity), cost: money(d.kind === 'RECEIPT' ? l.amount : l.fifoCost) }),
+      ...(l.shortageQty ? { shortageQty: round2(l.shortageQty) } : {})
+    })),
+    ...(d.kind === 'RECEIPT' ? { totalExVat: round2(d.lines.reduce((s, l) => s + Number(l.amount ?? 0), 0)) } : {})
+  };
+}
+
+class DryRunRollback extends Error {
+  readonly result: unknown;
+  constructor(result: unknown) { super('dry run'); this.result = result; }
+}
 
 export const stockTools = [
   defineTool({
@@ -253,22 +333,7 @@ export const stockTools = [
       if (!warehouseId) throw new ToolInputError('Põhiladu ei leitud');
 
       const date = parseDateInput(a.date, 'date') ?? tallinnTodayUtc();
-      const allArticles = await prisma.article.findMany({
-        select: { id: true, name: true, unit: true, category: { select: { group: true } } }
-      });
-      const candidates = allArticles.map((r) => ({ id: r.id, label: r.name, keys: [r.name] }));
-      const byId = new Map(allArticles.map((r) => [r.id, r]));
-
-      const lines: { articleId: string; quantity: number; amount: number | null; countedQty: number }[] = [];
-      const seen = new Set<string>();
-      for (const item of a.items) {
-        const hit = pickOne('Artikkel', item.article, candidates);
-        const art = byId.get(hit.id)!;
-        if (art.category.group === 'SERVICE') throw new ToolInputError(`Teenusel "${art.name}" ei ole laoseisu`);
-        if (seen.has(art.id)) throw new ToolInputError(`Artikkel "${art.name}" on inventuuris mitu korda`);
-        seen.add(art.id);
-        lines.push({ articleId: art.id, quantity: 0, amount: null, countedQty: item.actualQty });
-      }
+      const lines = await inventoryLines(a.items);
 
       let savedId: string;
       try {
@@ -382,26 +447,7 @@ export const stockTools = [
         if (dup) throw new ToolInputError(`Dokument nr ${documentNo}${supplier ? ` (${supplier.name})` : ''} on juba arvele võetud ${fmtDate(dup.date)} lattu ${dup.warehouse.name}`);
       }
 
-      const allArticles = await prisma.article.findMany({ select: { id: true, name: true, unit: true, category: { select: { group: true } } } });
-      const candidates = allArticles.map((r) => ({ id: r.id, label: r.name, keys: [r.name] }));
-      const byId = new Map(allArticles.map((r) => [r.id, r]));
-      const lines: { articleId: string; quantity: number; amount: number; countedQty: null }[] = [];
-      const preview: { article: string; quantity: number | null; unit: string; documentQty?: string; amount: number | null; unitPrice: number | null }[] = [];
-      for (const l of a.lines) {
-        const art = byId.get(pickOne('Artikkel', l.article, candidates).id)!;
-        if (art.category.group === 'SERVICE') throw new ToolInputError(`"${art.name}" on teenus — teenust lattu ei võeta`);
-        const unit = l.unit?.trim() || art.unit;
-        const qty = convertQty(l.quantity, unit, art.unit);
-        if (qty === null) throw new ToolInputError(`"${art.name}": ühikut ${unit} ei saa teisendada artikli laoühikusse ${art.unit}`);
-        if (l.amount === undefined && l.unitPrice === undefined) throw new ToolInputError(`"${art.name}": anna rea summa (amount) või ühikuhind (unitPrice) käibemaksuta`);
-        const amount = Math.round((l.amount ?? l.quantity * l.unitPrice!) * 100) / 100;
-        lines.push({ articleId: art.id, quantity: qty, amount, countedQty: null });
-        preview.push({
-          article: art.name, quantity: round2(qty), unit: art.unit,
-          ...(unit !== art.unit ? { documentQty: `${l.quantity} ${unit}` } : {}),
-          amount: round2(amount), unitPrice: qty > 0 ? Math.round((amount / qty) * 10000) / 10000 : null
-        });
-      }
+      const { lines, preview } = await receiptLines(a.lines);
       const summary = {
         date: fmtDate(date), warehouse: warehouse.name,
         supplier: supplier ? { name: supplier.name, ...(supplier.isNew ? { willBeCreated: true } : {}), ...(supplier.addRole ? { supplierRoleAdded: true } : {}) } : null,
@@ -511,6 +557,150 @@ export const stockTools = [
         throw err;
       }
       return { documentId, ...summary, lines: await savedOutgoing(documentId) };
+    }
+  }),
+  defineTool({
+    name: 'get_stock_document',
+    title: 'Laokanne',
+    description: 'Ühe laokande (arvele võtmine, mahakandmine, ülekanne, inventuur) täisvaade id järgi (documentId list_stock_movements vastusest): päis, read laoühikus koos summade / FIFO kuluga, manuste arv, looja. Kasuta enne muutmist või kustutamist. Nõuab finantsõigust.',
+    when: canSeeFinance,
+    input: { documentId: z.string().min(1).describe('Laokande id (documentId)') },
+    run: async (a) => stockDocumentView(prisma, a.documentId)
+  }),
+  defineTool({
+    name: 'update_stock_document',
+    title: 'Muuda laokannet',
+    description: 'Muudab olemasolevat laokannet (liik jääb samaks). Andmata väljad jäävad samaks; documentNo/notes/supplier = null tühjendab. lines = kande KÕIK uued read (asendab vanad; jäta ära, kui ridu ei muuda): RECEIPT article+quantity(+unit)+amount või unitPrice käibemaksuta; WRITE_OFF ja TRANSFER article+quantity(+unit); INVENTORY article+actualQty. Tarnija (ainult RECEIPT) peab registris olemas olema. Laoseis ja FIFO arvutatakse ümber; ülekanne, millele lähtelaos kaupa ei jätku, ei õnnestu. Kasuta enne dryRun = true (näitab kande pärast muutmist, midagi ei salvestata) ja salvesta alles kinnituse järel. Nõuab finantsõigust ja aktiivset litsentsi.',
+    readOnly: false,
+    when: canWriteStock,
+    input: {
+      documentId: z.string().min(1).describe('Laokande id (documentId)'),
+      date: z.string().optional().describe('Uus kuupäev (pp.kk.aaaa)'),
+      warehouse: z.string().optional().describe('Uus ladu (RECEIPT: sihtladu; WRITE_OFF/TRANSFER: lähteladu; INVENTORY: inventeeritav ladu)'),
+      toWarehouse: z.string().optional().describe('Uus sihtladu (ainult TRANSFER)'),
+      reason: z.enum(['SPOILED', 'SOLD', 'OTHER']).optional().describe('Uus mahakandmise põhjus (ainult WRITE_OFF)'),
+      supplier: z.string().max(200).nullable().optional().describe('Uus tarnija nimi/registrikood/KMKR (ainult RECEIPT); null eemaldab'),
+      documentNo: z.string().max(80).nullable().optional().describe('Dokumendi number; null tühjendab'),
+      notes: z.string().max(2000).nullable().optional().describe('Märkus; null tühjendab'),
+      lines: z.array(z.object({
+        article: z.string().min(1).describe('Artikli nimi registris'),
+        quantity: z.number().positive().optional().describe('Kogus (RECEIPT, WRITE_OFF, TRANSFER)'),
+        unit: z.string().max(20).optional().describe('Koguse ühik (vaikimisi laoühik)'),
+        amount: z.number().min(0).optional().describe('RECEIPT: rea summa käibemaksuta (€)'),
+        unitPrice: z.number().min(0).optional().describe('RECEIPT: ühikuhind käibemaksuta (€)'),
+        actualQty: z.number().min(0).optional().describe('INVENTORY: tegelik seis laoühikus')
+      })).min(1).max(200).optional().describe('Kõik kande read (asendavad olemasolevad)'),
+      dryRun: z.boolean().optional().describe('Ainult eelvaade: arvuta kanne pärast muutmist, ära salvesta')
+    },
+    run: async (a) => {
+      const old = await prisma.stockDocument.findUnique({
+        where: { id: a.documentId },
+        include: { lines: { orderBy: { sortOrder: 'asc' }, select: { articleId: true, quantity: true, amount: true, countedQty: true } } }
+      });
+      if (!old) throw new ToolInputError(`Laokannet "${a.documentId}" ei leitud — id leiad list_stock_movements vastusest (documentId)`);
+      const kind = old.kind;
+      const only = (field: string, kinds: string[]) => { throw new ToolInputError(`${field} sobib ainult kandele ${kinds.join('/')} (see kanne on ${kind})`); };
+      if (a.toWarehouse !== undefined && kind !== 'TRANSFER') only('toWarehouse', ['TRANSFER']);
+      if (a.reason !== undefined && kind !== 'WRITE_OFF') only('reason', ['WRITE_OFF']);
+      if (a.supplier !== undefined && kind !== 'RECEIPT') only('supplier', ['RECEIPT']);
+
+      const warehouseId = a.warehouse ? (await pickWarehouse(a.warehouse, 'Ladu')).id : old.warehouseId;
+      let toWarehouseId = old.toWarehouseId;
+      if (a.toWarehouse) {
+        const to = await pickWarehouse(a.toWarehouse, 'Sihtladu');
+        if (!to.isActive && to.id !== old.toWarehouseId) throw new ToolInputError(`Sihtladu „${to.name}“ ei ole aktiivne`);
+        toWarehouseId = to.id;
+      }
+      if (kind === 'TRANSFER' && toWarehouseId === warehouseId) throw new ToolInputError('Lähte- ja sihtladu peavad erinema');
+
+      let supplierId = old.supplierId;
+      let addSupplierRole: string | null = null;
+      if (a.supplier === null || a.supplier?.trim() === '') supplierId = null;
+      else if (a.supplier) {
+        const q = a.supplier.trim();
+        const norm = (s: string | null) => (s ?? '').replace(/\s+/g, '').toUpperCase();
+        const parties = await prisma.relatedParty.findMany({ select: { id: true, name: true, code: true, vatNumber: true, roles: true } });
+        const byCode = parties.filter((p) => norm(p.code) === norm(q) || norm(p.vatNumber) === norm(q));
+        const found = byCode.length === 1 ? byCode[0]
+          : parties.find((p) => p.id === pickOne('Tarnija', q, parties.map((p) => ({ id: p.id, label: p.name, keys: [p.name, ...(p.code ? [p.code] : []), ...(p.vatNumber ? [p.vatNumber] : [])] }))).id)!;
+        supplierId = found.id;
+        if (!found.roles.includes('SUPPLIER')) addSupplierRole = found.id;
+      }
+
+      let lines: StockDocumentInput['lines'];
+      if (!a.lines) {
+        lines = old.lines.map((l) => ({ articleId: l.articleId, quantity: l.quantity, amount: l.amount === null ? null : Number(l.amount), countedQty: l.countedQty }));
+        if (kind === 'INVENTORY') lines = lines.map((l) => ({ ...l, quantity: 0, amount: null }));
+      } else if (kind === 'INVENTORY') {
+        lines = await inventoryLines(a.lines.map((l) => {
+          if (l.actualQty === undefined) throw new ToolInputError(`"${l.article}": inventuuri real on vaja tegelikku seisu (actualQty)`);
+          return { article: l.article, actualQty: l.actualQty };
+        }));
+      } else {
+        const withQty = a.lines.map((l) => {
+          if (l.quantity === undefined) throw new ToolInputError(`"${l.article}": real on vaja kogust (quantity)`);
+          return { ...l, quantity: l.quantity };
+        });
+        lines = kind === 'RECEIPT' ? (await receiptLines(withQty)).lines : (await outgoingLines(withQty, warehouseId)).lines;
+      }
+
+      const date = parseDateInput(a.date, 'date') ?? old.date;
+      const text = (v: string | null | undefined, prev: string | null) => (v === undefined ? prev : v?.trim() || null);
+      if (kind === 'WRITE_OFF' && (a.reason ?? old.writeOffReason) === 'OTHER' && !text(a.notes, old.notes)) throw new ToolInputError('Põhjusel OTHER (muu) lisa märkusesse selgitus');
+      const doc: StockDocumentInput = {
+        kind, date, warehouseId, toWarehouseId: kind === 'TRANSFER' ? toWarehouseId : null, supplierId: kind === 'RECEIPT' ? supplierId : null,
+        documentNo: text(a.documentNo, old.documentNo), writeOffReason: kind === 'WRITE_OFF' ? (a.reason ?? old.writeOffReason) : null,
+        notes: text(a.notes, old.notes), lines
+      };
+
+      // Liikumine enne sama lao inventuuri muudab selle vahet (vana ja uus kuupäev, ladu ja artiklid) — nagu rakenduses
+      const whIds = [...new Set([doc.warehouseId, doc.toWarehouseId, old.warehouseId, old.toWarehouseId].filter((x): x is string => !!x))];
+      const articleIds = [...new Set([...doc.lines.map((l) => l.articleId), ...old.lines.map((l) => l.articleId)])];
+      const fromDate = old.date < date ? old.date : date;
+      const touches = articleIds.flatMap((articleId) => whIds.map((wid) => ({ articleId, warehouseId: wid })));
+
+      try {
+        const result = await tenantTransaction(async (tx) => {
+          if (addSupplierRole) await tx.relatedParty.update({ where: { id: addSupplierRole }, data: { roles: { push: 'SUPPLIER' } } });
+          await saveStockDocument(tx, old.id, doc);
+          const view = await stockDocumentView(tx, old.id);
+          const notice = await inventoryNotice(tx, touches, fromDate, old.id);
+          const out = { ...view, ...(notice ? { inventoryNotice: notice } : {}) };
+          if (a.dryRun) throw new DryRunRollback(out);
+          return out;
+        }, { timeout: 60000 });
+        return { updated: true, ...result };
+      } catch (err) {
+        if (err instanceof DryRunRollback) return { dryRun: true, ...(err.result as object), message: 'Eelvaade — kanne pärast muutmist; midagi ei salvestatud. Kinnita kasutajaga ja kutsu uuesti ilma dryRun-ita.' };
+        if (err instanceof StockValidationError) throw new ToolInputError(err.message);
+        throw err;
+      }
+    }
+  }),
+  defineTool({
+    name: 'delete_stock_document',
+    title: 'Kustuta laokanne',
+    description: 'Kustutab laokande koos ridade ja manustega; laoseis ja FIFO arvutatakse ümber. Ei õnnestu, kui mõnele hilisemale ülekandele jääks seetõttu lähtelaos kaupa puudu. Pöördumatu — näita enne kasutajale kannet (get_stock_document) ja kinnita. Nõuab finantsõigust ja aktiivset litsentsi.',
+    readOnly: false,
+    destructive: true,
+    when: canWriteStock,
+    input: { documentId: z.string().min(1).describe('Laokande id (documentId)') },
+    run: async (a) => {
+      const view = await stockDocumentView(prisma, a.documentId);
+      const old = await prisma.stockDocument.findUniqueOrThrow({ where: { id: a.documentId }, select: { date: true, warehouseId: true, toWarehouseId: true, lines: { select: { articleId: true } } } });
+      const whIds = [old.warehouseId, old.toWarehouseId].filter((x): x is string => !!x);
+      const touches = [...new Set(old.lines.map((l) => l.articleId))].flatMap((articleId) => whIds.map((warehouseId) => ({ articleId, warehouseId })));
+      let notice: string | null = null;
+      try {
+        notice = await tenantTransaction(async (tx) => {
+          await deleteStockDocument(tx, a.documentId);
+          return inventoryNotice(tx, touches, old.date, null);
+        }, { timeout: 60000 });
+      } catch (err) {
+        if (err instanceof StockValidationError) throw new ToolInputError(`Kannet ei saa kustutada: ${err.message}`);
+        throw err;
+      }
+      return { deleted: true, ...view, ...(notice ? { inventoryNotice: notice } : {}) };
     }
   })
 ];

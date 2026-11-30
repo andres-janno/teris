@@ -384,6 +384,46 @@ describe('mahakandmine ja ülekanne', () => {
     expect(levels.find((r: { warehouse: string }) => r.warehouse === 'Rõngu').quantity).toBe(200);
     expect(levels.find((r: { warehouse: string }) => r.warehouse === 'Põhiladu').quantity).toBe(before - 200);
   });
+
+  it('get/update/delete_stock_document: eelvaade ei salvesta, read asenduvad, puudujääk ja kustutamine', async () => {
+    const plain = await connect(W.plainKey);
+    const names = (await plain.listTools()).tools.map((t) => t.name);
+    await plain.close();
+    for (const n of ['get_stock_document', 'update_stock_document', 'delete_stock_document']) expect(names).not.toContain(n);
+
+    const moves = (await call(W.financeKey, 'list_stock_movements')).data.rows as { documentId?: string; type: string; documentNo?: string }[];
+    const receiptId = moves.find((m) => m.documentNo === 'ARV-1')!.documentId!;
+    const transferId = moves.find((m) => m.documentNo === 'SL-1')!.documentId!;
+    const offId = moves.find((m) => m.type === 'WRITE_OFF')!.documentId!;
+
+    const r = (await call(W.financeKey, 'get_stock_document', { documentId: receiptId })).data;
+    expect(r).toMatchObject({ kind: 'RECEIPT', documentNo: 'ARV-1', warehouse: 'Põhiladu', attachmentCount: 0 });
+    const oldTotal = r.totalExVat as number;
+
+    const dry = (await call(W.financeKey, 'update_stock_document', { documentId: receiptId, documentNo: 'ARV-1B', lines: [{ article: 'Ammooniumnitraat', quantity: r.lines[0].quantity, amount: 999 }], dryRun: true })).data;
+    expect(dry).toMatchObject({ dryRun: true, documentNo: 'ARV-1B', totalExVat: 999 });
+    expect((await call(W.financeKey, 'get_stock_document', { documentId: receiptId })).data).toMatchObject({ documentNo: 'ARV-1', totalExVat: oldTotal });
+
+    const wrong = await call(W.financeKey, 'update_stock_document', { documentId: receiptId, reason: 'SOLD' });
+    expect(wrong.isError).toBe(true);
+
+    const upd = (await call(W.financeKey, 'update_stock_document', { documentId: offId, reason: 'SOLD', documentNo: 'MA-1', lines: [{ article: 'Ammooniumnitraat', quantity: 50 }] })).data;
+    expect(upd).toMatchObject({ updated: true, kind: 'WRITE_OFF', reason: 'SOLD', documentNo: 'MA-1' });
+    expect(upd.lines).toHaveLength(1);
+    expect(upd.lines[0].quantity).toBe(50);
+
+    // Arvele võtmise kustutamine jätaks ülekandele kauba puudu
+    const blocked = await call(W.financeKey, 'delete_stock_document', { documentId: receiptId });
+    expect(blocked.isError).toBe(true);
+    expect(blocked.text).toContain('Kannet ei saa kustutada');
+
+    const del = (await call(W.financeKey, 'delete_stock_document', { documentId: transferId })).data;
+    expect(del).toMatchObject({ deleted: true, kind: 'TRANSFER', documentNo: 'SL-1' });
+    const gone = await call(W.financeKey, 'get_stock_document', { documentId: transferId });
+    expect(gone.isError).toBe(true);
+    const levels = (await call(W.plainKey, 'list_stock_levels', { warehouse: 'Rõngu' })).data.rows;
+    expect(levels).toHaveLength(0);
+  });
 });
 
 describe('saagipartii kirjutamine', () => {
