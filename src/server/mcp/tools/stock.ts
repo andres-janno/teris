@@ -254,5 +254,124 @@ export const stockTools = [
         })
       };
     }
+  }),
+  defineTool({
+    name: 'create_stock_receipt',
+    title: 'Loo arvele võtmise laokanne (nt arve või saatelehe põhjal)',
+    description: 'Võtab kaubad lattu arvele (RECEIPT), nt tarnija arve või saatelehe põhjal: tarnija, dokumendi nr, kuupäev, ladu ja read (artikkel, kogus, rea summa KÄIBEMAKSUTA). Kogus teisendatakse artikli laoühikusse, kui unit on antud (nt t → kg); summa jääb samaks. Artikkel peab registris olemas olema (puudumisel loo see enne create_article-ga). Tarnija leitakse nime, registrikoodi või KMKR järgi; uue saab lisada createSupplier = true. Sama tarnija sama dokumendi nr teist korda ei lubata. Kasuta enne dryRun = true, näita kasutajale read ja summad ning salvesta alles pärast kinnitust. Nõuab finantsõigust ja aktiivset litsentsi.',
+    readOnly: false,
+    when: canWriteStock,
+    input: {
+      supplier: z.string().max(200).optional().describe('Tarnija nimi, registrikood või KMKR number'),
+      createSupplier: z.boolean().optional().describe('Lisa tarnija seotud isikute registrisse, kui teda ei leita (nimi = supplier)'),
+      supplierCode: z.string().max(40).optional().describe('Uue tarnija registrikood (createSupplier)'),
+      supplierVatNumber: z.string().max(40).optional().describe('Uue tarnija KMKR number (createSupplier)'),
+      documentNo: z.string().max(80).optional().describe('Arve või saatelehe number'),
+      date: z.string().optional().describe('Kauba saabumise / dokumendi kuupäev (pp.kk.aaaa; vaikimisi täna)'),
+      warehouse: z.string().optional().describe('Lao nimi (tühi = põhiladu)'),
+      notes: z.string().max(2000).optional().describe('Märkus'),
+      lines: z.array(z.object({
+        article: z.string().min(1).describe('Artikli nimi registris'),
+        quantity: z.number().positive().describe('Kogus'),
+        unit: z.string().max(20).optional().describe('Koguse ühik dokumendil (vaikimisi artikli laoühik); massiühikud teisendatakse'),
+        amount: z.number().min(0).optional().describe('Rea summa käibemaksuta (€)'),
+        unitPrice: z.number().min(0).optional().describe('Ühikuhind käibemaksuta (€) dokumendi ühiku kohta — kui rea summat pole')
+      })).min(1).max(200).describe('Kauba read'),
+      dryRun: z.boolean().optional().describe('Ainult eelvaade: kontrolli ja arvuta, ära salvesta')
+    },
+    run: async (a) => {
+      const warehouse = a.warehouse
+        ? await prisma.warehouse.findMany({ select: { id: true, name: true } }).then((rows) => {
+            const hit = pickOne('Ladu', a.warehouse!, rows.map((w) => ({ id: w.id, label: w.name, keys: [w.name] })));
+            return { id: hit.id, name: hit.label };
+          })
+        : await prisma.warehouse.findFirst({ where: { isDefault: true }, select: { id: true, name: true } });
+      if (!warehouse) throw new ToolInputError('Põhiladu ei leitud');
+      const date = parseDateInput(a.date, 'date') ?? tallinnTodayUtc();
+
+      // Tarnija: registrikood / KMKR täpselt, muidu nimi
+      type Supplier = { id: string | null; name: string; isNew: boolean; addRole: boolean };
+      let supplier: Supplier | null = null;
+      if (a.supplier?.trim()) {
+        const q = a.supplier.trim();
+        const norm = (s: string | null) => (s ?? '').replace(/\s+/g, '').toUpperCase();
+        const parties = await prisma.relatedParty.findMany({ select: { id: true, name: true, code: true, vatNumber: true, roles: true } });
+        const byCode = parties.filter((p) => norm(q) && (norm(p.code) === norm(q) || norm(p.vatNumber) === norm(q)));
+        let found = byCode.length === 1 ? byCode[0] : undefined;
+        if (!found) {
+          try {
+            const hit = pickOne('Tarnija', q, parties.map((p) => ({ id: p.id, label: p.name, keys: [p.name, ...(p.code ? [p.code] : []), ...(p.vatNumber ? [p.vatNumber] : [])] })));
+            found = parties.find((p) => p.id === hit.id);
+          } catch (err) {
+            if (!(err instanceof ToolInputError) || !/ei leitud/.test(err.message)) throw err;
+            if (!a.createSupplier) throw new ToolInputError(`${err.message} — vaata list_related_parties või lisa uus tarnija createSupplier = true (koos supplierCode / supplierVatNumber)`);
+          }
+        }
+        supplier = found
+          ? { id: found.id, name: found.name, isNew: false, addRole: !found.roles.includes('SUPPLIER') }
+          : { id: null, name: q, isNew: true, addRole: false };
+      }
+
+      // Duplikaat: sama tarnija (või tarnijata) sama dokumendi nr
+      const documentNo = a.documentNo?.trim() || null;
+      if (documentNo && !supplier?.isNew) {
+        const dup = await prisma.stockDocument.findFirst({
+          where: { kind: 'RECEIPT', documentNo: { equals: documentNo, mode: 'insensitive' }, supplierId: supplier?.id ?? null },
+          select: { date: true, warehouse: { select: { name: true } } }
+        });
+        if (dup) throw new ToolInputError(`Dokument nr ${documentNo}${supplier ? ` (${supplier.name})` : ''} on juba arvele võetud ${fmtDate(dup.date)} lattu ${dup.warehouse.name}`);
+      }
+
+      const allArticles = await prisma.article.findMany({ select: { id: true, name: true, unit: true, category: { select: { group: true } } } });
+      const candidates = allArticles.map((r) => ({ id: r.id, label: r.name, keys: [r.name] }));
+      const byId = new Map(allArticles.map((r) => [r.id, r]));
+      const lines: { articleId: string; quantity: number; amount: number; countedQty: null }[] = [];
+      const preview: { article: string; quantity: number | null; unit: string; documentQty?: string; amount: number | null; unitPrice: number | null }[] = [];
+      for (const l of a.lines) {
+        const art = byId.get(pickOne('Artikkel', l.article, candidates).id)!;
+        if (art.category.group === 'SERVICE') throw new ToolInputError(`"${art.name}" on teenus — teenust lattu ei võeta`);
+        const unit = l.unit?.trim() || art.unit;
+        const qty = convertQty(l.quantity, unit, art.unit);
+        if (qty === null) throw new ToolInputError(`"${art.name}": ühikut ${unit} ei saa teisendada artikli laoühikusse ${art.unit}`);
+        if (l.amount === undefined && l.unitPrice === undefined) throw new ToolInputError(`"${art.name}": anna rea summa (amount) või ühikuhind (unitPrice) käibemaksuta`);
+        const amount = Math.round((l.amount ?? l.quantity * l.unitPrice!) * 100) / 100;
+        lines.push({ articleId: art.id, quantity: qty, amount, countedQty: null });
+        preview.push({
+          article: art.name, quantity: round2(qty), unit: art.unit,
+          ...(unit !== art.unit ? { documentQty: `${l.quantity} ${unit}` } : {}),
+          amount: round2(amount), unitPrice: qty > 0 ? Math.round((amount / qty) * 10000) / 10000 : null
+        });
+      }
+      const summary = {
+        date: fmtDate(date), warehouse: warehouse.name,
+        supplier: supplier ? { name: supplier.name, ...(supplier.isNew ? { willBeCreated: true } : {}), ...(supplier.addRole ? { supplierRoleAdded: true } : {}) } : null,
+        documentNo, notes: a.notes?.trim() || null,
+        lines: preview, totalExVat: round2(lines.reduce((s, l) => s + l.amount, 0))
+      };
+      if (a.dryRun) return { dryRun: true, ...summary, message: 'Eelvaade — midagi ei salvestatud. Kinnita kasutajaga ja kutsu uuesti ilma dryRun-ita.' };
+
+      let documentId: string;
+      try {
+        documentId = await tenantTransaction(async (tx) => {
+          let supplierId = supplier?.id ?? null;
+          if (supplier?.isNew) {
+            supplierId = (await tx.relatedParty.create({ data: {
+              name: supplier.name, type: 'LEGAL_ENTITY', roles: ['SUPPLIER'],
+              code: a.supplierCode?.trim() || null, vatNumber: a.supplierVatNumber?.trim() || null
+            }, select: { id: true } })).id;
+          } else if (supplier?.addRole) {
+            await tx.relatedParty.update({ where: { id: supplier.id! }, data: { roles: { push: 'SUPPLIER' } } });
+          }
+          return saveStockDocument(tx, null, {
+            kind: 'RECEIPT', date, warehouseId: warehouse.id, toWarehouseId: null, supplierId,
+            documentNo, writeOffReason: null, notes: a.notes?.trim() || null, lines
+          });
+        }, { timeout: 60000 });
+      } catch (err) {
+        if (err instanceof StockValidationError) throw new ToolInputError(err.message);
+        throw err;
+      }
+      return { documentId, ...summary, ...(summary.supplier?.willBeCreated ? { supplier: { name: supplier!.name, created: true } } : {}) };
+    }
   })
 ];

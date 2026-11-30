@@ -298,6 +298,49 @@ describe('ladu', () => {
   });
 });
 
+describe('arvele võtmine', () => {
+  let R: TestTenant;
+  beforeAll(async () => { R = await createTestTenant('r'); });
+  afterAll(async () => { await R?.cleanup(); });
+
+  it('create_stock_receipt: eelvaade, ühiku teisendus, uus tarnija, duplikaadi kaitse', async () => {
+    const plain = await connect(R.plainKey);
+    const { tools } = await plain.listTools();
+    await plain.close();
+    expect(tools.map((t) => t.name)).not.toContain('create_stock_receipt');
+
+    const args = {
+      supplier: 'Testväetis OÜ', documentNo: 'ARV-77', date: '10.04.2026', warehouse: 'Põhiladu',
+      lines: [{ article: 'Ammooniumnitraat', quantity: 1.5, unit: 't', amount: 675 }]
+    };
+    const unknown = await call(R.financeKey, 'create_stock_receipt', args);
+    expect(unknown.isError).toBe(true);
+    expect(unknown.text).toContain('createSupplier');
+
+    const dry = (await call(R.financeKey, 'create_stock_receipt', { ...args, createSupplier: true, supplierCode: '12345678', dryRun: true })).data;
+    expect(dry).toMatchObject({ dryRun: true, warehouse: 'Põhiladu', documentNo: 'ARV-77', totalExVat: 675, supplier: { name: 'Testväetis OÜ', willBeCreated: true } });
+    expect(dry.lines[0]).toMatchObject({ article: 'Ammooniumnitraat', quantity: 1500, unit: 'kg', documentQty: '1.5 t', amount: 675, unitPrice: 0.45 });
+    // Eelvaade ei salvesta midagi (testandmete algseis jääb puutumata)
+    const before = (await call(R.plainKey, 'list_stock_levels')).data;
+    expect(before.rows[0].quantity).toBe(-150);
+
+    const saved = (await call(R.financeKey, 'create_stock_receipt', { ...args, createSupplier: true, supplierCode: '12345678' })).data;
+    expect(saved.documentId).toBeTruthy();
+    expect(saved.supplier).toEqual({ name: 'Testväetis OÜ', created: true });
+    const moves = (await call(R.financeKey, 'list_stock_movements')).data;
+    expect(moves.rows.find((x: { documentNo?: string }) => x.documentNo === 'ARV-77')).toMatchObject({ type: 'RECEIPT', quantity: 1500, supplier: 'Testväetis OÜ', cost: 675 });
+
+    // Registrikoodi järgi leitakse sama tarnija; sama dokumendi nr teist korda ei lubata
+    const dup = await call(R.financeKey, 'create_stock_receipt', { ...args, supplier: '12345678' });
+    expect(dup.isError).toBe(true);
+    expect(dup.text).toContain('on juba arvele võetud');
+
+    const service = await call(R.financeKey, 'create_stock_receipt', { ...args, documentNo: 'ARV-78', supplier: '12345678', lines: [{ article: 'Ammooniumnitraat', quantity: 2, unit: 'l', amount: 1 }] });
+    expect(service.isError).toBe(true);
+    expect(service.text).toContain('ei saa teisendada');
+  });
+});
+
 describe('ilm', () => {
   it('weather_summary ainult WEATHER mooduliga', async () => {
     const client = await connect(A.plainKey);
