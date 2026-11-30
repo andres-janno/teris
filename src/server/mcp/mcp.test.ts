@@ -313,6 +313,11 @@ describe('ilm', () => {
     const farm = (await call(W.plainKey, 'weather_summary', {})).data;
     expect(farm.source).toBe('Copernicus Climate Change Service, ERA5-Land');
     expect(Array.isArray(farm.years)).toBe(true);
+    expect(farm.months).toBeUndefined();
+    const monthly = (await call(W.plainKey, 'weather_summary', { months: true, year: 2025 })).data;
+    expect(monthly.monthsYear).toBe(2025);
+    expect(monthly.months.map((m: { month: number }) => m.month)).toEqual([4, 5, 6, 7, 8]);
+    expect(Object.keys(monthly.months[0]).sort()).toEqual(['gdd', 'month', 'normalGdd', 'normalPrecipMm', 'precipMm']);
     const field = (await call(W.plainKey, 'weather_summary', { field: 'Toosi' })).data;
     expect(field.field).toContain('Toosi');
     expect(field.reason).toBe('NO_SEEDING');
