@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { prisma, authDb, runAsTenant } from '../db';
 import { MockPriaTransport } from './mockTransport';
 import { sendToPria } from './sync';
+import { PriaRequestError } from './types';
 
 const T = `test-tenant-priasync-${process.pid}`;
 const run = <R>(fn: () => Promise<R>) => runAsTenant(T, fn);
@@ -118,5 +119,103 @@ describe('sendToPria', () => {
     await run(async () => await prisma.priaYearState.deleteMany({}));
     await expect(send([await newEntry('2026-04-15')])).rejects.toThrow('Too enne PRIA andmed');
     await run(async () => await prisma.priaYearState.create({ data: { year: 2026, fetchedAt: new Date() } }));
+  });
+});
+
+describe('sendToPria parandused (ring 1)', () => {
+  const lock = (since: Date | null) => run(async () => await prisma.priaYearState.updateMany({ where: { year: 2026 }, data: { sendingSince: since } }));
+  const lockOf = () => run(async () => (await prisma.priaYearState.findFirstOrThrow({ where: { year: 2026 } })).sendingSince);
+
+  it('lukk: käimasolev saatmine keelab teise, mock jääb tühjaks; lukk vabaneb ja aegunud lukk võetakse üle', async () => {
+    const id = await newEntry('2026-05-01');
+    await lock(new Date());
+    await expect(send([id])).rejects.toThrow('PRIA saatmine selle aasta kohta juba käib, proovi hetke pärast uuesti');
+    expect(mock.stored).toEqual([]);
+    expect(await lockOf()).not.toBeNull(); // teise saatmise lukku ei vabastata
+    await lock(new Date(Date.now() - 11 * 60_000));
+    expect((await send([id])).added).toBe(1);
+    expect(await lockOf()).toBeNull();
+    await expect(send(['puudub'])).resolves.toBeDefined();
+    expect(await lockOf()).toBeNull();
+  });
+
+  it('kaks samaaegset saatmist → ainult üks tegevus PRIA-s', async () => {
+    const id = await newEntry('2026-05-02');
+    const rs = await Promise.allSettled([send([id]), send([id])]);
+    expect(rs.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(mock.stored).toHaveLength(1);
+  });
+
+  it('ebaõnnestunud DELETE: PENDING_DELETE jääb PENDING_DELETE ja läheb järgmisel korral kustutusse', async () => {
+    const id = await newEntry('2026-05-03');
+    await send([id]);
+    const [s] = await syncsOf(id);
+    await run(async () => await prisma.workEntry.delete({ where: { id } }));
+    mock.deleteActivities = async (_u, _c, _y, ids) => ({ success: false, kustutatudTegevused: [], vigasedTegevused: ids.map((tegevus) => ({ tegevus, veateated: [{ kood: 'VIGA_099', kirjeldus: 'PRIA viga' }] })) });
+    expect(await send([], [s.id])).toMatchObject({ deleted: 0, failed: 1 });
+    const mid = await run(async () => await prisma.priaActivitySync.findUniqueOrThrow({ where: { id: s.id } }));
+    expect([mid.status, (mid.lastErrors as any[])[0].kood]).toEqual(['PENDING_DELETE', 'VIGA_099']);
+    expect(mock.stored).toHaveLength(1);
+    delete (mock as any).deleteActivities;
+    expect(await send([], [s.id])).toMatchObject({ deleted: 1, failed: 0 });
+    expect(mock.stored).toEqual([]);
+  });
+
+  it('ebaõnnestunud DELETE: SENDING jääb SENDING, SENT muutub ERROR', async () => {
+    const a = await newEntry('2026-05-04');
+    await send([a]);
+    await run(async () => await prisma.workEntry.update({ where: { id: a }, data: { priaExcluded: true } }));
+    mock.deleteActivities = async (_u, _c, _y, ids) => ({ success: false, kustutatudTegevused: [], vigasedTegevused: ids.map((tegevus) => ({ tegevus, veateated: [{ kood: 'VIGA_099', kirjeldus: 'PRIA viga' }] })) });
+    await send([a]);
+    expect((await syncsOf(a))[0].status).toBe('ERROR');
+    delete (mock as any).deleteActivities;
+    expect((await send([a])).deleted).toBe(1); // ERROR + sentHash → uuesti DELETE
+    const b = await newEntry('2026-05-05');
+    mock.dropNextResponse = true;
+    await send([b]); // SENDING
+    await run(async () => await prisma.workEntry.update({ where: { id: b }, data: { priaExcluded: true } }));
+    mock.deleteActivities = async (_u, _c, _y, ids) => ({ success: false, kustutatudTegevused: [], vigasedTegevused: ids.map((tegevus) => ({ tegevus, veateated: [{ kood: 'VIGA_099', kirjeldus: 'PRIA viga' }] })) });
+    await send([b]);
+    expect((await syncsOf(b))[0].status).toBe('SENDING');
+    delete (mock as any).deleteActivities;
+    expect((await send([b])).deleted).toBe(1);
+    expect(mock.stored).toEqual([]);
+  });
+
+  it('orb: töötüüp pole enam PRIA töötüüp → PRIA tegevus kustutatakse', async () => {
+    const id = await newEntry('2026-05-06');
+    const wtId = await run(async () => (await prisma.fieldWork.findUniqueOrThrow({ where: { id: fwId } })).workTypeId);
+    await send([id]);
+    expect(mock.stored).toHaveLength(1);
+    await run(async () => await prisma.workType.update({ where: { id: wtId }, data: { priaCode: null } }));
+    try {
+      expect(await send([id])).toMatchObject({ deleted: 1, failed: 0 });
+      expect(mock.stored).toEqual([]);
+      expect((await syncsOf(id))[0].status).toBe('DELETED');
+    } finally {
+      await run(async () => await prisma.workType.update({ where: { id: wtId }, data: { priaCode: 'Karjatamine' } }));
+    }
+  });
+
+  it('vastus ei maini tegevust: rida jääb SENDING, järgmine kord VERIFY → PUT (ei duplikaati)', async () => {
+    const id = await newEntry('2026-05-07');
+    mock.omitNextSaved = 1;
+    const r = await send([id]);
+    expect([r.added, r.failed]).toEqual([0, 1]);
+    const [s] = await syncsOf(id);
+    expect([s.status, s.sentHash]).toEqual(['SENDING', null]);
+    expect(mock.stored).toHaveLength(1);
+    expect(await send([id])).toMatchObject({ added: 0, updated: 1 });
+    expect(mock.stored).toHaveLength(1);
+    expect((await syncsOf(id))[0].status).toBe('SENT');
+  });
+
+  it('kogu POST-partii PriaRequestError → aborted + lastErrors partii ridadel, rida jääb SENDING', async () => {
+    const id = await newEntry('2026-05-08');
+    mock.saveActivities = async () => { throw new PriaRequestError([{ kood: 'VIGA_001', kirjeldus: 'Õigus puudub' }]); };
+    const r = await send([id]);
+    expect(r.aborted).toContain('VIGA_001');
+    const [s] = await syncsOf(id);
+    expect([s.status, (s.lastErrors as any[])[0].kood]).toEqual(['SENDING', 'VIGA_001']);
   });
 });

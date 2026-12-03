@@ -2047,6 +2047,7 @@ model PriaYearState {
   fetchedAt DateTime @map("fetched_at")
   fetchedBy String?  @map("fetched_by")
   priaOnly  Json     @default("[]") @map("pria_only") // PriaOnlyActivity[]
+  sendingSince DateTime? @map("sending_since") // saatmise lukk (aasta kaupa): null = vaba; üle 10 min vana loetakse aegunuks
   updatedAt DateTime @updatedAt
 
   @@unique([tenantId, year])

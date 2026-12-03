@@ -17,6 +17,8 @@ export class MockPriaTransport implements PriaTransport {
   classifiers = new Map<string, PriaClassifierItem[]>();
   closed = false;
   dropNextResponse = false;
+  /** Järgmise salvestuse vastus jätab nii mitu esimest salvestatud tegevust nii salvestatud kui vigaste loendist välja (tegevus salvestatakse) — mitmetähenduslik tulemus. */
+  omitNextSaved = 0;
   /** true = fields() geom on juba WGS84 (demo Terise hooaegadest); PRIA päris vastus on EPSG:3301. */
   geomIsWgs84 = false;
   /** Kutsutakse esimesel aasta põldude päringul (demo täidab Terise hooaegadest). */
@@ -60,7 +62,8 @@ export class MockPriaTransport implements PriaTransport {
       const row = { ...a, andmevahetuseId: a.andmevahetuseId || crypto.randomUUID(), aasta: year, olek: 'SISESTATUD' };
       if (method === 'PUT') this.stored = this.stored.map((s) => (s.andmevahetuseId === row.andmevahetuseId ? row : s));
       else this.stored.push(row);
-      saved.push({ ...row });
+      if (this.omitNextSaved > 0) this.omitNextSaved--;
+      else saved.push({ ...row });
     }
     this.drop();
     return { success: failed.length === 0, salvestatudTegevused: saved, vigasedTegevused: failed };
