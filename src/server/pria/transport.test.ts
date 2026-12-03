@@ -51,4 +51,40 @@ describe('XRoadTransport', () => {
     const r = await new XRoadTransport(cfg, fakeFetch(200, body)).saveActivities(user, 'POST', 1, 2026, []);
     expect(r.vigasedTegevused).toHaveLength(1);
   });
+
+  it('4xx veateatega ilma success väljata → PriaRequestError', async () => {
+    const t = new XRoadTransport(cfg, fakeFetch(400, { veateated: [{ kood: 'VIGA_007', kirjeldus: 'vigane UUID' }] }));
+    await expect(t.fields(user, 1, 2026)).rejects.toBeInstanceOf(PriaRequestError);
+    await expect(t.deleteActivities(user, 1, 2026, ['a'])).rejects.toBeInstanceOf(PriaRequestError);
+  });
+
+  it('4xx mitte-JSON vastus → PriaRequestError HTTP_<status>', async () => {
+    const f = (async () => new Response('<html>', { status: 403 })) as unknown as typeof fetch;
+    const err = await new XRoadTransport(cfg, f).fields(user, 1, 2026).catch((e) => e);
+    expect(err).toBeInstanceOf(PriaRequestError);
+    expect(err.errors[0].kood).toBe('HTTP_403');
+  });
+
+  it('tundmatu riigikood ei ole PriaUnavailableError', async () => {
+    const err = await new XRoadTransport(cfg, fakeFetch(200, {})).fields({ country: 'XXX', personalCode: '1' }, 1, 2026).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(PriaUnavailableError);
+  });
+
+  it('võrguvea põhjus säilib cause väljas', async () => {
+    const cause = new TypeError('fetch failed');
+    const broken = (async () => { throw cause; }) as unknown as typeof fetch;
+    const err = await new XRoadTransport(cfg, broken).fields(user, 1, 2026).catch((e) => e);
+    expect(err.cause).toBe(cause);
+  });
+
+  it('POST ja PUT saadavad JSON-keha ja content-type päise', async () => {
+    for (const method of ['POST', 'PUT'] as const) {
+      const seen: { url?: string; init?: RequestInit } = {};
+      await new XRoadTransport(cfg, fakeFetch(200, { success: true }, seen)).saveActivities(user, method, 1, 2026, []);
+      expect(seen.init!.method).toBe(method);
+      expect(new Headers(seen.init!.headers).get('content-type')).toBe('application/json');
+      expect(JSON.parse(seen.init!.body as string)).toEqual({ klientId: 1, aasta: 2026, tegevused: [] });
+    }
+  });
 });

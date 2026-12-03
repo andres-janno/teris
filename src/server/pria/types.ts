@@ -38,7 +38,7 @@ export type PriaClassifierItem = { kood: string; nimetus: string; lyhend?: strin
 
 /** PRIA ei võta praegu vastu (VIGA_037, võrgu- või HTTP 5xx viga) — kogu saatmine katkestatakse. */
 export class PriaUnavailableError extends Error {
-  constructor(message = 'PRIA ei võta praegu vastu, proovi hiljem') { super(message); this.name = 'PriaUnavailableError'; }
+  constructor(message = 'PRIA ei võta praegu vastu, proovi hiljem', options?: { cause?: unknown }) { super(message, options); this.name = 'PriaUnavailableError'; }
 }
 
 /** Päring lükati tervikuna tagasi (nt VIGA_001 õigused) — kogu saatmine katkestatakse PRIA teatega. */

@@ -40,27 +40,31 @@ export class XRoadTransport implements PriaTransport {
     method: string, path: string, u: PriaUser, q: Query, body?: unknown, opts: { throwOnFailure?: boolean } = { throwOnFailure: true }
   ): Promise<T> {
     const url = `${this.cfg.securityServerUrl.replace(/\/+$/, '')}/r1/${this.cfg.serviceId}/${path}${queryString(q)}`;
+    const headers = {
+      'X-Road-Client': this.cfg.xroadClient,
+      'X-Road-UserId': `${countryCode2(u.country)}${u.personalCode}`, // vigane riigikood on programmeerimisviga, mitte PRIA katkestus
+      accept: 'application/json',
+      ...(body === undefined ? {} : { 'content-type': 'application/json' })
+    };
     let res: Response;
     try {
       res = await this.fetchImpl(url, {
-        method,
-        headers: {
-          'X-Road-Client': this.cfg.xroadClient,
-          'X-Road-UserId': `${countryCode2(u.country)}${u.personalCode}`,
-          accept: 'application/json',
-          ...(body === undefined ? {} : { 'content-type': 'application/json' })
-        },
+        method, headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(TIMEOUT_MS)
       });
-    } catch {
-      throw new PriaUnavailableError();
+    } catch (cause) {
+      throw new PriaUnavailableError(undefined, { cause });
     }
     if (res.status >= 500) throw new PriaUnavailableError();
+    const httpError = () => new PriaRequestError([{ kood: `HTTP_${res.status}`, kirjeldus: 'PRIA lükkas päringu tagasi' }]);
     let data: T;
-    try { data = (await res.json()) as T; } catch { throw new PriaUnavailableError('PRIA vastus oli loetamatu, proovi hiljem'); }
+    try { data = (await res.json()) as T; } catch (cause) {
+      if (res.status >= 400) throw httpError();
+      throw new PriaUnavailableError('PRIA vastus oli loetamatu, proovi hiljem', { cause });
+    }
     if (isClosed(data.veateated)) throw new PriaUnavailableError();
-    if (res.status >= 400 && !data.veateated?.length) throw new PriaRequestError([{ kood: `HTTP_${res.status}`, kirjeldus: 'PRIA lükkas päringu tagasi' }]);
+    if (res.status >= 400) throw data.veateated?.length ? new PriaRequestError(data.veateated) : httpError();
     if (opts.throwOnFailure && data.success === false) throw new PriaRequestError(data.veateated ?? []);
     return data;
   }

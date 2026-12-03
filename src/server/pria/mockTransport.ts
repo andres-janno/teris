@@ -41,6 +41,7 @@ export class MockPriaTransport implements PriaTransport {
     const field = (this.fieldsByYear.get(year) ?? []).find((f) => f.andmevahetuseId === a.poldAndmevahetuseId);
     if (a.pindala == null || !a.tegevus) return err('VIGA_038', 'Sisendis puuduvad kohustuslikud väljad');
     if (a.andmevahetuseId && !UUID_V4.test(a.andmevahetuseId)) return err('VIGA_007', 'Sisendiks antud UUID on vigane, palun kontrollige andmeid');
+    if (a.markused && a.markused.length > 1500) return err('VIGA_039', 'Märkused ei tohi olla pikemad kui 1500 märki');
     if (!field) return err('VIGA_014', 'Sisendiks antud andmevahetuse ID-ga põldu ei leitud');
     const w = activityWindow(year);
     if (a.algus < w.fromMs || a.lopp > w.toMs || a.algus > a.lopp) return err('VIGA_009', 'Tegevuse kuupäev ei sobi valitud hooajaga');

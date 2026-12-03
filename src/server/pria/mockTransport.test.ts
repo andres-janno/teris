@@ -58,4 +58,11 @@ describe('MockPriaTransport', () => {
     await m.saveActivities(u, 'POST', 7, 2026, [a]);
     expect(await m.activities(u, 7, 2026)).toHaveLength(2);
   });
+
+  it('lükkab tagasi üle 1500 märgi märkused', async () => {
+    const m = mock();
+    const r = await m.saveActivities(u, 'POST', 7, 2026, [act({ markused: 'x'.repeat(1501) }), act({ markused: 'x'.repeat(1500) })]);
+    expect(r.vigasedTegevused!.map((v) => v.veateated![0].kood)).toEqual(['VIGA_039']);
+    expect(r.salvestatudTegevused).toHaveLength(1);
+  });
 });
