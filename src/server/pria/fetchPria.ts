@@ -1,0 +1,97 @@
+// src/server/pria/fetchPria.ts — „Too PRIA andmed“: põllud (EPSG:3301 → WGS84), automaatne sidumine, klassifikaatorid,
+// olemasolevate PRIA tegevuste sidumine kannetega. Vasteta tegevused → PriaYearState.priaOnly (Teris neid ei kustuta).
+import { prisma, requireTenantId } from '../db.ts';
+import type { PriaTransport } from './transport.ts';
+import type { PriaActivityDto, PriaUser } from './types.ts';
+import { MockPriaTransport } from './mockTransport.ts';
+import { lestToWgs } from './geometry.ts';
+import { refreshClassifiersFromPria, loadClassifierIndex, CLASSIFIERS_EMPTY_ERROR } from './classifiers.ts';
+import { loadEntryContexts } from './context.ts';
+import { buildActivity, type PriaPayload } from './buildActivity.ts';
+import { matchFields } from './fieldMatch.ts';
+import { matchActivities } from './activityMatch.ts';
+import { activityHash } from './hash.ts';
+import { tallinnMs } from './time.ts';
+
+export type PriaOnlyActivity = { exchangeId: string; fieldExchangeId: string; fieldNo: string | null; tegevus: string; tegevusName: string | null; date: string; pindala: number };
+export type FetchSummary = { fields: number; autoLinked: number; unlinkedRemoved: number; needsLink: number; activitiesLinked: number; priaOnly: number };
+
+export async function fetchPriaData(o: { year: number; user: PriaUser; userName: string; clientId: number; transport: PriaTransport }): Promise<FetchSummary> {
+  const { year, transport } = o;
+  const now = new Date();
+  const dtos = await transport.fields(o.user, o.clientId, year);
+  const wgs = !(transport instanceof MockPriaTransport && transport.geomIsWgs84);
+
+  // 1. PRIA põllud
+  const keep = new Set(dtos.map((d) => d.andmevahetuseId));
+  for (const d of dtos) {
+    const data = { fieldNo: d.poldNr, blockId: d.massiivXyId, areaHa: d.poldPindala, cropCode: d.pollukultuur,
+      geometry: (wgs ? lestToWgs(d.geom) : d.geom) as object, raw: d as unknown as object, fetchedAt: now };
+    const existing = await prisma.priaField.findFirst({ where: { year, exchangeId: d.andmevahetuseId }, select: { id: true } });
+    if (existing) await prisma.priaField.update({ where: { id: existing.id }, data });
+    else await prisma.priaField.create({ data: { year, exchangeId: d.andmevahetuseId, ...data } });
+  }
+  const gone = await prisma.priaField.findMany({ where: { year, exchangeId: { notIn: [...keep] } }, select: { id: true } });
+  const goneIds = gone.map((g) => g.id);
+  const unlinked = await prisma.fieldSeason.updateMany({ where: { priaFieldId: { in: goneIds } }, data: { priaFieldId: null, priaLinkMode: null } });
+  await prisma.priaField.deleteMany({ where: { id: { in: goneIds } } });
+
+  // 2. Automaatne sidumine
+  const priaFields = await prisma.priaField.findMany({ where: { year } });
+  const seasons = await prisma.fieldSeason.findMany({ where: { year }, include: { field: { select: { fieldCode: true } } } });
+  const { auto } = matchFields(
+    seasons.map((s) => ({ seasonId: s.id, fieldCode: s.field.fieldCode, num: s.num, geometry: s.geometry, priaFieldId: s.priaFieldId, priaLinkMode: s.priaLinkMode })),
+    priaFields.map((p) => ({ id: p.id, blockId: p.blockId, fieldNo: p.fieldNo, geometry: p.geometry }))
+  );
+  for (const a of auto) await prisma.fieldSeason.update({ where: { id: a.seasonId }, data: { priaFieldId: a.priaFieldId, priaLinkMode: 'AUTO' } });
+  // Automaatne seos, mis uue sobitamise järel enam ei kehti, eemaldatakse (kinnitatud ja käsitsi seoseid ei puututa)
+  const autoSeasons = new Set(auto.map((a) => a.seasonId));
+  const stale = seasons.filter((s) => s.priaLinkMode === 'AUTO' && !autoSeasons.has(s.id)).map((s) => s.id);
+  if (stale.length) await prisma.fieldSeason.updateMany({ where: { id: { in: stale }, priaLinkMode: 'AUTO' }, data: { priaFieldId: null, priaLinkMode: null } });
+  const needsLink = await prisma.fieldSeason.count({ where: { year, priaFieldId: null } });
+
+  // 3. Klassifikaatorid (≤ 1× ööpäevas)
+  // Klassifikaatorite viga ei tohi põldude ja tegevuste toomist ebaõnnestada
+  try { await refreshClassifiersFromPria(transport, o.user, now); } catch (e) {
+    if (!(e instanceof Error && e.message === CLASSIFIERS_EMPTY_ERROR)) { // tühja vastuse vea salvestab refresh ise
+      const lastError = e instanceof Error ? e.message : String(e);
+      await prisma.priaRegistrySync.upsert({ where: { source: 'CLASSIFIERS' }, update: { lastAttemptAt: now, lastError }, create: { source: 'CLASSIFIERS', lastAttemptAt: now, lastError } });
+    }
+  }
+  const cls = await loadClassifierIndex();
+
+  // 4. Olemasolevad PRIA tegevused
+  const pria = await transport.activities(o.user, o.clientId, year);
+  const known = new Set((await prisma.priaActivitySync.findMany({ where: { year }, select: { exchangeId: true } })).map((s) => s.exchangeId));
+  const fresh = pria.filter((p) => !known.has(p.andmevahetuseId));
+  const linkedParts = new Set((await prisma.priaActivitySync.findMany({ where: { year, workEntryId: { not: null } }, select: { workEntryId: true, partNo: true } })).map((s) => `${s.workEntryId}:${s.partNo}`));
+  const candidates = (await loadEntryContexts(year)).filter((c) => !c.priaExcluded).flatMap((c) => {
+    const built = buildActivity(c.input, cls);
+    const parts: PriaPayload[] = 'parts' in built ? built.parts : fallbackPart(c.input.priaField?.exchangeId, cls.code('TEGEVUS', c.input.activityName), c.date);
+    return parts.map((part, partNo) => ({ entryId: c.entryId, partNo, part, date: c.date })).filter((x) => !linkedParts.has(`${x.entryId}:${x.partNo}`));
+  });
+  const { matches, unmatched } = matchActivities(candidates, fresh);
+  for (const m of matches) {
+    await prisma.priaActivitySync.create({ data: {
+      workEntryId: m.entryId, partNo: m.partNo, exchangeId: m.activity.andmevahetuseId, year, priaFieldExchangeId: m.activity.poldAndmevahetuseId,
+      status: 'SENT', sentPayload: m.activity as unknown as object, sentHash: activityHash(m.activity), sentAt: now, lastResponse: m.activity as unknown as object
+    } });
+  }
+  const fieldNo = new Map(priaFields.map((p) => [p.exchangeId, p.fieldNo]));
+  const priaOnly = unmatched.map((p: PriaActivityDto) => ({
+    exchangeId: p.andmevahetuseId, fieldExchangeId: p.poldAndmevahetuseId, fieldNo: fieldNo.get(p.poldAndmevahetuseId) ?? null,
+    tegevus: p.tegevus, tegevusName: cls.name('TEGEVUS', p.tegevus), date: new Date(p.algus).toISOString().slice(0, 10), pindala: p.pindala
+  }));
+  await prisma.priaYearState.upsert({
+    where: { tenantId_year: { tenantId: requireTenantId(), year } },
+    update: { fetchedAt: now, fetchedBy: o.userName, priaOnly },
+    create: { year, fetchedAt: now, fetchedBy: o.userName, priaOnly }
+  });
+  return { fields: dtos.length, autoLinked: auto.length, unlinkedRemoved: unlinked.count + stale.length, needsLink, activitiesLinked: matches.length, priaOnly: priaOnly.length };
+}
+
+/** Takistusega kande sidumiskandidaat: ainult põld, tegevus ja kuupäev (toote võrdlus jääb vahele). */
+function fallbackPart(fieldExchangeId: string | undefined, tegevus: string | null, date: string): PriaPayload[] {
+  if (!fieldExchangeId || !tegevus) return [];
+  return [{ poldAndmevahetuseId: fieldExchangeId, tegevus, pindala: 0, algus: tallinnMs(date, 0, 0), lopp: tallinnMs(date, 23, 59) }];
+}

@@ -1,0 +1,35 @@
+import { describe, it, expect } from 'vitest';
+import { matchActivities } from './activityMatch';
+
+const F = '11111111-1111-4111-8111-111111111111';
+const ms = (d: string) => Date.parse(`${d}T09:00:00Z`);
+const part = (over: Record<string, unknown> = {}) => ({ poldAndmevahetuseId: F, tegevus: 'TAIMEKAITSEVAHENDI_KASUTAMINE', pindala: 10, algus: ms('2026-05-02'), lopp: ms('2026-05-02'),
+  lisaomadused: { taimekaitsevahendiKasutamine: [{ materjalid: [{ materjal: 'TKV_REGISTRIST', klfId: '792', tooteNimi: 'Balaya' }] }] }, ...over }) as any;
+const pria = (id: string, over: Record<string, unknown> = {}) => ({ ...part(over), andmevahetuseId: id });
+
+describe('matchActivities', () => {
+  it('sama põld + kood + kuupäev ±2 päeva + sama toode', () => {
+    const r = matchActivities([{ entryId: 'e1', partNo: 0, part: part(), date: '2026-05-02' }], [pria('a', { algus: ms('2026-05-04'), lopp: ms('2026-05-04') })]);
+    expect(r.matches.map((m) => [m.entryId, m.activity.andmevahetuseId])).toEqual([['e1', 'a']]);
+    expect(r.unmatched).toEqual([]);
+  });
+  it('3 päeva vahet, teine toode või teine põld → ei seo', () => {
+    const r = matchActivities([{ entryId: 'e1', partNo: 0, part: part(), date: '2026-05-02' }], [
+      pria('a', { algus: ms('2026-05-05'), lopp: ms('2026-05-05') }),
+      pria('b', { lisaomadused: { taimekaitsevahendiKasutamine: [{ materjalid: [{ materjal: 'TKV_REGISTRIST', klfId: '1' }] }] } }),
+      pria('c', { poldAndmevahetuseId: '22222222-2222-4222-8222-222222222222' })
+    ]);
+    expect([r.matches.length, r.unmatched.map((u) => u.andmevahetuseId)]).toEqual([0, ['a', 'b', 'c']]);
+  });
+  it('lähim kuupäev võidab; üks PRIA tegevus ühele kandele', () => {
+    const r = matchActivities([
+      { entryId: 'e1', partNo: 0, part: part(), date: '2026-05-02' },
+      { entryId: 'e2', partNo: 0, part: part({ algus: ms('2026-05-03'), lopp: ms('2026-05-03') }), date: '2026-05-03' }
+    ], [pria('a', { algus: ms('2026-05-03'), lopp: ms('2026-05-03') })]);
+    expect(r.matches.map((m) => m.entryId)).toEqual(['e2']);
+  });
+  it('tooteta tegevus (künd) seotakse põllu, koodi ja kuupäeva järgi', () => {
+    const k = { poldAndmevahetuseId: F, tegevus: 'KYNDMINE', pindala: 10, algus: ms('2026-04-01'), lopp: ms('2026-04-01') } as any;
+    expect(matchActivities([{ entryId: 'e1', partNo: 0, part: k, date: '2026-04-01' }], [{ ...k, andmevahetuseId: 'z' }]).matches).toHaveLength(1);
+  });
+});

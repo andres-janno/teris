@@ -1,0 +1,35 @@
+// src/server/pria/activityMatch.ts — PRIA-s juba olevad tegevused ↔ Terise kanded (nagu import: sama põld, sama tegevus,
+// kuupäev ±2 päeva, sama toode). Seotud kanne ei lähe POST-ina (ei teki duplikaati).
+import type { PriaPayload } from './buildActivity.ts';
+import type { PriaActivityDto } from './types.ts';
+import { daysApart, nameKey } from '../../services/pria.ts';
+
+const MAX_DAYS = 2;
+const TALLINN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Tallinn', year: 'numeric', month: '2-digit', day: '2-digit' });
+const dayOfMs = (ms: number) => TALLINN_DAY.format(new Date(ms)); // Tallinna kalendripäev YYYY-MM-DD
+
+/** Toote võti: registrinumber või nimi; tooteta tegevusel tühi. */
+function products(a: Pick<PriaActivityDto, 'lisaomadused'>): string[] {
+  const out: string[] = [];
+  for (const items of Object.values(a.lisaomadused ?? {})) for (const it of items ?? []) {
+    for (const m of (it.materjalid as Record<string, unknown>[] | undefined) ?? []) out.push(String(m.klfId ?? nameKey(String(m.tooteNimi ?? ''))));
+    for (const s of (it.sordid as Record<string, unknown>[] | undefined) ?? []) out.push(String(s.klfSortId ?? nameKey(String(s.sordiNimi ?? ''))));
+  }
+  return out.sort();
+}
+const sameProducts = (a: string[], b: string[]) => a.length === 0 || b.length === 0 || a.some((x) => b.includes(x));
+
+export function matchActivities(candidates: { entryId: string; partNo: number; part: PriaPayload; date: string }[], pria: PriaActivityDto[]) {
+  const pairs = candidates.flatMap((c) => pria.map((p) => ({ c, p, gap: daysApart({ from: c.date, to: null }, { from: dayOfMs(p.algus), to: dayOfMs(p.lopp) }) })))
+    .filter(({ c, p, gap }) => p.poldAndmevahetuseId === c.part.poldAndmevahetuseId && p.tegevus === c.part.tegevus && gap <= MAX_DAYS && sameProducts(products(c.part), products(p)))
+    .sort((a, b) => a.gap - b.gap);
+  const usedC = new Set<string>(), usedP = new Set<string>();
+  const matches: { entryId: string; partNo: number; activity: PriaActivityDto }[] = [];
+  for (const { c, p } of pairs) {
+    const ck = `${c.entryId}:${c.partNo}`;
+    if (usedC.has(ck) || usedP.has(p.andmevahetuseId)) continue;
+    usedC.add(ck); usedP.add(p.andmevahetuseId);
+    matches.push({ entryId: c.entryId, partNo: c.partNo, activity: p });
+  }
+  return { matches, unmatched: pria.filter((p) => !usedP.has(p.andmevahetuseId)) };
+}
