@@ -1,0 +1,129 @@
+// /api/pria/* aseainega: isikukood → õigus → toomine → koondvaade → saatmine; vaatamisõigusega saata ei saa.
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { Readable } from 'stream';
+import type { IncomingMessage, ServerResponse } from 'http';
+import { prisma, authDb, runAsTenant, tenantTransaction } from '../db';
+import { systemCategoryId } from '../articleCategories';
+import { setSessionUserForTest } from '../authGate';
+import { handlePriaApi, setTransportForTest } from './priaApi';
+import { handleFieldWorks } from '../fieldWorks';
+import { MockPriaTransport } from './mockTransport';
+import { clearPriaAccess } from './access';
+import { lestToWgs } from './geometry';
+
+const T = `test-tenant-priaapi-${process.pid}`;
+const run = <R>(fn: () => Promise<R>): Promise<R> => runAsTenant(T, async () => await fn());
+const lestSq: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[[600000, 6500000], [600500, 6500000], [600500, 6500500], [600000, 6500500], [600000, 6500000]]] };
+let user: any;
+let entryId = '';
+let seedArticleId = '';
+const mock = new MockPriaTransport();
+
+async function call(method: string, path: string, body?: unknown, handler: any = handlePriaApi, anonymous = false) {
+  const raw = body === undefined ? '' : JSON.stringify(body);
+  const req = Object.assign(Readable.from(raw ? [Buffer.from(raw)] : []), { method, url: path, headers: { host: 'localhost', 'content-type': 'application/json' }, socket: {} }) as unknown as IncomingMessage;
+  if (!anonymous) setSessionUserForTest(req, await authDb().user.findUniqueOrThrow({ where: { id: user.id } }));
+  const out = { status: 200, body: '' };
+  const res = { statusCode: 200, setHeader() {}, writeHead(code: number) { out.status = code; }, end(chunk?: string) { out.body += chunk ?? ''; out.status = (res as any).statusCode; } } as unknown as ServerResponse;
+  const url = new URL(path, 'http://localhost');
+  await run(() => handler(req, res, url.pathname, method, url));
+  return { status: out.status, json: out.body ? JSON.parse(out.body) : null, raw: out.body };
+}
+
+beforeAll(async () => {
+  setTransportForTest(mock);
+  await authDb().tenant.create({ data: { id: T, name: 'API Talu OÜ', registryCode: '12345678' } });
+  user = await authDb().user.create({ data: { username: `priaapi-${process.pid}`, passwordHash: '', isAdmin: true, tenantId: T } });
+  mock.representedList = [{ id: 5, nimi: 'API Talu OÜ', registrikood: '12345678', isikukood: null, onVaatamiseOigus: true, onSisestamiseOigus: true, onEsitamineOigus: false, onTaielikVolitus: false }];
+  mock.fieldsByYear.set(2026, [{ aasta: 2026, andmevahetuseId: '11111111-1111-4111-8111-111111111111', geom: lestSq, massiivXyId: '64812345678', poldNr: '1', poldPindala: 25, pollukultuur: null }]);
+  await run(async () => {
+    const field = await prisma.field.create({ data: { num: '1', name: 'Kodu', fieldCode: '64812345678' } });
+    const fs = await prisma.fieldSeason.create({ data: { fieldId: field.id, year: 2026, num: '1', areaHa: 25, crop: 'Nisu', geometry: lestToWgs(lestSq) as any } });
+    // Karjatamine on klassifikaatori algandmetes (ei vaja live-platvormi ridade lisamist)
+    const wt = await prisma.workType.create({ data: { name: 'Karjatus', phase: 'PREPARATION', priaCode: 'Karjatamine' } });
+    const fw = await prisma.fieldWork.create({ data: { fieldSeasonId: fs.id, workTypeId: wt.id, phase: 'PREPARATION' } });
+    entryId = (await prisma.workEntry.create({ data: { fieldWorkId: fw.id, date: new Date('2026-04-02T00:00:00Z') } })).id;
+    const seedCat = await tenantTransaction((tx) => systemCategoryId(tx, 'SEED'));
+    seedArticleId = (await prisma.article.create({ data: { name: 'Talinisu', categoryId: seedCat, unit: 'kg' } })).id;
+  });
+});
+
+afterAll(async () => {
+  setTransportForTest(undefined);
+  clearPriaAccess();
+  await run(async () => {
+    await prisma.priaActivitySync.deleteMany({}); await prisma.priaYearState.deleteMany({});
+    await prisma.workEntryLine.deleteMany({}); await prisma.workEntry.deleteMany({}); await prisma.fieldWork.deleteMany({}); await prisma.workType.deleteMany({});
+    await prisma.fieldSeason.deleteMany({}); await prisma.field.deleteMany({}); await prisma.priaField.deleteMany({});
+    await prisma.stockDocument.deleteMany({}); await prisma.articleStock.deleteMany({}); await prisma.article.deleteMany({});
+    await prisma.articleCategory.deleteMany({}); await prisma.warehouse.deleteMany({});
+  }).catch((e) => console.error('Testi puhastus ebaõnnestus', e));
+  await authDb().user.deleteMany({ where: { id: user.id } });
+  await authDb().tenant.deleteMany({ where: { id: T } });
+});
+
+describe('/api/pria', () => {
+  it('sisselogimata 401', async () => {
+    expect((await call('GET', '/api/pria/access', undefined, handlePriaApi, true)).status).toBe(401);
+  });
+
+  it('isikukood: vale 400, õige salvestub maskituna', async () => {
+    expect((await call('GET', '/api/pria/access')).json.state).toBe('NO_PERSONAL_CODE');
+    expect((await call('PUT', '/api/pria/personal-code', { personalCode: '37605030298', country: 'EST' })).status).toBe(400);
+    const ok = await call('PUT', '/api/pria/personal-code', { personalCode: '37605030299', country: 'EST' });
+    expect(ok.json).toEqual({ personalCodeMasked: '3760******9' });
+    const acc = await call('GET', '/api/pria/access');
+    expect(acc.json).toMatchObject({ state: 'OK', clientId: 5 });
+    expect(acc.raw).not.toContain('37605030299'); // täiskood ei lähe kliendile
+  });
+
+  it('PRIA väljas → toomine ja saatmine keelduvad selge teatega', async () => {
+    setTransportForTest(null); clearPriaAccess();
+    const f = await call('POST', '/api/pria/fetch', { year: 2026 });
+    expect(f.status).toBe(503);
+    expect(f.json.error).toBe('PRIA ühendus pole seadistatud');
+    expect((await call('POST', '/api/pria/send', { year: 2026, entryIds: [entryId] })).status).toBe(503);
+    setTransportForTest(mock); clearPriaAccess();
+  });
+
+  it('PRIA kinni → 503 selge teatega, stack\'i pole', async () => {
+    mock.closed = true; clearPriaAccess();
+    const r = await call('POST', '/api/pria/fetch', { year: 2026 });
+    mock.closed = false; clearPriaAccess();
+    expect(r.status).toBe(503);
+    expect(r.raw).not.toMatch(/at .*\.ts/);
+  });
+
+  it('enne toomist saata ei saa; toomine seob; koondvaade näitab valmis kannet; saatmine', async () => {
+    expect((await call('POST', '/api/pria/send', { year: 2026, entryIds: [entryId] })).status).toBe(409);
+    expect((await call('POST', '/api/pria/fetch', { year: 2026 })).json).toMatchObject({ fields: 1, autoLinked: 1 });
+    const ov = await call('GET', '/api/pria/overview?year=2026');
+    expect(ov.json.rows.map((r: any) => [r.entryId, r.status])).toEqual([[entryId, 'READY']]);
+    expect((await call('POST', '/api/pria/send', { year: 2026, entryIds: [entryId] })).json).toMatchObject({ added: 1, aborted: null });
+    expect((await call('GET', `/api/pria/entry/${entryId}`)).json.status).toBe('SENT');
+  });
+
+  it('kande salvestus ilma PRIA väljadeta ei kustuta välja jätmise märget ega külvirea välju', async () => {
+    await run(() => prisma.workEntry.update({ where: { id: entryId }, data: { priaExcluded: true } }));
+    const line = await run(() => prisma.workEntryLine.create({ data: { entryId, kind: 'MATERIAL', articleId: seedArticleId, label: 'Talinisu', quantity: 5, unit: 'kg', priaSeedCertificate: 'EL_SERT', priaTreated: true } }));
+    const r = await call('PUT', `/api/work-entries/${entryId}`, { date: '2026-04-02', articles: [{ articleId: seedArticleId, quantity: 7 }] }, handleFieldWorks);
+    expect(r.status).toBe(200);
+    expect((await run(() => prisma.workEntry.findUniqueOrThrow({ where: { id: entryId } }))).priaExcluded).toBe(true);
+    const lines = await run(() => prisma.workEntryLine.findMany({ where: { entryId, kind: 'MATERIAL' } }));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ quantity: 7, priaSeedCertificate: 'EL_SERT', priaTreated: true });
+    expect(lines[0].id).not.toBe(line.id);
+    expect(r.json).toMatchObject({ priaExcluded: true });
+    expect(r.json.articles[0]).toMatchObject({ priaSeedCertificate: 'EL_SERT', priaTreated: true });
+    // Võtmega keha kirjutab üle
+    const r2 = await call('PUT', `/api/work-entries/${entryId}`, { date: '2026-04-02', priaExcluded: false, priaSoilSampleYear: 2025.4, articles: [{ articleId: seedArticleId, quantity: 7, pria: { priaSeedCertificate: null, priaUndersown: true } }] }, handleFieldWorks);
+    expect(r2.json).toMatchObject({ priaExcluded: false, priaSoilSampleYear: 2025 });
+    expect(r2.json.articles[0]).toMatchObject({ priaSeedCertificate: null, priaTreated: null, priaUndersown: true });
+  });
+
+  it('vaatamisõigusega saata ei saa (403)', async () => {
+    mock.representedList[0].onSisestamiseOigus = false;
+    clearPriaAccess();
+    expect((await call('POST', '/api/pria/send', { year: 2026, entryIds: [entryId] })).status).toBe(403);
+  });
+});

@@ -17,6 +17,8 @@ export interface AuthUser {
   mustChangePassword: boolean;
   tenantName: string;
   license: AuthLicense;
+  personalCodeMasked: string | null; // PRIA isikukood maskituna (täiskoodi klient ei näe)
+  personalCodeCountry: string; // EST | FIN | LVA | LTU
   supportView?: boolean; // kasutajatoe ainult lugemise vaade
   supportValidUntil?: string | null; // tugivaate sessiooni lõpp (ISO)
 }

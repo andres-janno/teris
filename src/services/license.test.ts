@@ -4,7 +4,7 @@ import type { AuthUser, AuthLicense } from '../types/auth';
 
 const lic = (o: Partial<AuthLicense> = {}): AuthLicense => ({ readOnly: false, validUntil: '2099-12-31', expiresSoon: false, modules: [], ...o });
 const user = (license: AuthLicense, isAdmin = false): AuthUser => ({
-  id: 'u', username: 'u', displayName: null, isAdmin, isFinanceManager: false, mustChangePassword: false, tenantName: 'T', license
+  id: 'u', username: 'u', displayName: null, isAdmin, isFinanceManager: false, mustChangePassword: false, tenantName: 'T', license, personalCodeMasked: null, personalCodeCountry: 'EST'
 });
 
 describe('hasModule', () => {

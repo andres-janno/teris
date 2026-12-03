@@ -13,6 +13,8 @@ export type WorkSource = 'MANUAL' | 'PRIA_IMPORT';
 // PRIA e-põlluraamatu atribuudid materjali/saagi real
 export interface PriaLineFields { ratePerHa: number | null; priaRegister: string | null; priaKind: string | null; priaSpec: string | null; activeIngredient: string | null; nKgHa: number | null; pKgHa: number | null; kKgHa: number | null }
 // Töö plaani rida (plaanitud materjal või saak)
+export interface PriaSeedFields { priaSeedCertificate: string | null; priaTreated: boolean | null; priaResown: boolean | null; priaCatchCrop: boolean | null; priaUndersown: boolean | null }
+
 export interface FieldWorkPlanLine extends PriaLineFields { id?: string; kind: 'MATERIAL' | 'HARVEST'; articleId: string | null; label: string; unit: string }
 export interface WorkEntryObservation { label: string; quantity: number; unit: string; priaRegister: string | null }
 export interface WorkEntryHarvest { tonnes: number | null; ratePerHa: number | null; priaKind: string | null; priaSpec: string | null }
@@ -98,7 +100,7 @@ export interface Article {
 // Uue artikli vaikeväärtused
 export const NEW_ARTICLE: Partial<Article> = { isActive: true }; // liik ja ühik valitakse alati ise
 
-export interface WorkEntryArticle extends Partial<PriaLineFields> {
+export interface WorkEntryArticle extends Partial<PriaLineFields>, Partial<PriaSeedFields> {
   articleId: string;
   name: string;
   unit: string;
@@ -146,6 +148,11 @@ export interface WorkEntry {
   startTime: string | null;
   endTime: string | null;
   articles: WorkEntryArticle[];
+  priaExcluded: boolean; // „Ära saada PRIA-sse“
+  priaGrowthStage: string | null; // taimekaitse kasvufaas (PRIA kood)
+  priaHighPhosphorus: boolean | null;
+  priaPhosphorusContent: number | null;
+  priaSoilSampleYear: number | null;
   harvestTonnes: number | null;
   harvestBunkers: number | null; // punkrite arv (PRIA-s pole)
   harvest: WorkEntryHarvest | null;
@@ -261,7 +268,12 @@ export interface WorkEntryInput {
   laborHours: number | null;
   startTime?: string | null;
   endTime?: string | null;
-  articles: { articleId: string; quantity: number; ratePerHa?: number | null; pria?: Partial<PriaLineFields>; warehouseId?: string | null }[];
+  articles: { articleId: string; quantity: number; ratePerHa?: number | null; pria?: Partial<PriaLineFields & PriaSeedFields>; warehouseId?: string | null }[];
+  priaExcluded?: boolean;
+  priaGrowthStage?: string | null;
+  priaHighPhosphorus?: boolean | null;
+  priaPhosphorusContent?: number | null;
+  priaSoilSampleYear?: number | null;
   harvestTonnes: number | null;
   harvestBunkers?: number | null;
   harvestLotId?: string | null;

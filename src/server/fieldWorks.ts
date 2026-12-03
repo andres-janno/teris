@@ -61,6 +61,13 @@ const priaAttrsIn = (p: any): PriaAttrs => ({
   activeIngredient: text(p?.activeIngredient, 200), nKgHa: num(p?.nKgHa), pKgHa: num(p?.pKgHa), kKgHa: num(p?.kKgHa)
 });
 
+const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
+type SeedAttrs = { priaSeedCertificate: string | null; priaTreated: boolean | null; priaResown: boolean | null; priaCatchCrop: boolean | null; priaUndersown: boolean | null } | null;
+/** Külvirea PRIA väljad; null = klient ei saatnud (siis võetakse PUT-is üle sama artikli vanalt realt). */
+const seedAttrsIn = (p: any): SeedAttrs => p && ['priaSeedCertificate', 'priaTreated', 'priaResown', 'priaCatchCrop', 'priaUndersown'].some((k) => k in p)
+  ? { priaSeedCertificate: text(p.priaSeedCertificate, 20), priaTreated: bool(p.priaTreated), priaResown: bool(p.priaResown), priaCatchCrop: bool(p.priaCatchCrop), priaUndersown: bool(p.priaUndersown) }
+  : null;
+
 // Finantse näevad finantsjuht ja admin.
 // Kustutada saab ainult kirje looja või admin. Tagastab true, kui keelduv vastus on saadetud.
 const deleteDenied = (req: IncomingMessage, res: ServerResponse, createdBy: string | null): boolean => {
@@ -112,10 +119,10 @@ async function resolveEntryInput(body: any) {
       const row = byId.get(String(m.articleId ?? ''));
       const quantity = num(m.quantity);
       return row && quantity !== null
-        ? { ...row, quantity, ratePerHa: num(m.ratePerHa), pria: priaAttrsIn(m.pria), warehouseId: text(m.warehouseId, 64) }
+        ? { ...row, quantity, ratePerHa: num(m.ratePerHa), pria: priaAttrsIn(m.pria), seed: seedAttrsIn(m.pria), warehouseId: text(m.warehouseId, 64) }
         : null;
     })
-    .filter((m): m is { id: string; name: string; unit: string; quantity: number; ratePerHa: number | null; pria: PriaAttrs; warehouseId: string | null } => m !== null);
+    .filter((m): m is { id: string; name: string; unit: string; quantity: number; ratePerHa: number | null; pria: PriaAttrs; seed: SeedAttrs; warehouseId: string | null } => m !== null);
 
   const equipmentHours = num(body?.equipmentHours);
   const fuelLiters = num(body?.fuelLiters);
@@ -162,7 +169,13 @@ async function resolveEntryInput(body: any) {
       laborHours,
       startTime,
       endTime,
-      notes: text(body?.notes, 2000)
+      notes: text(body?.notes, 2000),
+      // PRIA väljad salvestuvad ainult kui võti on kehas (AI ühenduse ja teiste klientide salvestused ei kustuta neid)
+      ...('priaExcluded' in (body ?? {}) ? { priaExcluded: body.priaExcluded === true } : {}),
+      ...('priaGrowthStage' in (body ?? {}) ? { priaGrowthStage: text(body.priaGrowthStage, 40) } : {}),
+      ...('priaHighPhosphorus' in (body ?? {}) ? { priaHighPhosphorus: typeof body.priaHighPhosphorus === 'boolean' ? body.priaHighPhosphorus : null } : {}),
+      ...('priaPhosphorusContent' in (body ?? {}) ? { priaPhosphorusContent: num(body.priaPhosphorusContent) } : {}),
+      ...('priaSoilSampleYear' in (body ?? {}) ? { priaSoilSampleYear: int(body.priaSoilSampleYear) } : {})
     },
     drafts,
     articleError,
@@ -218,8 +231,14 @@ export function entryDto(e: any, withFinance: boolean) {
     articles: lines.filter((l) => l.kind === 'MATERIAL').map((l) => ({
       articleId: l.articleId, name: l.label, unit: l.unit, quantity: l.quantity, ratePerHa: l.ratePerHa,
       priaRegister: l.priaRegister, priaKind: l.priaKind, priaSpec: l.priaSpec, activeIngredient: l.activeIngredient,
-      nKgHa: l.nKgHa, pKgHa: l.pKgHa, kKgHa: l.kKgHa, warehouseId: l.warehouseId ?? null
+      nKgHa: l.nKgHa, pKgHa: l.pKgHa, kKgHa: l.kKgHa, warehouseId: l.warehouseId ?? null,
+      priaSeedCertificate: l.priaSeedCertificate ?? null, priaTreated: l.priaTreated ?? null, priaResown: l.priaResown ?? null, priaCatchCrop: l.priaCatchCrop ?? null, priaUndersown: l.priaUndersown ?? null
     })),
+    priaExcluded: e.priaExcluded ?? false,
+    priaGrowthStage: e.priaGrowthStage ?? null,
+    priaHighPhosphorus: e.priaHighPhosphorus ?? null,
+    priaPhosphorusContent: e.priaPhosphorusContent ?? null,
+    priaSoilSampleYear: e.priaSoilSampleYear ?? null,
     // Koguseta saagirida (ainult saagi/kultuuri tüüp) → kogus puudub
     harvestTonnes: lines.find((l) => l.kind === 'HARVEST')?.quantity || null,
     harvestBunkers: e.harvestBunkers ?? null,
@@ -1169,7 +1188,13 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
             old: { harvestLotId: old.harvestLotId, harvestBunkers: old.harvestBunkers, harvestTonnesManual: old.harvestTonnesManual, harvestTonnes: oldHarvest?.quantity ?? 0 }
           });
         }
-        const merged = mergeLines(old.lines.map(toStored), drafts, old.financeStatus as FinanceStatus);
+        // Külvirea PRIA väljad: kui klient neid ei saatnud, jäävad sama artikli vana rea väärtused
+        const oldSeed = (articleId: string | null) => {
+          const o = old.lines.find((l) => l.kind === 'MATERIAL' && l.articleId === articleId);
+          return o ? { priaSeedCertificate: o.priaSeedCertificate, priaTreated: o.priaTreated, priaResown: o.priaResown, priaCatchCrop: o.priaCatchCrop, priaUndersown: o.priaUndersown } : {};
+        };
+        const withSeed = drafts.map((d) => (d.kind === 'MATERIAL' && d.priaSeedCertificate === undefined ? { ...d, ...oldSeed(d.articleId) } : d));
+        const merged = mergeLines(old.lines.map(toStored), withSeed, old.financeStatus as FinanceStatus);
         await tx.workEntryLine.deleteMany({ where: { entryId: id } });
         const updated = await tx.workEntry.update({
           where: { id },

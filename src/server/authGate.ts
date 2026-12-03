@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import type { ApiOptions } from './apiHandler.ts';
 import { authDb } from './db.ts';
 import { loadLicenseState } from './license.ts';
+import { maskPersonalCode } from '../services/personalCode.ts';
 import { json, parseBody, hasRequestBody } from './http.ts';
 import {
   SESSION_COOKIE,
@@ -47,6 +48,9 @@ type DbUser = {
   isFinanceManager: boolean;
   mustChangePassword: boolean;
   tenantId: string;
+  // PRIA saatja isikukood (privaatne; sünteetilisel tugikasutajal puudub)
+  personalCode?: string | null;
+  personalCodeCountry?: string;
   // Ainult sünteetilisel tugikasutajal (vt supportSession.ts)
   supportView?: boolean;
   supportValidUntil?: Date;
@@ -68,6 +72,8 @@ async function authUserPayload(u: DbUser) {
     mustChangePassword: u.mustChangePassword,
     tenantName: tenant?.name ?? '',
     license,
+    personalCodeMasked: u.personalCode ? maskPersonalCode(u.personalCode) : null,
+    personalCodeCountry: u.personalCodeCountry ?? 'EST',
     ...(u.supportView ? { supportView: true, supportValidUntil: u.supportValidUntil?.toISOString() ?? null } : {})
   };
 }

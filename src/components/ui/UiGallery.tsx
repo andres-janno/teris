@@ -23,6 +23,7 @@ const CHIP_NUM = 'font-medium text-foreground';
 const BANNER_USER: AuthUser = {
   id: 'demo', username: 'demo', displayName: 'Näidis Kasutaja', isAdmin: true, isFinanceManager: false, mustChangePassword: false,
   tenantName: 'Näidisettevõte OÜ', license: { readOnly: false, validUntil: '2026-12-31', expiresSoon: true, modules: [] },
+  personalCodeMasked: null, personalCodeCountry: 'EST',
 };
 
 // components = ühised komponendid, mille kasutussagedus märgitakse pealkirja kõrvale (nimed index.ts-ist).
