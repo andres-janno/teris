@@ -1,0 +1,204 @@
+// src/server/pria/buildActivity.ts — kanne → PRIA tegevus(ed) või takistused. Puhas funktsioon (andmed laeb context.ts).
+// Väetamine ja lupjamine lubavad PRIA-s ühte materjali → iga materjal on eraldi osa (partNo = järjekord).
+import type { ClassifierIndex } from './classifiers.ts';
+import type { PriaActivityDto, PriaExtras } from './types.ts';
+import { activityWindow, dayOf, tallinnMs } from './time.ts';
+import { toPriaTime } from './paths.ts';
+import { PRIA_ACTIVITY } from '../../services/pria.ts';
+
+export type BuildLine = {
+  kind: 'MATERIAL' | 'HARVEST' | 'OBSERVATION';
+  articleId: string | null;
+  label: string; quantity: number; unit: string; ratePerHa: number | null;
+  priaRegister: string | null; priaKind: string | null; priaSpec: string | null;
+  nKgHa: number | null; pKgHa: number | null; kKgHa: number | null;
+  priaSeedCertificate: string | null; priaTreated: boolean | null; priaResown: boolean | null; priaCatchCrop: boolean | null; priaUndersown: boolean | null;
+  article: { name: string; offRegister: boolean; plantProtectionRegNo: string | null; fertilizerRegNo: string | null; variety: { name: string; srid: number | null } | null } | null;
+};
+export type BuildInput = {
+  entry: { id: string; date: Date; dateTo: Date | null; areaHa: number | null; notes: string | null; method: string | null;
+    priaGrowthStage: string | null; priaHighPhosphorus: boolean | null; priaPhosphorusContent: number | null; priaSoilSampleYear: number | null; workerName: string | null };
+  activityName: string; // WorkType.priaCode
+  season: { year: number; areaHa: number };
+  priaField: { exchangeId: string; areaHa: number } | null;
+  tenantName: string;
+  lines: BuildLine[];
+};
+export type Blocker = { message: string; target: 'ENTRY' | 'ARTICLE' | 'FIELD_LINK' | 'WORK_TYPE'; articleId?: string };
+export type PriaPayload = Omit<PriaActivityDto, 'andmevahetuseId' | 'olek' | 'aasta'>;
+export type BuildResult = { parts: PriaPayload[] } | { blockers: Blocker[] };
+
+export const SOWING_VARIETIES_KEY = 'sordid';
+/** Lisaomaduste ümbris — PRIA kuju kinnitatakse ee-testis; muuda ainult siin. */
+export const wrapExtras = (type: keyof PriaExtras, items: Record<string, unknown>[]): PriaExtras => ({ [type]: items });
+
+const MAX_NOTES = 1500;
+const MAX_NAME = 256;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const fmtDay = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+const fmtNum = (n: number) => String(r2(n)).replace('.', ',');
+
+// Terise ühik → [PRIA ühik ha kohta, PRIA ühik kokku]
+const UNIT: Record<string, [string, string]> = { kg: ['KG_HA', 'KG'], l: ['LIITER_HA', 'LIITER'], t: ['TONN_HA', 'TONN'], g: ['G_HA', 'G'], tk: ['TK_HA', 'TK'] };
+const ALLOWED: Record<string, string[]> = { tkv: ['g', 'kg', 'l'], fert: ['kg', 'l', 't'], seed: ['kg', 't', 'tk'] };
+const OBS_UNIT: Record<string, string> = { TAIMEHAIGUSED: 'PROTSENT_LEHEPINNAST', KAHJURID: 'TK_TAIME_KOHTA', UMBROHUD: 'TAIME_RUUT_MEETER' };
+const OBS_FIELD: Record<string, [string, string]> = { TAIMEHAIGUSED: ['taimeHaigus', 'SEIRE_TAIMEHAIGUSED'], KAHJURID: ['kahjur', 'SEIRE_KAHJURID'], UMBROHUD: ['umbroht', 'SEIRE_UMBROHUD'], SUNDMUSED: ['syndmus', 'SEIRE_SYNDMUSED'] };
+
+export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildResult {
+  const { entry, season } = input;
+  const blockers: Blocker[] = [];
+  const block = (message: string, target: Blocker['target'] = 'ENTRY', articleId?: string) => blockers.push({ message, target, ...(articleId ? { articleId } : {}) });
+
+  const tegevus = cls.code('TEGEVUS', input.activityName);
+  if (!input.priaField) block('Põld pole PRIA põlluga seotud', 'FIELD_LINK');
+  if (!tegevus) block(`PRIA tegevuse kood puudub: „${input.activityName}“ (PRIA klassifikaator laadimata)`, 'WORK_TYPE');
+
+  const fromDay = dayOf(entry.date), toDay = dayOf(entry.dateTo ?? entry.date);
+  const w = activityWindow(season.year);
+  if (fromDay < w.fromDay || toDay > w.toDay) block(`Kuupäev ${fmtDay(fromDay < w.fromDay ? fromDay : toDay)} jääb väljapoole PRIA hooaja ${season.year} vahemikku ${fmtDay(w.fromDay)}–${fmtDay(w.toDay)}`);
+
+  const area = entry.areaHa ?? season.areaHa;
+  if (input.priaField && area > 2 * input.priaField.areaHa) block(`Pindala ${fmtNum(area)} ha on üle kahe korra suurem kui PRIA põld (${fmtNum(input.priaField.areaHa)} ha)`);
+
+  const amounts = (l: BuildLine, factor = 1) => {
+    const total = l.quantity * factor;
+    const rate = l.ratePerHa != null ? l.ratePerHa * factor : area > 0 ? total / area : 0;
+    return { kogus: r2(rate), kogusKokku: r2(total) };
+  };
+  const units = (l: BuildLine, allowed: string[]) => {
+    const name = l.article?.name ?? l.label;
+    if (!allowed.includes(l.unit)) { block(`${name}: ühik „${l.unit}“ ei sobi PRIA-sse (lubatud ${allowed.join(', ')})`, 'ARTICLE', l.articleId ?? undefined); return null; }
+    const [yhik, yhikKokku] = UNIT[l.unit];
+    return { yhik, yhikKokku };
+  };
+  const productName = (l: BuildLine) => (l.article?.name ?? l.label).slice(0, MAX_NAME);
+  const materials = input.lines.filter((l) => l.kind === 'MATERIAL');
+
+  /** Materjali kood + klfId. registryCode = registritoote kood grupis, regNo = artikli registrinumber, offCode = registrivälise kood (null → takistus). */
+  const material = (l: BuildLine, group: string, registryCode: string, regNo: string | null, offCode: string | null) => {
+    const name = l.article?.name ?? l.label;
+    // Liigita rida loetakse registritooteks (siis küsitakse registrinumbrit)
+    const code = l.priaRegister ? cls.code(group, l.priaRegister) : registryCode;
+    if (!code) { block(`${name}: materjali PRIA liik „${l.priaRegister}“ on tundmatu`, 'ARTICLE', l.articleId ?? undefined); return null; }
+    if (code === registryCode) {
+      if (regNo) return { materjal: code, klfId: regNo };
+      if (l.article?.offRegister && offCode) return { materjal: offCode };
+      block(l.article?.offRegister ? `${name}: registriväline toode — vali real materjali liik` : `${name}: puudub PRIA registrinumber (või märgi registriväliseks)`, 'ARTICLE', l.articleId ?? undefined);
+      return null;
+    }
+    return { materjal: code };
+  };
+
+  let extrasList: PriaExtras[] = [];
+  switch (input.activityName) {
+    case PRIA_ACTIVITY.PLANT_PROTECTION: {
+      if (!materials.length) block('Kandel pole ühtegi materjali');
+      if (season.year >= 2027 && !entry.priaGrowthStage) block('Kasvufaas puudub (kohustuslik alates hooajast 2027)');
+      const mats = materials.map((l) => {
+        const m = material(l, 'TKV_MATERJAL', 'TKV_REGISTRIST', l.article?.plantProtectionRegNo ?? null, 'TKV_MUU');
+        const u = units(l, ALLOWED.tkv);
+        return m && u ? { ...m, tooteNimi: productName(l), ...amounts(l), ...u } : null;
+      });
+      extrasList = [wrapExtras('taimekaitsevahendiKasutamine', [{
+        ...(entry.priaGrowthStage ? { kasvufaas: cls.code('KASVUFAAS', entry.priaGrowthStage) ?? entry.priaGrowthStage } : {}),
+        teostaja: (entry.workerName ?? input.tenantName).slice(0, MAX_NAME),
+        materjalid: mats.filter(Boolean) as Record<string, unknown>[]
+      }])];
+      break;
+    }
+    case PRIA_ACTIVITY.FERTILIZING: {
+      if (!materials.length) block('Kandel pole ühtegi materjali');
+      const viis = cls.code('VAETAMISVIIS', entry.method);
+      if (!viis) block('Väetamisviis puudub');
+      if (entry.priaHighPhosphorus == null) block('Märgi, kas kasutati suure fosfori kogusega tooteid');
+      if (entry.priaHighPhosphorus && (entry.priaPhosphorusContent == null || entry.priaSoilSampleYear == null)) block('Suure fosfori koguse korral on vaja mulla fosforisisaldust ja mullaproovi aastat');
+      extrasList = materials.map((l) => {
+        const m = material(l, 'VAETAMISE_MATERJAL', 'VAETIS_REGISTRIST', l.article?.fertilizerRegNo ?? null, null);
+        const u = units(l, ALLOWED.fert);
+        const ained = ([['N', l.nKgHa], ['P', l.pKgHa], ['K', l.kKgHa]] as const).filter(([, v]) => v != null && v > 0)
+          .map(([aine, v]) => ({ aine, kogus: r2(v!), kogusKokku: r2(v! * area), yhik: 'KG', yhikKokku: 'KG' }));
+        return wrapExtras('vaetamine', [{
+          vaetamisviis: viis, suurFosforiKogus: entry.priaHighPhosphorus ?? false,
+          ...(entry.priaHighPhosphorus ? { fosforiSisaldus: entry.priaPhosphorusContent, mullaprooviAasta: entry.priaSoilSampleYear } : {}),
+          ...(ained.length ? { ained } : {}),
+          materjalid: m && u ? [{ ...m, tooteNimi: productName(l), ...amounts(l), ...u }] : []
+        }]);
+      });
+      break;
+    }
+    case PRIA_ACTIVITY.LIMING: {
+      if (!materials.length) block('Kandel pole ühtegi materjali');
+      extrasList = materials.map((l) => {
+        const m = material(l, 'LUPJAMISE_MATERJAL', 'LUBIVAETIS', l.article?.fertilizerRegNo ?? null, null);
+        if (!['kg', 't'].includes(l.unit)) block(`${l.article?.name ?? l.label}: ühik „${l.unit}“ ei sobi PRIA-sse (lubatud kg, t)`, 'ARTICLE', l.articleId ?? undefined);
+        const factor = l.unit === 'kg' ? 0.001 : 1;
+        return wrapExtras('lupjamine', [{ materjalid: m ? [{ ...m, tooteNimi: productName(l), ...amounts(l, factor), yhik: 'TONN_HA', yhikKokku: 'TONN' }] : [] }]);
+      });
+      break;
+    }
+    case PRIA_ACTIVITY.SOWING: {
+      if (!materials.length) block('Kandel pole ühtegi materjali');
+      const sordid = materials.map((l) => {
+        const name = l.article?.name ?? l.label;
+        const reg = cls.code('SORDIREGISTER', l.priaRegister) ?? (l.article?.variety?.srid ? 'SORT_EST' : null);
+        if (!reg) block(`${name}: sordiregister puudub`, 'ARTICLE', l.articleId ?? undefined);
+        const cert = cls.code('SERTIFIKAAT', l.priaSeedCertificate ?? l.priaSpec);
+        if (!cert) block(`${name}: seemne sertifikaat puudub`, 'ENTRY');
+        if (l.priaResown) block(`${name}: ümberkülvi põhjus (seire) tuleb PRIA-s märkida käsitsi`, 'ENTRY');
+        const u = units(l, ALLOWED.seed);
+        if (!reg || !cert || !u) return null;
+        const a = amounts(l);
+        return {
+          sordiRegister: reg, ...(reg === 'SORT_EST' && l.article?.variety?.srid ? { klfSortId: l.article.variety.srid } : {}),
+          sordiNimi: (l.article?.variety?.name ?? name).slice(0, MAX_NAME), seemneSertifikaat: cert,
+          puhis: !!l.priaTreated, umberkulv: !!l.priaResown, allakulv: !!l.priaUndersown, vahekultuur: !!l.priaCatchCrop,
+          kogus: Math.round(a.kogus), kogusKokku: Math.round(a.kogusKokku), yhik: u.yhik, kogusKokkuYhik: u.yhikKokku
+        };
+      });
+      extrasList = [wrapExtras('kulvamine', [{ [SOWING_VARIETIES_KEY]: sordid.filter(Boolean) }])];
+      break;
+    }
+    case PRIA_ACTIVITY.HARVEST: {
+      const h = input.lines.find((l) => l.kind === 'HARVEST');
+      if (!h) { block('Saagi kogus puudub'); break; }
+      const kultuuriTyyp = cls.code('KULTUURI_TYYP', h.priaSpec ?? h.priaRegister ?? 'Põhikultuur');
+      const saagityyp = cls.code('SAAGI_TYYP', h.priaKind);
+      if (!kultuuriTyyp) block('Kultuuri tüüp puudub');
+      if (!saagityyp) block(h.priaKind ? `Saagi tüüp „${h.priaKind}“ puudub PRIA klassifikaatorist` : 'Saagi tüüp puudub');
+      const factor = h.unit === 'kg' ? 0.001 : 1;
+      extrasList = [wrapExtras('saagikoristus', [{ kultuuriTyyp, saagityyp, ...amounts({ ...h, ratePerHa: null }, factor), yhik: 'TONN_HA', yhikKokku: 'TONN' }])];
+      break;
+    }
+    case PRIA_ACTIVITY.MONITORING: {
+      const obs = input.lines.filter((l) => l.kind === 'OBSERVATION');
+      if (!obs.length) block('Seire leid puudub');
+      const tulemid = obs.map((l) => {
+        const liik = cls.code('SEIRE_LIIK', l.priaRegister);
+        if (!liik) { block(`${l.label}: seire liik puudub`); return null; }
+        const [field, group] = OBS_FIELD[liik] ?? [];
+        const code = group ? cls.code(group, l.label) : null;
+        if (!code) { block(`${l.label}: puudub PRIA klassifikaatorist`); return null; }
+        return { seireLiik: liik, [field]: code, ...(OBS_UNIT[liik] ? { esinemine: Math.round(l.quantity), yhik: OBS_UNIT[liik] } : {}) };
+      });
+      extrasList = [wrapExtras('seire', [{ tulemid: tulemid.filter(Boolean) }])];
+      break;
+    }
+    case 'Mullaproovi võtmine': {
+      const labor = cls.code('LABOR', entry.method);
+      if (!labor) block('Labor puudub');
+      extrasList = [wrapExtras('mullaprooviVotmine', [{ labor, tooTeostaja: (entry.workerName ?? input.tenantName).slice(0, MAX_NAME) }])];
+      break;
+    }
+  }
+
+  if (blockers.length) return { blockers };
+  const common: PriaPayload = {
+    poldAndmevahetuseId: input.priaField!.exchangeId,
+    tegevus: tegevus!,
+    pindala: r2(area),
+    algus: toPriaTime(tallinnMs(fromDay, 0, 0)),
+    lopp: toPriaTime(tallinnMs(toDay, 23, 59)),
+    ...(entry.notes ? { markused: entry.notes.slice(0, MAX_NOTES) } : {})
+  };
+  return { parts: extrasList.length ? extrasList.map((lisaomadused) => ({ ...common, lisaomadused })) : [common] };
+}
