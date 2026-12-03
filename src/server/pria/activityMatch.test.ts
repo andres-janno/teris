@@ -32,4 +32,16 @@ describe('matchActivities', () => {
     const k = { poldAndmevahetuseId: F, tegevus: 'KYNDMINE', pindala: 10, algus: ms('2026-04-01'), lopp: ms('2026-04-01') } as any;
     expect(matchActivities([{ entryId: 'e1', partNo: 0, part: k, date: '2026-04-01' }], [{ ...k, andmevahetuseId: 'z' }]).matches).toHaveLength(1);
   });
+  it('tootega tegevusel peavad tooted olema mõlemal poolel ja kattuma', () => {
+    const noProd = (id: string) => pria(id, { lisaomadused: { taimekaitsevahendiKasutamine: [{ materjalid: [] }] } });
+    const withProd = [{ entryId: 'e1', partNo: 0, part: part(), date: '2026-05-02' }];
+    expect(matchActivities(withProd, [noProd('a')]).matches).toHaveLength(0); // kandel toode, PRIA-l mitte
+    const bare = [{ entryId: 'e1', partNo: 0, part: part({ lisaomadused: undefined }), date: '2026-05-02' }];
+    expect(matchActivities(bare, [pria('a')]).matches).toHaveLength(0); // PRIA-l toode, kandel mitte
+    expect(matchActivities(bare, [noProd('a')]).matches).toHaveLength(0); // mõlemal puudub: tootega tüübil ikka ei seo
+  });
+  it('takistusega taimekaitsekanne (fallback, tooteta) ei seo PRIA tootega tegevust', () => {
+    const fb = { poldAndmevahetuseId: F, tegevus: 'TAIMEKAITSEVAHENDI_KASUTAMINE', pindala: 0, algus: ms('2026-05-02'), lopp: ms('2026-05-02') } as any;
+    expect(matchActivities([{ entryId: 'e1', partNo: 0, part: fb, date: '2026-05-02' }], [pria('a')]).matches).toHaveLength(0);
+  });
 });

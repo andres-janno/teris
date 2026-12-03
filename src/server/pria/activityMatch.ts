@@ -3,10 +3,11 @@
 import type { PriaPayload } from './buildActivity.ts';
 import type { PriaActivityDto } from './types.ts';
 import { daysApart, nameKey } from '../../services/pria.ts';
+import { dayOfMs } from './time.ts';
 
 const MAX_DAYS = 2;
-const TALLINN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Tallinn', year: 'numeric', month: '2-digit', day: '2-digit' });
-const dayOfMs = (ms: number) => TALLINN_DAY.format(new Date(ms)); // Tallinna kalendripäev YYYY-MM-DD
+/** Tegevused, mis kannavad toodet (materjal/sort): sidumine nõuab mõlemal poolel samu tooteid. */
+export const PRODUCT_ACTIVITIES = new Set(['KULVAMINE', 'VAETAMINE', 'LUPJAMINE', 'TAIMEKAITSEVAHENDI_KASUTAMINE']);
 
 /** Toote võti: registrinumber või nimi; tooteta tegevusel tühi. */
 function products(a: Pick<PriaActivityDto, 'lisaomadused'>): string[] {
@@ -17,11 +18,12 @@ function products(a: Pick<PriaActivityDto, 'lisaomadused'>): string[] {
   }
   return out.sort();
 }
-const sameProducts = (a: string[], b: string[]) => a.length === 0 || b.length === 0 || a.some((x) => b.includes(x));
+// Tootega tüübil peavad tooted olema mõlemal poolel ja kattuma; tooteta tüübil (künd, seire, koristus jms) toodet ei võrrelda
+const sameProducts = (tegevus: string, a: string[], b: string[]) => !PRODUCT_ACTIVITIES.has(tegevus) || (a.length > 0 && b.length > 0 && a.some((x) => b.includes(x)));
 
 export function matchActivities(candidates: { entryId: string; partNo: number; part: PriaPayload; date: string }[], pria: PriaActivityDto[]) {
   const pairs = candidates.flatMap((c) => pria.map((p) => ({ c, p, gap: daysApart({ from: c.date, to: null }, { from: dayOfMs(p.algus), to: dayOfMs(p.lopp) }) })))
-    .filter(({ c, p, gap }) => p.poldAndmevahetuseId === c.part.poldAndmevahetuseId && p.tegevus === c.part.tegevus && gap <= MAX_DAYS && sameProducts(products(c.part), products(p)))
+    .filter(({ c, p, gap }) => p.poldAndmevahetuseId === c.part.poldAndmevahetuseId && p.tegevus === c.part.tegevus && gap <= MAX_DAYS && sameProducts(p.tegevus, products(c.part), products(p)))
     .sort((a, b) => a.gap - b.gap);
   const usedC = new Set<string>(), usedP = new Set<string>();
   const matches: { entryId: string; partNo: number; activity: PriaActivityDto }[] = [];

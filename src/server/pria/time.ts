@@ -12,6 +12,10 @@ export function tallinnMs(day: string, hour: number, minute: number): number {
   return guess - offsetMinutes(guess) * 60_000; // Tallinna kellakeeramine on kell 03/04, päeva algus ja lõpp pole kunagi selle sees
 }
 
+const TALLINN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Tallinn', year: 'numeric', month: '2-digit', day: '2-digit' });
+/** ms UTC → Tallinna kalendripäev 'YYYY-MM-DD' (PRIA ajatemplid on UTC, päev tuleb Tallinna ajas). */
+export const dayOfMs = (ms: number): string => TALLINN_DAY.format(new Date(ms));
+
 export const dayOf = (d: Date): string => d.toISOString().slice(0, 10); // kande kuupäev on salvestatud UTC keskööna
 
 /** PRIA: algus/lõpp vahemikus hooajale eelneva aasta 1. juuli 00:00 … järgneva aasta 9. veebruar 23:59 (Tallinn). */
