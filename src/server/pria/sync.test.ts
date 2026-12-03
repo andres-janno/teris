@@ -218,4 +218,14 @@ describe('sendToPria parandused (ring 1)', () => {
     const [s] = await syncsOf(id);
     expect([s.status, (s.lastErrors as any[])[0].kood]).toEqual(['SENDING', 'VIGA_001']);
   });
+
+  it('lukk: vabastamine puudutab ainult oma lukku (üle võetud lukk jääb alles)', async () => {
+    const id = await newEntry('2026-05-09');
+    const other = new Date(Date.now() + 60_000);
+    other.setMilliseconds(0);
+    const orig = mock.saveActivities.bind(mock);
+    mock.saveActivities = async (...a) => { await lock(other); return orig(...a); }; // teine saatmine võttis aegunud luku üle
+    await send([id]);
+    expect((await lockOf())?.getTime()).toBe(other.getTime());
+  });
 });

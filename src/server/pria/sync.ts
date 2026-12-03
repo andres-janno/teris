@@ -18,20 +18,22 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 
 const LOCK_MS = 10 * 60_000;
 /** Aasta saatmise lukk (üks UPDATE): võtab ainult siis, kui keegi ei saada või lukk on üle 10 min vana. */
-async function takeLock(year: number): Promise<boolean> {
-  const now = new Date();
+async function takeLock(year: number): Promise<Date | null> {
+  const now = new Date(); // salvestatakse täpselt see väärtus (timestamp(3) = millisekundid, JS Date sama täpsusega)
   const r = await prisma.priaYearState.updateMany({ where: { year, OR: [{ sendingSince: null }, { sendingSince: { lt: new Date(now.getTime() - LOCK_MS) } }] }, data: { sendingSince: now } });
-  return r.count > 0;
+  return r.count > 0 ? now : null;
 }
 
 export async function sendToPria(o: { year: number; entryIds: string[]; syncIds: string[]; user: PriaUser; userId: string; clientId: number; transport: PriaTransport }): Promise<SendResult> {
   // Toomise kontroll enne lukku: PriaYearState rida tekib ainult toomisel (fetchedAt on kohustuslik), seega lukk ei loo rida.
   if (!(await prisma.priaYearState.findFirst({ where: { year: o.year } }))) throw Object.assign(new Error('Too enne PRIA andmed (hooaja esimene saatmine)'), { status: 409 });
-  if (!(await takeLock(o.year))) throw Object.assign(new Error('PRIA saatmine selle aasta kohta juba käib, proovi hetke pärast uuesti'), { status: 409 });
+  const mine = await takeLock(o.year);
+  if (!mine) throw Object.assign(new Error('PRIA saatmine selle aasta kohta juba käib, proovi hetke pärast uuesti'), { status: 409 });
   try {
     return await sendLocked(o);
   } finally {
-    await prisma.priaYearState.updateMany({ where: { year: o.year }, data: { sendingSince: null } });
+    // Vabasta ainult oma lukk: aegunud luku võis vahepeal teine saatmine üle võtta
+    await prisma.priaYearState.updateMany({ where: { year: o.year, sendingSince: mine }, data: { sendingSince: null } });
   }
 }
 
