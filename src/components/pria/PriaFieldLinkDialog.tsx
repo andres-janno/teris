@@ -1,5 +1,5 @@
 // src/components/pria/PriaFieldLinkDialog.tsx — Terise põllu hooaegade sidumine PRIA põldudega (kinnita pakkumine / vali käsitsi / eemalda).
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import { api } from '../../services/api';
 import { formatQty } from '../../services/units';
@@ -18,11 +18,16 @@ export function PriaFieldLinkDialog({ open, year, onOpenChange, onChanged }: {
   const [picked, setPicked] = useState<Record<number, string>>({});
   const [changed, setChanged] = useState(false);
 
+  const reqRef = useRef(0); // vana aasta hilinenud vastus ei tohi uue aasta andmeid üle kirjutada
   const load = useCallback(async () => {
-    try { setData(await api.priaFieldLinks(year)); setError(null); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Põldude sidumine pole saadaval'); }
+    const id = ++reqRef.current;
+    try { const d = await api.priaFieldLinks(year); if (id === reqRef.current) { setData(d); setError(null); } }
+    catch (e) { if (id === reqRef.current) setError(e instanceof Error ? e.message : 'Põldude sidumine pole saadaval'); }
   }, [year]);
-  useEffect(() => { if (open) { setChanged(false); setPicked({}); void load(); } }, [open, load]);
+  useEffect(() => {
+    if (open) { setData(null); setChanged(false); setPicked({}); void load(); }
+    return () => { reqRef.current++; };
+  }, [open, load]);
 
   const priaById = useMemo(() => new Map((data?.priaFields ?? []).map((p) => [p.id, p])), [data]);
   const suggestionBySeason = useMemo(() => {

@@ -1,5 +1,5 @@
 // src/components/pria/PriaExportView.tsx — Põllutööd → PRIA: kanded, mida saab e-põlluraamatusse saata; toomine, sidumine, saatmine.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Download, Send, Link2, RefreshCw } from 'lucide-react';
 import { api } from '../../services/api';
 import { formatDate, formatDateTimeTallinn } from '../../services/dateFormat';
@@ -14,9 +14,14 @@ import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, year
 import { PriaStatusBadge } from './PriaStatusBadge';
 import { PriaFieldLinkDialog } from './PriaFieldLinkDialog';
 import { PersonalCodeDialog } from './PersonalCodeDialog';
-import { PRIA_STATUS_META, SENDABLE, filterRows, sendCounts, type RowFilter } from './priaStatus';
+import { PRIA_STATUS_META, SENDABLE, filterRows, sendCounts, selectedVisible, pruneSelection, type RowFilter } from './priaStatus';
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+/** 422: server saadab PRIA veateated (`body.errors`: { kood, kirjeldus }) — näitame need loendina. */
+const errDetails = (e: unknown): string[] => {
+  const list = (e as { body?: { errors?: unknown } } | null)?.body?.errors;
+  return Array.isArray(list) ? list.map((x) => (typeof x === 'string' ? x : (x as { kirjeldus?: string } | null)?.kirjeldus ?? '')).filter(Boolean) : [];
+};
 const STATUS_ORDER = Object.keys(PRIA_STATUS_META) as PriaEntryStatus[];
 
 export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork, user, onUserChange }: {
@@ -31,7 +36,10 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
   const [busy, setBusy] = useState<'fetch' | 'send' | 'client' | null>(null);
   const [fetchResult, setFetchResult] = useState<PriaFetchSummary | null>(null);
   const [sendResult, setSendResult] = useState<PriaSendResult | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionErrorText] = useState<string | null>(null);
+  const [actionDetails, setActionDetails] = useState<string[]>([]);
+  const setActionError = (m: string | null, e?: unknown) => { setActionErrorText(m); setActionDetails(m && e ? errDetails(e) : []); };
+  const reqRef = useRef(0); // viimane koondvaate päring: vanema aasta hilinenud vastus ignoreeritakse
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
@@ -42,14 +50,17 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
     catch (e) { setAccess({ state: 'UNAVAILABLE', message: errText(e, 'PRIA ühenduse olek pole saadaval') }); }
   }, []);
   const loadOverview = useCallback(async () => {
+    const id = ++reqRef.current;
     try {
       const o = await api.priaOverview(year);
+      if (id !== reqRef.current) return;
       setOverview(o); setLoadError(null);
       const keys = new Set(o.rows.map((r) => r.key));
       setSelected((s) => new Set([...s].filter((k) => keys.has(k))));
-    } catch (e) { setLoadError(errText(e, 'PRIA koondvaade pole saadaval')); }
+    } catch (e) { if (id === reqRef.current) setLoadError(errText(e, 'PRIA koondvaade pole saadaval')); }
   }, [year]);
   useEffect(() => { void loadAccess(); }, [loadAccess]);
+  useEffect(() => () => { reqRef.current++; }, []);
   useEffect(() => { setOverview(null); setSelected(new Set()); setFetchResult(null); setSendResult(null); setActionError(null); void loadOverview(); }, [loadOverview]);
 
   const connected = access?.state === 'OK' || access?.state === 'VIEW_ONLY';
@@ -62,33 +73,38 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
   const workOptions = useMemo(() => [...new Set(rows.map((r) => r.workName))].sort((a, b) => a.localeCompare(b, 'et')).map((v) => ({ value: v, label: v })), [rows]);
   const statusOptions = STATUS_ORDER.map((s) => ({ value: s, label: PRIA_STATUS_META[s].label }));
   const allVisibleSelected = sendableVisible.length > 0 && sendableVisible.every((r) => selected.has(r.key));
-  const selectedCount = rows.filter((r) => selected.has(r.key) && SENDABLE.has(r.status)).length;
+  const chosen = useMemo(() => selectedVisible(rows, filter, selected), [rows, filter, selected]);
+  const selectedCount = chosen.length;
+  const updateFilter = (patch: Partial<RowFilter>) => {
+    const next = { ...filter, ...patch };
+    setFilter(next);
+    setSelected((s) => pruneSelection(rows, next, s));
+  };
   const toggle = (key: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(key); else n.delete(key); return n; });
 
   const doFetch = async () => {
     setBusy('fetch'); setActionError(null); setFetchResult(null);
     try { setFetchResult(await api.priaFetch(year)); await loadOverview(); }
-    catch (e) { setActionError(errText(e, 'PRIA andmete toomine ebaõnnestus')); }
+    catch (e) { setActionError(errText(e, 'PRIA andmete toomine ebaõnnestus'), e); }
     finally { setBusy(null); }
   };
   const chooseClient = async () => {
     setBusy('client'); setActionError(null);
     try { await api.priaChooseClient(Number(clientId)); await loadAccess(); }
-    catch (e) { setActionError(errText(e, 'PRIA kliendi valik ebaõnnestus')); }
+    catch (e) { setActionError(errText(e, 'PRIA kliendi valik ebaõnnestus'), e); }
     finally { setBusy(null); }
   };
   const doSend = async () => {
     setConfirmOpen(false); setBusy('send'); setActionError(null); setSendResult(null);
-    const chosen = rows.filter((r) => selected.has(r.key) && SENDABLE.has(r.status));
     try {
       setSendResult(await api.priaSend(year, chosen.filter((r) => r.entryId !== null).map((r) => r.entryId!),
         chosen.filter((r) => r.entryId === null && r.status === 'PENDING_DELETE').flatMap((r) => r.syncIds)));
       setSelected(new Set());
-    } catch (e) { setActionError(errText(e, 'PRIA-sse saatmine ebaõnnestus')); }
+    } catch (e) { setActionError(errText(e, 'PRIA-sse saatmine ebaõnnestus'), e); }
     finally { setBusy(null); await loadOverview(); }
   };
   const sendAllReady = () => { setSelected(new Set(sendableVisible.map((r) => r.key))); setConfirmOpen(true); };
-  const confirmCounts = sendCounts(rows, selected);
+  const confirmCounts = sendCounts(chosen, new Set(chosen.map((r) => r.key)));
 
   const openRow = (r: PriaOverviewRow) => { if (r.fieldWorkId) onOpenWork(r.fieldWorkId); };
   const reasonCell = (r: PriaOverviewRow) => {
@@ -137,7 +153,7 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
             <div className="flex flex-wrap items-center gap-2.5">
               <div className={yearSelectorGroupClass}>
                 <span className={yearLabelClass}><Calendar size={15} /><span>Hooaeg:</span></span>
-                <ToggleGroup variant="pills" aria-label="Hooaasta" value={String(year)} onValueChange={(v) => v && onSelectYear(Number(v))}>
+                <ToggleGroup variant="pills" aria-label="Hooaasta" disabled={busy !== null} value={String(year)} onValueChange={(v) => v && onSelectYear(Number(v))}>
                   {availableYears.map((y) => <ToggleGroupItem key={y} value={String(y)}>{y}</ToggleGroupItem>)}
                 </ToggleGroup>
               </div>
@@ -151,16 +167,28 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
               <span className="text-sm text-muted-foreground">
                 {overview?.fetchedAt ? `Viimati toodud ${formatDateTimeTallinn(overview.fetchedAt)}${overview.fetchedBy ? ` (${overview.fetchedBy})` : ''}` : overview ? 'Pole veel toodud — enne esimest saatmist too PRIA andmed' : ''}
               </span>
-              <Button size="icon-sm" title="Värskenda koondvaadet" aria-label="Värskenda koondvaadet" onClick={() => void loadOverview()}><RefreshCw size={14} /></Button>
+              <Button size="icon-sm" title="Värskenda koondvaadet" aria-label="Värskenda koondvaadet" disabled={busy !== null} onClick={() => void loadOverview()}><RefreshCw size={14} /></Button>
             </div>
 
-            {actionError && <Alert tone="error"><span>{actionError}</span></Alert>}
+            {actionError && (
+              <Alert tone="error">
+                <div className="flex flex-col gap-1">
+                  <span>{actionError}</span>
+                  {actionDetails.length > 0 && <ul className="m-0 list-disc pl-4">{actionDetails.map((d, i) => <li key={i}>{d}</li>)}</ul>}
+                </div>
+              </Alert>
+            )}
             {fetchResult && <Alert tone="success"><span>Põlde {fetchResult.fields}, automaatselt seotud {fetchResult.autoLinked}, olemasolevaid tegevusi seotud {fetchResult.activitiesLinked}, ainult PRIA-s {fetchResult.priaOnly}</span></Alert>}
             {sendResult && (sendResult.aborted
               ? <Alert tone="error"><span>{sendResult.aborted}</span></Alert>
               : <Alert tone={sendResult.failed ? 'warning' : 'success'}><span>Lisatud {sendResult.added}, üle kirjutatud {sendResult.updated}, kustutatud {sendResult.deleted}, vigaseid {sendResult.failed}, vahele jäetud (puuduvad andmed) {sendResult.skipped}</span></Alert>)}
             {sendResult && sendResult.errors.length > 0 && (
-              <Alert tone="warning"><ul className="m-0 list-disc pl-4">{sendResult.errors.slice(0, 10).map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert>
+              <Alert tone="warning">
+                <div className="flex flex-col gap-1">
+                  <ul className="m-0 list-disc pl-4">{sendResult.errors.slice(0, 10).map((e, i) => <li key={i}>{e.message}</li>)}</ul>
+                  {sendResult.errors.length > 10 && <span>+{sendResult.errors.length - 10} veel</span>}
+                </div>
+              </Alert>
             )}
             {loadError && <Alert tone="error"><span>{loadError}</span></Alert>}
 
@@ -175,18 +203,18 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
               <span className="text-xs text-muted-foreground">{counts.map((c) => `${PRIA_STATUS_META[c.s].label} ${c.n}`).join(' · ')}</span>
             )}>
               <FilterBarItem>
-                <FilterClear active={!!filter.status} onClear={() => setFilter((f) => ({ ...f, status: '' }))}>
-                  <FilterSelect ariaLabel="Staatus" value={filter.status} onChange={(v) => setFilter((f) => ({ ...f, status: v as PriaEntryStatus | '' }))} options={[{ value: '', label: 'Kõik staatused' }, ...statusOptions]} />
+                <FilterClear active={!!filter.status} onClear={() => updateFilter({ status: '' })}>
+                  <FilterSelect ariaLabel="Staatus" value={filter.status} onChange={(v) => updateFilter({ status: v as PriaEntryStatus | '' })} options={[{ value: '', label: 'Kõik staatused' }, ...statusOptions]} />
                 </FilterClear>
               </FilterBarItem>
               <FilterBarItem>
-                <FilterClear active={!!filter.field} onClear={() => setFilter((f) => ({ ...f, field: '' }))}>
-                  <FilterSelect ariaLabel="Põld" value={filter.field} onChange={(v) => setFilter((f) => ({ ...f, field: v }))} options={[{ value: '', label: 'Kõik põllud' }, ...fieldOptions]} />
+                <FilterClear active={!!filter.field} onClear={() => updateFilter({ field: '' })}>
+                  <FilterSelect ariaLabel="Põld" value={filter.field} onChange={(v) => updateFilter({ field: v })} options={[{ value: '', label: 'Kõik põllud' }, ...fieldOptions]} />
                 </FilterClear>
               </FilterBarItem>
               <FilterBarItem>
-                <FilterClear active={!!filter.work} onClear={() => setFilter((f) => ({ ...f, work: '' }))}>
-                  <FilterSelect ariaLabel="Töö" value={filter.work} onChange={(v) => setFilter((f) => ({ ...f, work: v }))} options={[{ value: '', label: 'Kõik tööd' }, ...workOptions]} />
+                <FilterClear active={!!filter.work} onClear={() => updateFilter({ work: '' })}>
+                  <FilterSelect ariaLabel="Töö" value={filter.work} onChange={(v) => updateFilter({ work: v })} options={[{ value: '', label: 'Kõik tööd' }, ...workOptions]} />
                 </FilterClear>
               </FilterBarItem>
             </FilterBar>

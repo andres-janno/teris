@@ -29,3 +29,11 @@ export function sendCounts(rows: PriaOverviewRow[], selected: Set<string>) {
   }
   return { add, update, remove, total: add + update + remove };
 }
+
+/** Valitud read, mis on praegu nähtavad (filter) ja saadetavad: ainult need lähevad saatmisele ja loendurisse. */
+export const selectedVisible = (rows: PriaOverviewRow[], f: RowFilter, selected: Set<string>) =>
+  filterRows(rows, f).filter((r) => selected.has(r.key) && SENDABLE.has(r.status));
+
+/** Filtri muutudes jäta valikusse ainult nähtavad read (peidetud valik ei jää märkamatult alles). */
+export const pruneSelection = (rows: PriaOverviewRow[], f: RowFilter, selected: Set<string>) =>
+  new Set(selectedVisible(rows, f, selected).map((r) => r.key));

@@ -1,5 +1,5 @@
 // src/components/pria/PersonalCodeDialog.tsx — kasutaja PRIA isikukood (saatja X-tee päises). Täiskoodi klient tagasi ei saa.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { IdCard, Check } from 'lucide-react';
 import { api } from '../../services/api';
 import { isValidPersonalCode } from '../../services/personalCode';
@@ -22,6 +22,9 @@ export function PersonalCodeDialog({ open, onOpenChange, masked, country: initia
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Avamisel alustame salvestatud riigist (komponent jääb püsti ka suletuna)
+  useEffect(() => { if (open) setCountry(initialCountry || 'EST'); }, [open, initialCountry]);
 
   if (!open) return null;
 

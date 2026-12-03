@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filterRows, sendCounts, PRIA_STATUS_META } from './priaStatus';
+import { filterRows, sendCounts, selectedVisible, pruneSelection, PRIA_STATUS_META } from './priaStatus';
 import type { PriaOverviewRow } from '../../types/pria';
 
 const row = (key: string, status: PriaOverviewRow['status'], over: Partial<PriaOverviewRow> = {}): PriaOverviewRow =>
@@ -18,5 +18,15 @@ describe('priaStatus', () => {
   it('kinnituse loendurid: lisatakse / kirjutatakse üle / kustutatakse; takistused ja saadetud ei loe', () => {
     const rows = [row('a', 'READY', { parts: 2 }), row('b', 'CHANGED'), row('c', 'ERROR'), row('d', 'PENDING_DELETE'), row('e', 'BLOCKED'), row('f', 'SENT')];
     expect(sendCounts(rows, new Set(['a', 'b', 'c', 'd', 'e', 'f']))).toEqual({ add: 2, update: 2, remove: 1, total: 5 });
+  });
+  it('valitud ja nähtavad: peidetud valik ei lähe saatmisele', () => {
+    const rows = [row('a', 'READY'), row('b', 'READY', { fieldName: 'Mets' }), row('c', 'SENT')];
+    const sel = new Set(['a', 'b', 'c']);
+    expect(selectedVisible(rows, { status: '', field: 'Mets', work: '' }, sel).map((r) => r.key)).toEqual(['b']);
+    expect(selectedVisible(rows, { status: '', field: '', work: '' }, sel).map((r) => r.key)).toEqual(['a', 'b']);
+  });
+  it('valiku kärpimine nähtavatele ridadele', () => {
+    const rows = [row('a', 'READY'), row('b', 'READY', { fieldName: 'Mets' })];
+    expect([...pruneSelection(rows, { status: '', field: 'Mets', work: '' }, new Set(['a', 'b']))]).toEqual(['b']);
   });
 });
