@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { activityHash } from './hash';
+import { activityHash, SENT_KEYS } from './hash';
+import { buildActivity, type BuildInput, type BuildLine } from './buildActivity';
+import { buildClassifierIndex } from './classifiers';
+import { CLASSIFIER_SEED } from './classifierSeed';
 
 const p = { poldAndmevahetuseId: 'f', tegevus: 'VAETAMINE', pindala: 10, algus: 1, lopp: 2,
   lisaomadused: { vaetamine: [{ vaetamisviis: 'PINDLAOTAMINE', suurFosforiKogus: false, materjalid: [{ materjal: 'KOMPOST', tooteNimi: 'K', kogus: 1, kogusKokku: 10, yhik: 'TONN_HA', yhikKokku: 'TONN' }] }] } };
@@ -15,5 +18,49 @@ describe('activityHash', () => {
   });
   it('sisu muutus muudab', () => {
     expect(activityHash({ ...p, pindala: 9 })).not.toBe(activityHash(p));
+  });
+});
+
+describe('hash katab kõik ehitaja väljad', () => {
+  const cls = buildClassifierIndex([
+    ...Object.entries(CLASSIFIER_SEED).flatMap(([group, items]) => items.map((i) => ({ group, ...i }))),
+    { group: 'SAAGI_TYYP', code: 'TERAD', name: 'Terad' }, { group: 'SERTIFIKAAT', code: 'C1', name: 'C1' }, { group: 'KASVUFAAS', code: 'BBCH_31', name: 'BBCH 31' }
+  ]);
+  const entry = { id: 'e', date: new Date('2026-04-10T00:00:00Z'), dateTo: null, areaHa: null, notes: null, method: 'Pindlaotamine',
+    priaGrowthStage: 'BBCH_31', priaHighPhosphorus: true, priaPhosphorusContent: 5, priaSoilSampleYear: 2025, workerName: 'Jaan' };
+  const mk = (activityName: string, ln: Partial<BuildLine>): BuildInput => ({ entry, activityName, season: { year: 2026, areaHa: 10 },
+    priaField: { exchangeId: 'f', areaHa: 10 }, tenantName: 'T', lines: [{ kind: 'MATERIAL', articleId: 'a', label: 'X', quantity: 20, unit: 'kg', ratePerHa: 2, priaRegister: null, priaKind: null, priaSpec: null,
+      nKgHa: 10, pKgHa: 5, kKgHa: 3, priaSeedCertificate: 'C1', priaTreated: true, priaResown: false, priaCatchCrop: false, priaUndersown: false,
+      article: { name: 'X', offRegister: false, plantProtectionRegNo: '1', fertilizerRegNo: '2', variety: { name: 'S', srid: 4 } }, ...ln }] });
+  const inputs = [
+    mk('Külvamine/istutamine', { priaRegister: 'Eesti sordiregister' }),
+    mk('Väetamine', { priaRegister: 'Väetis registrist' }),
+    mk('Saagikoristus', { kind: 'HARVEST', unit: 't', priaSpec: 'Põhikultuur', priaKind: 'Terad', article: null })
+  ];
+  const keys = (v: unknown, out = new Set<string>()): Set<string> => {
+    if (Array.isArray(v)) v.forEach((x) => keys(x, out));
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { out.add(k); keys(x, out); }
+    return out;
+  };
+  it('iga ehitaja väljastatud võti on räsi valges nimekirjas ja mõjutab räsi', () => {
+    for (const input of inputs) {
+      const r = buildActivity(input, cls);
+      if (!('parts' in r)) throw new Error(JSON.stringify(r.blockers));
+      const lis = r.parts[0].lisaomadused;
+      for (const k of keys(lis)) expect(SENT_KEYS.has(k), k).toBe(true);
+      const leafKeys = (v: unknown, path: string[] = [], out: string[][] = []): string[][] => {
+        if (Array.isArray(v)) v.forEach((x, i) => leafKeys(x, [...path, String(i)], out));
+        else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) leafKeys(x, [...path, k], out);
+        else out.push(path);
+        return out;
+      };
+      for (const path of leafKeys(lis)) {
+        const clone = structuredClone(lis) as any;
+        let o = clone; for (const seg of path.slice(0, -1)) o = o[seg];
+        const last = path[path.length - 1]; const x = o[last];
+        o[last] = typeof x === 'number' ? x + 1 : typeof x === 'boolean' ? !x : x + 'x';
+        expect(activityHash({ ...r.parts[0], lisaomadused: clone }), path.join('.')).not.toBe(activityHash(r.parts[0]));
+      }
+    }
   });
 });

@@ -1,14 +1,14 @@
 // src/server/pria/hash.ts — PRIA-sse minevate väljade stabiilne SHA-256. Sama funktsioon Terise sisu ja PRIA vastuse jaoks:
 // arvesse lähevad ainult väljad, mida Teris saadab (PRIA lisatud väljad — olek, bilanss, liik, ajad — ei mõjuta).
 import { createHash } from 'crypto';
-import type { PriaPayload } from './buildActivity.ts';
+import { SOWING_VARIETIES_KEY, type PriaPayload } from './buildActivity.ts';
 import type { PriaActivityDto } from './types.ts';
 
 const TOP = ['poldAndmevahetuseId', 'tegevus', 'pindala', 'algus', 'lopp', 'markused', 'lisaomadused'] as const;
-const SENT_KEYS = new Set([
+export const SENT_KEYS = new Set<string>([
   'kasvufaas', 'teostaja', 'materjalid', 'materjal', 'klfId', 'tooteNimi', 'kogus', 'kogusKokku', 'yhik', 'yhikKokku',
   'vaetamisviis', 'suurFosforiKogus', 'fosforiSisaldus', 'mullaprooviAasta', 'ained', 'aine',
-  'sordid', 'sordiRegister', 'klfSortId', 'sordiNimi', 'seemneSertifikaat', 'puhis', 'umberkulv', 'allakulv', 'vahekultuur', 'kogusKokkuYhik',
+  SOWING_VARIETIES_KEY, 'sordiRegister', 'klfSortId', 'sordiNimi', 'seemneSertifikaat', 'puhis', 'umberkulv', 'allakulv', 'vahekultuur', 'kogusKokkuYhik',
   'kultuuriTyyp', 'saagityyp', 'tulemid', 'seireLiik', 'umbroht', 'kahjur', 'taimeHaigus', 'syndmus', 'esinemine', 'labor', 'tooTeostaja',
   'vaetamine', 'lupjamine', 'kulvamine', 'saagikoristus', 'seire', 'taimekaitsevahendiKasutamine', 'mullaprooviVotmine'
 ]);

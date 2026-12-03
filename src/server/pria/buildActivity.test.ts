@@ -141,3 +141,25 @@ describe('buildActivity — külv, koristus, seire, mullaproov', () => {
     expect(p.lisaomadused).toEqual({ mullaprooviVotmine: [{ labor: 'EMU', tooTeostaja: 'Mari' }] });
   });
 });
+
+describe('buildActivity — täiendavad kontrollid', () => {
+  const harvest = (over: Partial<BuildLine> = {}, entryOver: Partial<BuildInput['entry']> = {}) =>
+    base({ activityName: 'Saagikoristus', entry: { ...base().entry, ...entryOver },
+      lines: [line({ kind: 'HARVEST', label: 'Saak', unit: 't', ratePerHa: null, quantity: 55, priaRegister: null, priaSpec: 'Põhikultuur', priaKind: 'Terad', article: null, ...over })] });
+  it('koristus: kultuuri tüüp tuleb priaSpec-ist; vaikeväärtust pole', () => {
+    expect(parts(buildActivity(harvest(), cls))).toHaveLength(1);
+    expect(blockers(buildActivity(harvest({ priaSpec: null, priaRegister: null }), cls))).toEqual(['Kultuuri tüüp puudub']);
+  });
+  it('koristus: kogus ja ühik', () => {
+    expect(blockers(buildActivity(harvest({ quantity: 0 }), cls))).toEqual(['Saagi kogus puudub (kanne peab sisaldama koguse > 0)']);
+    expect(blockers(buildActivity(harvest({ unit: 'l' }), cls))).toEqual(['Saagi ühik peab olema kg või t']);
+  });
+  it('kuupäevade järjekord ja pindala', () => {
+    expect(blockers(buildActivity(base({ entry: { ...base().entry, dateTo: new Date('2026-04-09T00:00:00Z') } }), cls))).toEqual(['Lõppkuupäev 09.04.2026 on varasem kui algkuupäev 10.04.2026']);
+    expect(blockers(buildActivity(base({ entry: { ...base().entry, areaHa: 0 } }), cls))).toEqual(['Pindala peab olema suurem kui 0 ha']);
+  });
+  it('külvinorm, mis ümardub nulliks, on takistus', () => {
+    const r = buildActivity(base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', ratePerHa: 0.3, quantity: 3, priaRegister: 'Muu', priaSeedCertificate: 'C1' })] }), cls);
+    expect(blockers(r)).toEqual(['Toode: külvinorm 0,3 kg/ha ümardub PRIA täisarvuna nulliks']);
+  });
+});

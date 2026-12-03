@@ -54,10 +54,12 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
   if (!tegevus) block(`PRIA tegevuse kood puudub: „${input.activityName}“ (PRIA klassifikaator laadimata)`, 'WORK_TYPE');
 
   const fromDay = dayOf(entry.date), toDay = dayOf(entry.dateTo ?? entry.date);
+  if (toDay < fromDay) block(`Lõppkuupäev ${fmtDay(toDay)} on varasem kui algkuupäev ${fmtDay(fromDay)}`);
   const w = activityWindow(season.year);
   if (fromDay < w.fromDay || toDay > w.toDay) block(`Kuupäev ${fmtDay(fromDay < w.fromDay ? fromDay : toDay)} jääb väljapoole PRIA hooaja ${season.year} vahemikku ${fmtDay(w.fromDay)}–${fmtDay(w.toDay)}`);
 
   const area = entry.areaHa ?? season.areaHa;
+  if (!(area > 0)) block('Pindala peab olema suurem kui 0 ha');
   if (input.priaField && area > 2 * input.priaField.areaHa) block(`Pindala ${fmtNum(area)} ha on üle kahe korra suurem kui PRIA põld (${fmtNum(input.priaField.areaHa)} ha)`);
 
   const amounts = (l: BuildLine, factor = 1) => {
@@ -148,6 +150,7 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
         const u = units(l, ALLOWED.seed);
         if (!reg || !cert || !u) return null;
         const a = amounts(l);
+        if (a.kogus > 0 && Math.round(a.kogus) === 0) { block(`${name}: külvinorm ${fmtNum(a.kogus)} ${u.yhik === 'KG_HA' ? 'kg' : l.unit}/ha ümardub PRIA täisarvuna nulliks`, 'ENTRY'); return null; }
         return {
           sordiRegister: reg, ...(reg === 'SORT_EST' && l.article?.variety?.srid ? { klfSortId: l.article.variety.srid } : {}),
           sordiNimi: (l.article?.variety?.name ?? name).slice(0, MAX_NAME), seemneSertifikaat: cert,
@@ -161,9 +164,12 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
     case PRIA_ACTIVITY.HARVEST: {
       const h = input.lines.find((l) => l.kind === 'HARVEST');
       if (!h) { block('Saagi kogus puudub'); break; }
-      const kultuuriTyyp = cls.code('KULTUURI_TYYP', h.priaSpec ?? h.priaRegister ?? 'Põhikultuur');
+      const cropRaw = h.priaSpec?.trim() || h.priaRegister?.trim() || null;
+      const kultuuriTyyp = cls.code('KULTUURI_TYYP', cropRaw);
       const saagityyp = cls.code('SAAGI_TYYP', h.priaKind);
-      if (!kultuuriTyyp) block('Kultuuri tüüp puudub');
+      if (!kultuuriTyyp) block(cropRaw ? `Kultuuri tüüp „${cropRaw}“ puudub PRIA klassifikaatorist` : 'Kultuuri tüüp puudub');
+      if (!(h.quantity > 0)) block('Saagi kogus puudub (kanne peab sisaldama koguse > 0)');
+      if (!['kg', 't'].includes(h.unit)) block('Saagi ühik peab olema kg või t');
       if (!saagityyp) block(h.priaKind ? `Saagi tüüp „${h.priaKind}“ puudub PRIA klassifikaatorist` : 'Saagi tüüp puudub');
       const factor = h.unit === 'kg' ? 0.001 : 1;
       extrasList = [wrapExtras('saagikoristus', [{ kultuuriTyyp, saagityyp, ...amounts({ ...h, ratePerHa: null }, factor), yhik: 'TONN_HA', yhikKokku: 'TONN' }])];
