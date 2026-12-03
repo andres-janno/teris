@@ -197,6 +197,8 @@ model FieldSeason {
   notes               String?
   geometry            Json // GeoJSON Polygon | MultiPolygon
   weatherPointId      Int? // lähim ERA5-Landi ruut (öine sidumine, src/server/weather/points.ts)
+  priaFieldId         String?       @map("pria_field_id") // seotud PRIA põld (pria_fields)
+  priaLinkMode        PriaLinkMode? @map("pria_link_mode")
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
   createdBy           String? // looja kasutajatunnus (täidetakse automaatselt)
@@ -209,6 +211,7 @@ model FieldSeason {
   weatherPoint     WeatherPoint?          @relation(fields: [weatherPointId], references: [id], onDelete: SetNull)
   cropEntity       Crop?                  @relation(fields: [cropId], references: [id], onDelete: SetNull)
   varietyEntity    CropVariety?           @relation(fields: [varietyId], references: [id], onDelete: SetNull)
+  priaField        PriaField?             @relation(fields: [priaFieldId], references: [id], onDelete: SetNull)
   fieldWorks       FieldWork[]
   tripFields       VehicleTripField[]
 
@@ -221,6 +224,7 @@ model FieldSeason {
   @@index([tenantId])
   @@index([weatherPointId])
   @@index([operatorId])
+  @@index([priaFieldId])
   @@map("field_seasons")
 }
 
@@ -717,6 +721,7 @@ model CropVariety {
   potentialYieldTonsHa    Float? // Saagipotentsiaal t/ha
   qualityClass            String? // Kvaliteediklass (nt Toiduvili E, I, söödavili)
   priaName                String? // PRIA nimetuse alus, kui PRIA eristab sorti (nt '"Sangaste" rukis'); tühi = kultuuri oma
+  priaVarietyId           String?  @map("pria_variety_id") // sordiregistri kirje (srid)
   notes                   String?
   isActive                Boolean  @default(true)
   createdAt               DateTime @default(now())
@@ -726,6 +731,7 @@ model CropVariety {
 
   crop         Crop          @relation(fields: [cropId], references: [id], onDelete: Cascade)
   fieldSeasons FieldSeason[]
+  priaVariety  PriaVariety?  @relation(fields: [priaVarietyId], references: [id], onDelete: SetNull)
 
   articles Article[]
 
@@ -980,6 +986,9 @@ model Article {
   pPct               Float?
   kPct               Float?
   aliases            String[] @default([]) // asendatud materjalide nimed (nameKey kujul); PRIA import seob need selle materjaliga
+  priaPlantProtectionId String?  @map("pria_plant_protection_id") // taimekaitsevahendite registri kirje
+  priaFertilizerId      String?  @map("pria_fertilizer_id") // väetiste registri kirje (ka lubiväetis)
+  priaOffRegister       Boolean  @default(false) @map("pria_off_register") // registriväline toode
   isActive           Boolean  @default(true)
   notes              String?
   stockIssueCount    Int      @default(0) // põllutöö kanderead, mida ei saa laoühikusse teisendada (arvestusest väljas)
@@ -1003,6 +1012,8 @@ model Article {
   implementServices Implement[]         @relation("ImplementService")
   partyServices     RelatedParty[]      @relation("PartyService")
   attachments       Attachment[]
+  priaPlantProtection PriaPlantProtectionProduct? @relation(fields: [priaPlantProtectionId], references: [id], onDelete: SetNull)
+  priaFertilizer      PriaFertilizer?             @relation(fields: [priaFertilizerId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, categoryId, name])
   @@index([categoryId])
@@ -1142,6 +1153,11 @@ model WorkEntry {
   harvestTonnesManual  Boolean       @default(false) // saagi tonnid käsitsi lukustatud, punkri kaalu jaotusest väljas
   warehouseId          String? // ladu, kust kande materjalid võetakse; tühi = põhiladu
   tripId               String? // sõitude registri sõit, millest kanne tehti; tühi = seoseta
+  priaExcluded          Boolean   @default(false) @map("pria_excluded") // „Ära saada PRIA-sse“
+  priaGrowthStage       String?   @map("pria_growth_stage") // taimekaitse kasvufaas (PRIA KASVUFAAS kood)
+  priaHighPhosphorus    Boolean?  @map("pria_high_phosphorus") // väetamine: suur fosfori kogus
+  priaPhosphorusContent Float?    @map("pria_phosphorus_content") // mulla fosforisisaldus (kohustuslik, kui suur fosfori kogus)
+  priaSoilSampleYear    Int?      @map("pria_soil_sample_year") // mullaproovi aasta (kohustuslik, kui suur fosfori kogus)
   source               WorkSource    @default(MANUAL)
   createdById          String?
   financeStatus        FinanceStatus @default(PENDING)
@@ -1164,6 +1180,7 @@ model WorkEntry {
   trip               VehicleTrip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
   lines              WorkEntryLine[]
   attachments        Attachment[]
+  priaSyncs          PriaActivitySync[]
 
   @@index([fieldWorkId])
   @@index([harvestLotId])
@@ -1198,6 +1215,11 @@ model WorkEntryLine {
   pKgHa             Float?
   kKgHa             Float?
   warehouseId       String? // kulumaterjali rea ladu; tühi = kande ladu (vanad kanded)
+  priaSeedCertificate String?  @map("pria_seed_certificate") // külv: seemne sertifikaat (PRIA SERTIFIKAAT kood)
+  priaTreated         Boolean? @map("pria_treated") // külv: puhitud seeme
+  priaResown          Boolean? @map("pria_resown") // külv: ümberkülv
+  priaCatchCrop       Boolean? @map("pria_catch_crop") // külv: vahekultuur
+  priaUndersown       Boolean? @map("pria_undersown") // külv: allakülv
   sortOrder         Int               @default(0)
 
   entry     WorkEntry  @relation(fields: [entryId], references: [id], onDelete: Cascade)
@@ -1442,6 +1464,8 @@ model User {
   lastLoginAt         DateTime?
   lastSeenReleaseAt   DateTime? @map("last_seen_release_at") // viimati nähtud uuenduste teavitus
   receiveReleaseNotes Boolean   @default(true) @map("receive_release_notes") // kas saata uuenduste e-kirju
+  personalCode        String?   @map("personal_code") // PRIA saatja isikukood (X-Road-UserId); teistele ei kuvata
+  personalCodeCountry String    @default("EST") @map("personal_code_country") // EST | FIN | LVA | LTU
   createdAt           DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   createdBy          String? // looja kasutajatunnus (täidetakse automaatselt)
@@ -1553,6 +1577,7 @@ model Tenant {
   registryCode   String?
   status         TenantStatus @default(ACTIVE)
   primaryPartyId String? // Ettevõte ise seotud isikute registris (roll OPERATOR) — tema keskkonnas
+  priaClientId   BigInt?      @map("pria_client_id") // PRIA KHM ID (esindatavate päringust)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -1941,4 +1966,158 @@ model TenantWeatherCredential {
   lastError  String? // viimane võtmega seotud viga (401/403)
 
   @@map("tenant_weather_credentials")
+}
+
+// ============================================================================
+// PRIA E-PÕLLURAAMAT (X-tee eksport) — vt docs/superpowers/specs/2026-12-03-pria-eksport-design.md
+// ============================================================================
+enum PriaLinkMode {
+  AUTO      // massiiv + number + kuju kattuvad
+  CONFIRMED // pakutud vaste kinnitatud
+  MANUAL    // käsitsi valitud
+}
+
+enum PriaSyncStatus {
+  SENDING        // POST tehtud/tegemisel, vastust pole salvestatud (korduskatse kontrollib PRIA-st)
+  SENT
+  ERROR
+  PENDING_DELETE // kanne kustutatud/välja jäetud, PRIA-st veel kustutamata
+  DELETED
+}
+
+enum PriaClassifierSource {
+  SEED // juhendist, kuni X-tee päringuni
+  PRIA
+}
+
+// PRIA põld (ettevõtte ja aasta kaupa), toodud põldude päringust
+model PriaField {
+  id         String   @id @default(cuid())
+  tenantId   String   @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id")
+  year       Int
+  exchangeId String   @map("exchange_id") // PRIA andmevahetuseId (UUID)
+  fieldNo    String   @map("field_no") // poldNr
+  blockId    String?  @map("block_id") // massiivXyId
+  areaHa     Float    @map("area_ha") // poldPindala
+  cropCode   String?  @map("crop_code") // pollukultuur
+  geometry   Json // GeoJSON WGS84 (teisendatud EPSG:3301-st)
+  raw        Json // PRIA vastuse objekt
+  fetchedAt  DateTime @map("fetched_at")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  fieldSeasons FieldSeason[]
+
+  @@unique([tenantId, year, exchangeId])
+  @@index([tenantId])
+  @@map("pria_fields")
+}
+
+// Kande osa saatmise seis (osa = väetamise/lupjamise materjal; muidu 0)
+model PriaActivitySync {
+  id                  String         @id @default(cuid())
+  tenantId            String         @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id")
+  workEntryId         String?        @map("work_entry_id") // kustutatud kandel null
+  partNo              Int            @default(0) @map("part_no")
+  exchangeId          String         @map("exchange_id") // Terise genereeritud UUID v4 (või PRIA oma, kui seoti olemasolevaga)
+  year                Int
+  priaFieldExchangeId String?        @map("pria_field_exchange_id") // põld, kuhu viimati saadeti
+  status              PriaSyncStatus
+  sentPayload         Json?          @map("sent_payload")
+  sentHash            String?        @map("sent_hash") // null = PRIA pole seda kunagi vastu võtnud
+  sentAt              DateTime?      @map("sent_at")
+  sentById            String?        @map("sent_by_id")
+  lastResponse        Json?          @map("last_response")
+  lastErrors          Json?          @map("last_errors")
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  workEntry WorkEntry? @relation(fields: [workEntryId], references: [id], onDelete: SetNull)
+
+  @@unique([workEntryId, partNo])
+  @@index([tenantId, year])
+  @@map("pria_activity_syncs")
+}
+
+// Ettevõtte PRIA aasta seis: viimane toomine ja tegevused, mis on ainult PRIA-s
+model PriaYearState {
+  id        String   @id @default(cuid())
+  tenantId  String   @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id")
+  year      Int
+  fetchedAt DateTime @map("fetched_at")
+  fetchedBy String?  @map("fetched_by")
+  priaOnly  Json     @default("[]") @map("pria_only") // PriaOnlyActivity[]
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, year])
+  @@map("pria_year_states")
+}
+
+// Platvormi registrid (ilma tenantId-ta, nagu weather_points). Registrist kadunud kirje: activeInRegister=false.
+model PriaPlantProtectionProduct {
+  id                String   @id @default(cuid())
+  regNo             String   @unique @map("reg_no") // RegistreerimiseNumber → klfId
+  name              String // TaimekaitsevahendiNimi
+  kind              String? // TaimekaitsevahendiLiik
+  activeIngredients String?  @map("active_ingredients") // „Mefentriflukonasool 100 g/l; …“
+  activeInRegister  Boolean  @default(true) @map("active_in_register")
+  updatedAt         DateTime @updatedAt
+
+  articles Article[]
+
+  @@map("pria_plant_protection_products")
+}
+
+model PriaFertilizer {
+  id               String   @id @default(cuid())
+  regNo            String   @unique @map("reg_no") // register_nr → klfId
+  name             String // kaubandus_nimi
+  kind             String? // liik_nimi
+  registerType     String?  @map("register_type") // PMA_REGISTER_VAETIS | PMA_REGISTER_EL_VAETISTOODE
+  nPct             Float?   @map("n_pct")
+  pPct             Float?   @map("p_pct")
+  kPct             Float?   @map("k_pct")
+  activeInRegister Boolean  @default(true) @map("active_in_register")
+  updatedAt        DateTime @updatedAt
+
+  articles Article[]
+
+  @@map("pria_fertilizers")
+}
+
+model PriaVariety {
+  id               String   @id @default(cuid())
+  srid             Int      @unique // → klfSortId
+  name             String // sordinimi
+  species          String? // liiginimi
+  status           String? // sordilehestaatus
+  activeInRegister Boolean  @default(true) @map("active_in_register")
+  updatedAt        DateTime @updatedAt
+
+  cropVarieties CropVariety[]
+
+  @@map("pria_varieties")
+}
+
+model PriaClassifier {
+  id        String               @id @default(cuid())
+  group     String // TEGEVUS, VAETAMISE_MATERJAL, …
+  code      String
+  name      String
+  extra     Json?
+  source    PriaClassifierSource
+  updatedAt DateTime             @updatedAt
+
+  @@unique([group, code])
+  @@map("pria_classifiers")
+}
+
+model PriaRegistrySync {
+  source        String    @id // PLANT_PROTECTION | FERTILIZER | VARIETY | CLASSIFIERS
+  lastAttemptAt DateTime? @map("last_attempt_at")
+  lastSuccessAt DateTime? @map("last_success_at")
+  rowCount      Int       @default(0) @map("row_count")
+  lastError     String?   @map("last_error")
+
+  @@map("pria_registry_syncs")
 }
