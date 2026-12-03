@@ -7,6 +7,8 @@ import { LayerControl } from './components/LayerControl';
 import { CultivationControl } from './components/CultivationControl';
 import { VehicleTracker } from './components/VehicleTracker';
 import { MapYearSelector } from './components/MapYearSelector';
+import { PersonalCodeDialog } from './components/pria/PersonalCodeDialog';
+import { WorksTabs } from './components/WorksTabs';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { AiConnectionModal } from './components/AiConnectionModal';
 import { WeatherCredentialModal } from './components/WeatherCredentialModal';
@@ -161,10 +163,11 @@ const LEGACY_DATA_CACHE_KEYS = [
 
 interface AppProps {
   user: AuthUser;
+  onUserChange: (user: AuthUser) => void;
   onLogout: () => void;
 }
 
-export const App: React.FC<AppProps> = ({ user, onLogout }) => {
+export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   // Database connection status
   const [dbConnected, setDbConnected] = useState<boolean>(false);
   // Käivituse andmed (sh masinapargi register) on laetud — alles siis tohib asukohti taustal laadida,
@@ -617,6 +620,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
 
   // Sõidu põllurea kande link (Tehnika → Sõidud): avab põllutööde vaate selle töö valikuga
   const [worksFocusId, setWorksFocusId] = useState<string | null>(null);
+  const [personalCodeOpen, setPersonalCodeOpen] = useState(false);
   const clearWorksFocus = React.useCallback(() => setWorksFocusId(null), []);
   // Kaardi põllukastist avatud põllutööde vaate otsing
   const [worksSearch, setWorksSearch] = useState<string | null>(null);
@@ -1846,6 +1850,7 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
         currentUser={user}
         onChangePassword={() => setIsChangePasswordOpen(true)}
         onOpenAiConnection={() => setIsAiConnectionOpen(true)}
+        onOpenPersonalCode={() => setPersonalCodeOpen(true)}
         onOpenUsers={user.isAdmin ? () => setIsUsersAdminOpen(true) : undefined}
         onOpenWeatherCredential={user.isAdmin && hasModule(user, 'WEATHER') ? () => setIsWeatherCredentialOpen(true) : undefined}
         onLogout={onLogout}
@@ -1931,23 +1936,33 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
 
       {mainView === 'works' && (
         <Suspense fallback={null}>
-          <FieldWorksBoard
+          <WorksTabs
             year={selectedYear}
-            onSelectYear={setSelectedYear}
             availableYears={availableYears}
-            seasons={seasons}
-            masterFields={operatorMasterFields}
-            crops={crops}
-            parties={parties}
-            vehicles={rawVehicles.map((v) => ({ id: v.id, name: v.name }))}
-            implementsList={implementsList.map((i) => ({ id: i.id, name: i.name }))}
-            onOpenWorkRegister={() => setIsWorkRegisterOpen(true)}
-            canManageFinance={user.isAdmin || user.isFinanceManager}
-            telemetryEnabled={modules.telemetry}
-            initialWorkId={worksFocusId}
-            onInitialWorkConsumed={clearWorksFocus}
-            initialSearch={worksSearch}
-            onInitialSearchConsumed={clearWorksSearch}
+            onSelectYear={setSelectedYear}
+            user={user}
+            onUserChange={onUserChange}
+            onOpenWork={(id) => setWorksFocusId(id)}
+            board={
+              <FieldWorksBoard
+                year={selectedYear}
+                onSelectYear={setSelectedYear}
+                availableYears={availableYears}
+                seasons={seasons}
+                masterFields={operatorMasterFields}
+                crops={crops}
+                parties={parties}
+                vehicles={rawVehicles.map((v) => ({ id: v.id, name: v.name }))}
+                implementsList={implementsList.map((i) => ({ id: i.id, name: i.name }))}
+                onOpenWorkRegister={() => setIsWorkRegisterOpen(true)}
+                canManageFinance={user.isAdmin || user.isFinanceManager}
+                telemetryEnabled={modules.telemetry}
+                initialWorkId={worksFocusId}
+                onInitialWorkConsumed={clearWorksFocus}
+                initialSearch={worksSearch}
+                onInitialSearchConsumed={clearWorksSearch}
+              />
+            }
           />
         </Suspense>
       )}
@@ -2313,6 +2328,8 @@ export const App: React.FC<AppProps> = ({ user, onLogout }) => {
         />
       </DeferredMount>
 
+      <PersonalCodeDialog open={personalCodeOpen} onOpenChange={setPersonalCodeOpen} masked={user.personalCodeMasked} country={user.personalCodeCountry}
+        onSaved={(personalCodeMasked, personalCodeCountry) => onUserChange({ ...user, personalCodeMasked, personalCodeCountry })} />
       <ChangePasswordModal isOpen={isChangePasswordOpen} onClose={() => setIsChangePasswordOpen(false)} />
       <AiConnectionModal isOpen={isAiConnectionOpen} onClose={() => setIsAiConnectionOpen(false)} />
       <WeatherCredentialModal isOpen={isWeatherCredentialOpen} onClose={() => setIsWeatherCredentialOpen(false)} readOnly={!!user.supportView} />

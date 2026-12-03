@@ -10,6 +10,7 @@ import type { SoilSample, SoilGeometry } from '../types/soilSample';
 import type { AttachmentDto, AttachmentOwnerRef, LinkedAttachmentDto, MapPhotoDto } from './attachmentTypes';
 import type { PreparedUpload } from './attachmentFiles';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
+import type { PriaAccess, PriaOverview, PriaFetchSummary, PriaSendResult, PriaFieldLinks, PriaEntryState, PriaClassifierOption, PriaRegistryKind, PriaRegistryItem, PriaRegistryMatch } from '../types/pria';
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
 import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntryInput, FinanceEntry, FieldResult, FinanceStatus, TelemetrySuggestion, FieldWorkPlanInput, FieldSeasonWorks } from '../types/fieldWork';
 import type { ApiKeyRow, CreatedApiKey } from '../types/apiKey';
@@ -1025,7 +1026,35 @@ export const api = {
 
   async getFieldResults(year: number): Promise<FieldResult[]> {
     return jsonOrThrow(await apiFetch(`/api/finance/field-results?year=${year}`), 'Põldude tulemuse laadimine ebaõnnestus');
-  }
+  },
+  async priaAccess(): Promise<PriaAccess> { return jsonOrThrow(await apiFetch('/api/pria/access'), 'PRIA ühenduse olek pole saadaval'); },
+  async priaSetPersonalCode(personalCode: string | null, country: string): Promise<{ personalCodeMasked: string | null }> {
+    return jsonOrThrow(await apiFetch('/api/pria/personal-code', jsonInit('PUT', { personalCode, country })), 'Isikukoodi salvestamine ebaõnnestus');
+  },
+  async priaChooseClient(clientId: number): Promise<void> { await jsonOrThrow(await apiFetch('/api/pria/client', jsonInit('POST', { clientId })), 'PRIA kliendi valik ebaõnnestus'); },
+  async priaOverview(year: number): Promise<PriaOverview> { return jsonOrThrow(await apiFetch(`/api/pria/overview?year=${year}`), 'PRIA koondvaade pole saadaval'); },
+  async priaFetch(year: number): Promise<PriaFetchSummary> { return jsonOrThrow(await apiFetch('/api/pria/fetch', jsonInit('POST', { year })), 'PRIA andmete toomine ebaõnnestus'); },
+  async priaSend(year: number, entryIds: string[], syncIds: string[]): Promise<PriaSendResult> {
+    return jsonOrThrow(await apiFetch('/api/pria/send', jsonInit('POST', { year, entryIds, syncIds })), 'PRIA-sse saatmine ebaõnnestus');
+  },
+  async priaFieldLinks(year: number): Promise<PriaFieldLinks> { return jsonOrThrow(await apiFetch(`/api/pria/field-links?year=${year}`), 'Põldude sidumine pole saadaval'); },
+  async priaLinkField(seasonId: number, priaFieldId: string | null, mode: 'CONFIRMED' | 'MANUAL'): Promise<void> {
+    await jsonOrThrow(await apiFetch(`/api/pria/field-links/${seasonId}`, jsonInit('PUT', { priaFieldId, mode })), 'Põllu sidumine ebaõnnestus');
+  },
+  /** 404 = kandel pole PRIA tegevust (või kannet pole): vastuseks null, mitte viga. */
+  async priaEntryState(entryId: string): Promise<PriaEntryState> {
+    const res = await apiFetch(`/api/pria/entry/${encodeURIComponent(entryId)}`);
+    if (res.status === 404) return null;
+    return jsonOrThrow(res, 'PRIA olek pole saadaval');
+  },
+  async priaClassifier(group: string): Promise<PriaClassifierOption[]> { return jsonOrThrow(await apiFetch(`/api/pria/classifier?group=${encodeURIComponent(group)}`), 'PRIA klassifikaator pole saadaval'); },
+  async priaRegistry(kind: PriaRegistryKind, q: string): Promise<PriaRegistryItem[]> {
+    return jsonOrThrow(await apiFetch(`/api/pria/registry?kind=${kind}&q=${encodeURIComponent(q)}`), 'PRIA register pole saadaval');
+  },
+  async priaRegistryMatches(): Promise<PriaRegistryMatch[]> { return jsonOrThrow(await apiFetch('/api/pria/registry-matches'), 'Registrivasted pole saadaval'); },
+  async priaApplyRegistryMatches(items: { kind: PriaRegistryKind; targetId: string; registryId: string }[]): Promise<{ updated: number }> {
+    return jsonOrThrow(await apiFetch('/api/pria/registry-matches', jsonInit('POST', { items })), 'Registrivastete salvestamine ebaõnnestus');
+  },
 };
 
 function jsonInit(method: string, body: unknown): RequestInit {

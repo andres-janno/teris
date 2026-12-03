@@ -164,7 +164,7 @@ export const AuthGate: React.FC = () => {
           <Button type="button" variant="ghost" size="sm" onClick={() => setBanner(null)}>Sulge</Button>
         </Alert>
       )}
-      <App user={user} onLogout={logout} />
+      <App user={user} onUserChange={setUser} onLogout={logout} />
     </>
   );
 };

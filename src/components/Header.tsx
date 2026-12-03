@@ -72,6 +72,7 @@ interface HeaderProps {
   currentUser?: AuthUser;
   onChangePassword?: () => void;
   onOpenAiConnection?: () => void;
+  onOpenPersonalCode?: () => void;
   onOpenUsers?: () => void;
   onOpenWeatherCredential?: () => void;
   onLogout?: () => void;
@@ -95,6 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
   currentUser,
   onChangePassword,
   onOpenAiConnection,
+  onOpenPersonalCode,
   onOpenUsers,
   onOpenWeatherCredential,
   onLogout,
@@ -192,6 +194,7 @@ export const Header: React.FC<HeaderProps> = ({
             onToggleTheme={onToggleTheme}
             onChangePassword={onChangePassword}
             onOpenAiConnection={onOpenAiConnection}
+            onOpenPersonalCode={onOpenPersonalCode}
             onOpenUsers={onOpenUsers}
             onOpenWeatherCredential={onOpenWeatherCredential}
             onOpenGuide={onOpenGuide}

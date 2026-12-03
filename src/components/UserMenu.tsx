@@ -1,5 +1,5 @@
 import React from 'react';
-import { User as UserIcon, ChevronDown, KeyRound, Moon, Sun, LogOut, Database, Users, Bot, CloudSun, BookOpen, Sparkles } from 'lucide-react';
+import { User as UserIcon, ChevronDown, KeyRound, Moon, Sun, LogOut, Database, Users, Bot, CloudSun, BookOpen, Sparkles, IdCard } from 'lucide-react';
 import type { AuthUser } from '../types/auth';
 import { COPYRIGHT_TEXT } from '../copyright';
 import { Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, cn } from './ui';
@@ -11,6 +11,7 @@ interface UserMenuProps {
   onToggleTheme: () => void;
   onChangePassword?: () => void;
   onOpenAiConnection?: () => void;
+  onOpenPersonalCode?: () => void;
   onOpenUsers?: () => void;
   onOpenWeatherCredential?: () => void;
   onOpenGuide?: () => void;
@@ -34,6 +35,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   onToggleTheme,
   onChangePassword,
   onOpenAiConnection,
+  onOpenPersonalCode,
   onOpenUsers,
   onOpenWeatherCredential,
   onOpenGuide,
@@ -70,6 +72,12 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             <DropdownMenuItem onSelect={() => onChangePassword?.()}>
               <KeyRound />
               <span>Muuda parooli</span>
+            </DropdownMenuItem>
+          )}
+          {!user.supportView && onOpenPersonalCode && (
+            <DropdownMenuItem onSelect={() => onOpenPersonalCode()}>
+              <IdCard />
+              <span>PRIA isikukood</span>
             </DropdownMenuItem>
           )}
           {!user.supportView && onOpenAiConnection && (
