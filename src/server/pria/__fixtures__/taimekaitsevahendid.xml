@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Taimekaitsevahendid xmlns="http://agri.ee/avaandmed/Taimekaitsevahendid.xsd">
+    <GenereerimiseAeg>2026-12-03</GenereerimiseAeg>
+    <Taimekaitsevahend>
+        <TaimekaitsevahendiNimi>Balaya</TaimekaitsevahendiNimi>
+        <TaimekaitsevahendiLiik>Fungitsiid</TaimekaitsevahendiLiik>
+        <RegistreerimiseNumber>792</RegistreerimiseNumber>
+        <Toimeained>
+            <Toimeaine><Toimeaine>Mefentriflukonasool</Toimeaine><Sisaldus>100.0000</Sisaldus><Uhik>g/l</Uhik></Toimeaine>
+            <Toimeaine><Toimeaine>Püraklostrobiin</Toimeaine><Sisaldus>100.0000</Sisaldus><Uhik>g/l</Uhik></Toimeaine>
+        </Toimeained>
+    </Taimekaitsevahend>
+    <Taimekaitsevahend>
+        <TaimekaitsevahendiNimi>Roundup Flex</TaimekaitsevahendiNimi>
+        <TaimekaitsevahendiLiik>Herbitsiid</TaimekaitsevahendiLiik>
+        <RegistreerimiseNumber>0412</RegistreerimiseNumber>
+        <Toimeained>
+            <Toimeaine><Toimeaine>Glüfosaat</Toimeaine><Sisaldus>480.0000</Sisaldus><Uhik>g/l</Uhik></Toimeaine>
+        </Toimeained>
+    </Taimekaitsevahend>
+</Taimekaitsevahendid>

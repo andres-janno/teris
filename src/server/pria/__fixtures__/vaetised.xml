@@ -1,0 +1,19 @@
+<!--Genereerimise aeg: Thu Dec  3 05:00:01 EET 2026-->
+<avaandmed_vaetised_v xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<row>
+  <register_nr>16</register_nr>
+  <nimi>OÜ CE AGRO</nimi>
+  <liik_nimi xsi:nil="true"/>
+  <kaubandus_nimi>CroxX Kickstart</kaubandus_nimi>
+  <register_tyyp>PMA_REGISTER_EL_VAETISTOODE</register_tyyp>
+  <koostisosad><koostisosa>N</koostisosa><osakaal>10.0000</osakaal><koostisosa>P2O5</koostisosa><osakaal>45.0000</osakaal><koostisosa>P</koostisosa><osakaal>19.6200</osakaal></koostisosad>
+</row>
+<row>
+  <register_nr>2001</register_nr>
+  <nimi>AS Näide</nimi>
+  <liik_nimi>Dolomiitlubjakivi (2521 00 00)</liik_nimi>
+  <kaubandus_nimi>Dolokivi</kaubandus_nimi>
+  <register_tyyp>PMA_REGISTER_VAETIS</register_tyyp>
+  <koostisosad><koostisosa>CaO</koostisosa><osakaal>30.0000</osakaal></koostisosad>
+</row>
+</avaandmed_vaetised_v>

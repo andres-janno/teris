@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<avaandmed_sordid_v xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <row>
+    <srid>30</srid>
+    <sordinimi>Daisy</sordinimi>
+    <liiginimi>harilik lutsern</liiginimi>
+    <sordilehestaatus>Sordilehes / Registered</sordilehestaatus>
+  </row>
+  <row>
+    <srid>412</srid>
+    <sordinimi>Sangaste</sordinimi>
+    <liiginimi>rukis</liiginimi>
+    <sordilehestaatus>Sordilehes / Registered</sordilehestaatus>
+  </row>
+</avaandmed_sordid_v>

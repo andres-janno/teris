@@ -19,6 +19,8 @@ import { listInterest, parseInterestPatch, updateInterest, deleteInterest } from
 import { getMcpInstructionsAdmin, saveMcpInstructions, resetMcpInstructions } from './mcp/instructions.ts';
 import { loadPoint, isWeatherLoadRunning, FAIL_WARN } from './weather/loader.ts';
 import { credentialsByPoint } from './weather/credentials.ts';
+import { getPriaSettings, savePriaSettings } from './pria/settings.ts';
+import { registryStatus, runRegistryLoad, isRegistryLoadRunning } from './pria/registries.ts';
 import { deleteTenantData } from './tenantDelete.ts';
 import { listHelpArticles, saveHelpArticle, sendHelpResult, listHelpVersions, getHelpVersion, restoreHelpVersion, HELP_PLATFORM_ROUTE, HELP_VERSIONS_ROUTE, HELP_KEY_ERROR, HELP_VERSION_ERROR } from './helpArticles.ts';
 import {
@@ -686,6 +688,22 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   if (pathname === '/api/platform/devices' && method === 'GET') return json(res, await listDevices());
   if (pathname === '/api/platform/devices/registrations' && method === 'GET') return json(res, await listRegistrations(url));
   if (pathname === '/api/platform/weather' && method === 'GET') return json(res, await weatherStatus());
+  if (pathname === '/api/platform/pria' && method === 'GET') return json(res, { settings: await getPriaSettings(), registries: await registryStatus(), running: isRegistryLoadRunning() });
+  if (pathname === '/api/platform/pria/settings' && method === 'PUT') {
+    try {
+      await savePriaSettings(await readBody(req), pu.username);
+    } catch (err) {
+      const status = (err as { status?: number }).status;
+      if (status === 400) throw new HttpError(400, (err as Error).message);
+      throw err;
+    }
+    return json(res, { success: true });
+  }
+  if (pathname === '/api/platform/pria/registries/reload' && method === 'POST') {
+    if (isRegistryLoadRunning()) return json(res, { error: 'Laadimine juba käib' }, 409);
+    runRegistryLoad(undefined, { force: true }).catch((err) => console.error('pria registry reload failed:', err));
+    return json(res, { started: true });
+  }
   const wr = WEATHER_RELOAD_ROUTE.exec(pathname);
   if (wr && method === 'POST') return weatherReload(res, Number(wr[1]));
   const dr = DEVICE_RELEASE_ROUTE.exec(pathname);
