@@ -1,8 +1,12 @@
 // src/services/personalCode.ts — isikukoodi kontroll (PRIA saatja X-Road-UserId). Eesti kood: kontrollnumber.
 const W1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 1], W2 = [3, 4, 5, 6, 7, 8, 9, 1, 2, 3];
 
+export const PERSONAL_CODE_CHARS = /^[A-Za-z0-9+\-*]+$/;
+
 export function isValidPersonalCode(code: string, country: string): boolean {
   const c = code.trim();
+  // Kood läheb X-Road-UserId HTTP päisesse: ainult ASCII tähed, numbrid ja + - *
+  if (!PERSONAL_CODE_CHARS.test(c)) return false;
   if (country !== 'EST') return c.length >= 6 && c.length <= 20;
   if (!/^[1-6]\d{10}$/.test(c)) return false;
   const d = [...c].map(Number);

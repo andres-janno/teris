@@ -1,6 +1,6 @@
 // src/server/pria/priaApi.ts — /api/pria/*: õigus, isikukood, toomine, sidumine, koondvaade, saatmine, registrid.
 import type { IncomingMessage, ServerResponse } from 'http';
-import { prisma, authDb, requireTenantId } from '../db.ts';
+import { prisma, authDb, requireTenantId, tenantTransaction } from '../db.ts';
 import { json, parseBody } from '../http.ts';
 import { sessionUserOf } from '../authGate.ts';
 import { isValidPersonalCode, maskPersonalCode } from '../../services/personalCode.ts';
@@ -58,7 +58,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     const b = await parseBody(req, 2_000);
     const code = b?.personalCode == null || b.personalCode === '' ? null : String(b.personalCode).trim();
     const country = COUNTRIES.includes(b?.country) ? b.country : 'EST';
-    if (code && !isValidPersonalCode(code, country)) return fail(res, 'Isikukood on vigane', 400);
+    if (code && !isValidPersonalCode(code, country)) return fail(res, 'Isikukood on vigane: lubatud on ainult tähed (A-Z), numbrid ja märgid + - *, ilma tühikuta', 400);
     await prisma.user.update({ where: { id: user.id }, data: { personalCode: code, personalCodeCountry: country } });
     clearPriaAccess(user.id);
     return json(res, { personalCodeMasked: code ? maskPersonalCode(code) : null }), true;
@@ -66,10 +66,13 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
 
   if (pathname === '/api/pria/client' && method === 'POST') {
     if (!user.isAdmin) return fail(res, 'Ainult admin saab PRIA kliendi valida', 403);
-    const a = await access();
+    const t = await transportFor();
+    if (!t) return fail(res, 'PRIA ühendus pole seadistatud', 503);
+    if (!user.personalCode) return fail(res, 'Lisa enne oma isikukood', 400);
     const id = Number((await parseBody(req, 2_000))?.clientId);
-    const ok = 'clients' in a && a.clients?.some((c) => c.id === id);
-    if (!ok) return fail(res, 'Seda PRIA klienti sinu esindatavate seas pole', 400);
+    // Esindatavate loend värskelt PRIA-st igas seisus (ka siis, kui klient on juba valitud ja seda tuleb parandada)
+    const represented = await t.represented(priaUser());
+    if (!Number.isSafeInteger(id) || !represented.some((c) => c.id === id)) return fail(res, 'Seda PRIA klienti sinu esindatavate seas pole', 400);
     await authDb().tenant.update({ where: { id: requireTenantId() }, data: { priaClientId: BigInt(id) } });
     clearPriaAccess();
     return json(res, { success: true }), true;
@@ -128,14 +131,20 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     if (priaFieldId) {
       const pf = await prisma.priaField.findUnique({ where: { id: priaFieldId }, select: { year: true } });
       if (!pf || pf.year !== season.year) return fail(res, 'PRIA põldu ei leitud', 404);
-      await prisma.fieldSeason.updateMany({ where: { priaFieldId, id: { not: season.id } }, data: { priaFieldId: null, priaLinkMode: null } });
     }
-    await prisma.fieldSeason.update({ where: { id: season.id }, data: { priaFieldId, priaLinkMode: priaFieldId ? mode : null } });
+    // Vana sidumise eemaldus ja uus sidumine ühes tehingus: pooleli jäänud viga ei jäta põldu sidumata
+    await tenantTransaction(async (tx) => {
+      if (priaFieldId) await tx.fieldSeason.updateMany({ where: { priaFieldId, id: { not: season.id } }, data: { priaFieldId: null, priaLinkMode: null } });
+      await tx.fieldSeason.update({ where: { id: season.id }, data: { priaFieldId, priaLinkMode: priaFieldId ? mode : null } });
+    });
     return json(res, { success: true }), true;
   }
 
   const es = ENTRY_STATE.exec(pathname);
-  if (es && method === 'GET') return json(res, await entryPriaState(es[1])), true;
+  if (es && method === 'GET') {
+    const state = await entryPriaState(es[1]);
+    return state ? (json(res, state), true) : fail(res, 'Kannet ei leitud või sellel pole PRIA tegevust', 404);
+  }
 
   if (pathname === '/api/pria/classifier' && method === 'GET') {
     return json(res, (await loadClassifierIndex()).list(String(url.searchParams.get('group') ?? ''))), true;
@@ -159,13 +168,32 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     if (method === 'GET') return json(res, await suggestRegistryMatches()), true;
     if (method === 'POST') {
       const b = await parseBody(req, 200_000);
-      const items: { kind: string; targetId: string; registryId: string }[] = Array.isArray(b?.items) ? b.items.slice(0, 2000) : [];
-      let updated = 0;
-      for (const it of items) {
-        if (it.kind === 'PLANT_PROTECTION') updated += (await prisma.article.updateMany({ where: { id: String(it.targetId) }, data: { priaPlantProtectionId: String(it.registryId) } })).count;
-        else if (it.kind === 'FERTILIZER') updated += (await prisma.article.updateMany({ where: { id: String(it.targetId) }, data: { priaFertilizerId: String(it.registryId) } })).count;
-        else if (it.kind === 'VARIETY') updated += (await prisma.cropVariety.updateMany({ where: { id: String(it.targetId) }, data: { priaVarietyId: String(it.registryId) } })).count;
+      if (!Array.isArray(b?.items) || b.items.length > 2000) return fail(res, 'Vasteid on vigane või liiga palju', 400);
+      const KINDS = ['PLANT_PROTECTION', 'FERTILIZER', 'VARIETY'];
+      const items = [] as { kind: string; targetId: string; registryId: string }[];
+      for (const it of b.items) {
+        if (!it || typeof it !== 'object' || !KINDS.includes(it.kind) || !it.targetId || !it.registryId) return fail(res, 'Vastete sisend on vigane', 400);
+        items.push({ kind: it.kind, targetId: String(it.targetId), registryId: String(it.registryId) });
       }
+      // Registrikirjed peavad olema olemas (üks päring tabeli kohta)
+      const idsOf = (kind: string) => [...new Set(items.filter((i) => i.kind === kind).map((i) => i.registryId))];
+      const known = new Set<string>();
+      const found = await Promise.all([
+        prisma.priaPlantProtectionProduct.findMany({ where: { id: { in: idsOf('PLANT_PROTECTION') } }, select: { id: true } }),
+        prisma.priaFertilizer.findMany({ where: { id: { in: idsOf('FERTILIZER') } }, select: { id: true } }),
+        prisma.priaVariety.findMany({ where: { id: { in: idsOf('VARIETY') } }, select: { id: true } })
+      ]);
+      ['PLANT_PROTECTION', 'FERTILIZER', 'VARIETY'].forEach((k, n) => found[n].forEach((r) => known.add(`${k}:${r.id}`)));
+      if (items.some((i) => !known.has(`${i.kind}:${i.registryId}`))) return fail(res, 'Registrikirjet ei leitud: värskenda registrit ja proovi uuesti', 400);
+      const updated = await tenantTransaction(async (tx) => {
+        let n = 0;
+        for (const it of items) {
+          if (it.kind === 'PLANT_PROTECTION') n += (await tx.article.updateMany({ where: { id: it.targetId }, data: { priaPlantProtectionId: it.registryId } })).count;
+          else if (it.kind === 'FERTILIZER') n += (await tx.article.updateMany({ where: { id: it.targetId }, data: { priaFertilizerId: it.registryId } })).count;
+          else n += (await tx.cropVariety.updateMany({ where: { id: it.targetId }, data: { priaVarietyId: it.registryId } })).count;
+        }
+        return n;
+      });
       return json(res, { updated }), true;
     }
   }

@@ -17,6 +17,8 @@ const lestSq: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[[600000, 65000
 let user: any;
 let entryId = '';
 let seedArticleId = '';
+let testFertId = '';
+let seasonId = 0;
 const mock = new MockPriaTransport();
 
 async function call(method: string, path: string, body?: unknown, handler: any = handlePriaApi, anonymous = false) {
@@ -39,6 +41,7 @@ beforeAll(async () => {
   await run(async () => {
     const field = await prisma.field.create({ data: { num: '1', name: 'Kodu', fieldCode: '64812345678' } });
     const fs = await prisma.fieldSeason.create({ data: { fieldId: field.id, year: 2026, num: '1', areaHa: 25, crop: 'Nisu', geometry: lestToWgs(lestSq) as any } });
+    seasonId = fs.id;
     // Karjatamine on klassifikaatori algandmetes (ei vaja live-platvormi ridade lisamist)
     const wt = await prisma.workType.create({ data: { name: 'Karjatus', phase: 'PREPARATION', priaCode: 'Karjatamine' } });
     const fw = await prisma.fieldWork.create({ data: { fieldSeasonId: fs.id, workTypeId: wt.id, phase: 'PREPARATION' } });
@@ -46,6 +49,7 @@ beforeAll(async () => {
     const seedCat = await tenantTransaction((tx) => systemCategoryId(tx, 'SEED'));
     seedArticleId = (await prisma.article.create({ data: { name: 'Talinisu', categoryId: seedCat, unit: 'kg' } })).id;
   });
+  testFertId = (await prisma.priaFertilizer.create({ data: { regNo: `test-fert-${process.pid}`, name: `Testväetis ${process.pid}` } })).id;
 });
 
 afterAll(async () => {
@@ -58,6 +62,7 @@ afterAll(async () => {
     await prisma.stockDocument.deleteMany({}); await prisma.articleStock.deleteMany({}); await prisma.article.deleteMany({});
     await prisma.articleCategory.deleteMany({}); await prisma.warehouse.deleteMany({});
   }).catch((e) => console.error('Testi puhastus ebaõnnestus', e));
+  await prisma.priaFertilizer.deleteMany({ where: { id: testFertId } }).catch(() => {});
   await authDb().user.deleteMany({ where: { id: user.id } });
   await authDb().tenant.deleteMany({ where: { id: T } });
 });
@@ -75,6 +80,59 @@ describe('/api/pria', () => {
     const acc = await call('GET', '/api/pria/access');
     expect(acc.json).toMatchObject({ state: 'OK', clientId: 5 });
     expect(acc.raw).not.toContain('37605030299'); // täiskood ei lähe kliendile
+  });
+
+  it('isikukood: tühik ja mitte-ASCII märk 400 (X-Road päis)', async () => {
+    const r = await call('PUT', '/api/pria/personal-code', { personalCode: '010101 123A', country: 'FIN' });
+    expect(r.status).toBe(400);
+    expect(r.json.error).toMatch(/Isikukood/);
+    expect((await call('PUT', '/api/pria/personal-code', { personalCode: '010101-123Ä', country: 'FIN' })).status).toBe(400);
+  });
+
+  it('admin saab juba valitud PRIA kliendi teise esindatava vastu vahetada; esindamata klient 400', async () => {
+    const rep = (id: number) => ({ id, nimi: `Klient ${id}`, registrikood: id === 5 ? '12345678' : '0000', isikukood: null, onVaatamiseOigus: true, onSisestamiseOigus: true, onEsitamineOigus: false, onTaielikVolitus: false });
+    const before = mock.representedList;
+    mock.representedList = [rep(5), rep(6)];
+    clearPriaAccess();
+    expect((await call('GET', '/api/pria/access')).json).toMatchObject({ state: 'OK', clientId: 5 });
+    expect((await call('POST', '/api/pria/client', { clientId: 99 })).status).toBe(400);
+    expect((await authDb().tenant.findUniqueOrThrow({ where: { id: T } })).priaClientId).toBe(5n);
+    expect((await call('POST', '/api/pria/client', { clientId: 6 })).json).toEqual({ success: true });
+    expect((await authDb().tenant.findUniqueOrThrow({ where: { id: T } })).priaClientId).toBe(6n);
+    expect((await call('GET', '/api/pria/access')).json).toMatchObject({ state: 'OK', clientId: 6 });
+    // tagasi
+    expect((await call('POST', '/api/pria/client', { clientId: 5 })).json).toEqual({ success: true });
+    mock.representedList = before; clearPriaAccess();
+  });
+
+  it('registry-matches POST: tundmatu id → 400 ja midagi ei rakendu; kehtiv → updated', async () => {
+    const bad = await call('POST', '/api/pria/registry-matches', { items: [
+      { kind: 'FERTILIZER', targetId: seedArticleId, registryId: testFertId },
+      { kind: 'FERTILIZER', targetId: seedArticleId, registryId: 'olematu-id' }] });
+    expect(bad.status).toBe(400);
+    expect(bad.json.error).toMatch(/Registri/);
+    expect((await run(() => prisma.article.findUniqueOrThrow({ where: { id: seedArticleId } }))).priaFertilizerId).toBeNull();
+    expect((await call('POST', '/api/pria/registry-matches', { items: [null] })).status).toBe(400);
+    expect((await call('POST', '/api/pria/registry-matches', { items: [{ kind: 'MUU', targetId: 'x', registryId: 'y' }] })).status).toBe(400);
+    expect((await call('POST', '/api/pria/registry-matches', { items: [{ kind: 'FERTILIZER', targetId: seedArticleId, registryId: testFertId }] })).json).toEqual({ updated: 1 });
+    expect((await run(() => prisma.article.findUniqueOrThrow({ where: { id: seedArticleId } }))).priaFertilizerId).toBe(testFertId);
+    await run(() => prisma.article.update({ where: { id: seedArticleId }, data: { priaFertilizerId: null } }));
+  });
+
+  it('põllu sidumine: uus sidumine eemaldab sama PRIA põllu eelmiselt hooajalt', async () => {
+    const pf = await run(() => prisma.priaField.create({ data: { year: 2026, exchangeId: '22222222-2222-4222-8222-222222222222', fieldNo: '9', areaHa: 1, geometry: {}, raw: {}, fetchedAt: new Date() } }));
+    const other = await run(async () => (await prisma.fieldSeason.create({ data: { fieldId: (await prisma.field.create({ data: { num: '2', name: 'Teine', fieldCode: '64800000002' } })).id, year: 2026, num: '1', areaHa: 1, crop: 'x', geometry: {}, priaFieldId: pf.id, priaLinkMode: 'MANUAL' } })).id);
+    expect((await call('PUT', `/api/pria/field-links/${seasonId}`, { priaFieldId: pf.id, mode: 'MANUAL' })).json).toEqual({ success: true });
+    const rows = await run(() => prisma.fieldSeason.findMany({ where: { id: { in: [seasonId, other] } }, select: { id: true, priaFieldId: true } }));
+    expect(rows.find((r) => r.id === seasonId)!.priaFieldId).toBe(pf.id);
+    expect(rows.find((r) => r.id === other)!.priaFieldId).toBeNull();
+    await run(async () => { await prisma.fieldSeason.update({ where: { id: seasonId }, data: { priaFieldId: null, priaLinkMode: null } }); await prisma.fieldSeason.delete({ where: { id: other } }); await prisma.field.deleteMany({ where: { name: 'Teine' } }); await prisma.priaField.delete({ where: { id: pf.id } }); });
+  });
+
+  it('kande PRIA seis: tundmatu kanne 404', async () => {
+    const r = await call('GET', '/api/pria/entry/olematu-kanne');
+    expect(r.status).toBe(404);
+    expect(r.json.error).toMatch(/Kannet/);
   });
 
   it('PRIA väljas → toomine ja saatmine keelduvad selge teatega', async () => {

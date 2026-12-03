@@ -11,5 +11,10 @@ describe('isikukood', () => {
     expect(isValidPersonalCode('010101-123A', 'FIN')).toBe(true);
     expect(isValidPersonalCode('', 'FIN')).toBe(false);
   });
+  it('päisesse kõlbmatud märgid (tühik, mitte-ASCII) lükatakse tagasi kõigi riikide puhul', () => {
+    expect(isValidPersonalCode('010101 123A', 'FIN')).toBe(false);
+    expect(isValidPersonalCode('010101-123Ä', 'FIN')).toBe(false);
+    expect(isValidPersonalCode('0101\n01123A', 'LVA')).toBe(false);
+  });
   it('maskimine', () => { expect(maskPersonalCode('37605030299')).toBe('3760******9'); });
 });
