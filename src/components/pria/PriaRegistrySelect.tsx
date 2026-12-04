@@ -5,6 +5,7 @@ import { api } from '../../services/api';
 import type { PriaRegistryItem, PriaRegistryKind } from '../../types/pria';
 import { Badge, Button, FilterClear, Popover, PopoverContent, PopoverTrigger, SearchInput } from '../ui';
 import { cn } from '../ui/cn';
+import { fieldControlClass, fieldSizeClass } from '../ui/variants';
 
 export type PriaRegistryValue = { id: string; name: string; regNo: string; active?: boolean };
 
@@ -37,18 +38,20 @@ export function PriaRegistrySelect({ kind, value, onChange, id, placeholder = 'V
     <FilterClear fill active={!!value} onClear={() => onChange(null)}>
       <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setQ(''); }}>
         <PopoverTrigger asChild>
+          {/* Välimus nagu Select: sama ääris, kõrgus ja kiri; data-slot="select" annab FilterClear-i X-ile koha noole kõrval */}
           <Button
             variant="plain"
-            size="inline"
+            size="md"
             type="button"
             id={id}
-            className={cn('flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-field px-3 text-left text-sm', value ? 'pr-8' : '', !value && 'text-muted-foreground')}
+            data-slot="select"
+            className={cn(fieldControlClass, fieldSizeClass.md, 'flex cursor-pointer items-center justify-between gap-2 text-left font-normal whitespace-nowrap', !value && 'text-subtle')}
           >
             <span className="min-w-0 flex-1 truncate">
               {value ? `${value.name} · nr ${value.regNo}` : placeholder}
               {value?.active === false && <Badge className="ml-2" tone="warning">registrist väljas</Badge>}
             </span>
-            {!value && <ChevronsUpDown size={14} className="shrink-0" />}
+            <ChevronsUpDown size={14} className="shrink-0 text-muted-foreground" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-96 max-w-[90vw]">
