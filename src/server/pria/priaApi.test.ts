@@ -114,8 +114,12 @@ describe('/api/pria', () => {
     expect((await run(() => prisma.article.findUniqueOrThrow({ where: { id: seedArticleId } }))).priaFertilizerId).toBeNull();
     expect((await call('POST', '/api/pria/registry-matches', { items: [null] })).status).toBe(400);
     expect((await call('POST', '/api/pria/registry-matches', { items: [{ kind: 'MUU', targetId: 'x', registryId: 'y' }] })).status).toBe(400);
+    // Registriväline märge ei tohi jääda registri viitega kaasa
+    await run(() => prisma.article.update({ where: { id: seedArticleId }, data: { priaOffRegister: true } }));
     expect((await call('POST', '/api/pria/registry-matches', { items: [{ kind: 'FERTILIZER', targetId: seedArticleId, registryId: testFertId }] })).json).toEqual({ updated: 1 });
-    expect((await run(() => prisma.article.findUniqueOrThrow({ where: { id: seedArticleId } }))).priaFertilizerId).toBe(testFertId);
+    const linked = await run(() => prisma.article.findUniqueOrThrow({ where: { id: seedArticleId } }));
+    expect(linked.priaFertilizerId).toBe(testFertId);
+    expect(linked.priaOffRegister).toBe(false);
     await run(() => prisma.article.update({ where: { id: seedArticleId }, data: { priaFertilizerId: null } }));
   });
 

@@ -466,7 +466,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       orderBy: [{ category: { sortOrder: 'asc' } }, { name: 'asc' }],
       include: {
         _count: { select: { entryLines: true } }, category: { select: { id: true, name: true, group: true, systemKind: true } },
-        priaPlantProtection: { select: { name: true, regNo: true } }, priaFertilizer: { select: { name: true, regNo: true } }
+        priaPlantProtection: { select: { name: true, regNo: true, activeInRegister: true } }, priaFertilizer: { select: { name: true, regNo: true, activeInRegister: true } }
       }
     });
     const year = int(url.searchParams.get('year'));
@@ -494,6 +494,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
         ...m,
         priaRegistryName: priaPlantProtection?.name ?? priaFertilizer?.name ?? null,
         priaRegNo: priaPlantProtection?.regNo ?? priaFertilizer?.regNo ?? null,
+        priaRegistryActive: priaPlantProtection?.activeInRegister ?? priaFertilizer?.activeInRegister ?? null,
         // teenuse hinda näeb ainult finantsõigusega
         price: m.price === null ? null : (finance ? Number(m.price) : null),
         // valitud hooaja korral kannete arv selle hooaja kohta, muidu kõik kanded
@@ -705,9 +706,10 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
           priaRegister: target.priaRegister ?? source.priaRegister,
           priaKind: target.priaKind ?? source.priaKind,
           priaSpec: target.priaSpec ?? source.priaSpec,
-          priaPlantProtectionId: target.priaPlantProtectionId ?? source.priaPlantProtectionId,
-          priaFertilizerId: target.priaFertilizerId ?? source.priaFertilizerId,
-          priaOffRegister: target.priaOffRegister || source.priaOffRegister,
+          // Registri viide ja registrivälise märge tulevad kokku ühelt artiklilt (eelistatud sihtartikkel), muidu tekiks vastuolu
+          ...(target.priaPlantProtectionId || target.priaFertilizerId || target.priaOffRegister
+            ? {}
+            : { priaPlantProtectionId: source.priaPlantProtectionId, priaFertilizerId: source.priaFertilizerId, priaOffRegister: source.priaOffRegister }),
           activeIngredient: target.activeIngredient ?? source.activeIngredient,
           nPct: target.nPct ?? source.nPct,
           pPct: target.pPct ?? source.pPct,

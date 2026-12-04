@@ -188,8 +188,8 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       const updated = await tenantTransaction(async (tx) => {
         let n = 0;
         for (const it of items) {
-          if (it.kind === 'PLANT_PROTECTION') n += (await tx.article.updateMany({ where: { id: it.targetId }, data: { priaPlantProtectionId: it.registryId } })).count;
-          else if (it.kind === 'FERTILIZER') n += (await tx.article.updateMany({ where: { id: it.targetId }, data: { priaFertilizerId: it.registryId } })).count;
+          if (it.kind === 'PLANT_PROTECTION') n += (await tx.article.updateMany({ where: { id: it.targetId }, data: { priaPlantProtectionId: it.registryId, priaOffRegister: false } })).count;
+          else if (it.kind === 'FERTILIZER') n += (await tx.article.updateMany({ where: { id: it.targetId }, data: { priaFertilizerId: it.registryId, priaOffRegister: false } })).count;
           else n += (await tx.cropVariety.updateMany({ where: { id: it.targetId }, data: { priaVarietyId: it.registryId } })).count;
         }
         return n;

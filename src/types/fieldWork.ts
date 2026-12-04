@@ -87,6 +87,7 @@ export interface Article {
   priaOffRegister?: boolean; // registriväline toode
   priaRegistryName?: string | null; // registri kirje nimi (ainult väljundis)
   priaRegNo?: string | null; // registri number (ainult väljundis)
+  priaRegistryActive?: boolean | null; // kas registri kirje on registris alles (ainult väljundis)
   nPct?: number | null; // N, P, K sisaldus %
   pPct?: number | null;
   kPct?: number | null;

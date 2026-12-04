@@ -278,11 +278,11 @@ const cropPriaFields = (crop: any) => ({
 
 // PRIA reegli muutus: lukustamata hooaegadel, mille PRIA nimi oli vana reegli järgi tuletatud, uus nimi.
 // PRIA impordist tulnud või käsitsi erinev nimi ja lukus hooajad jäävad muutmata.
-const VARIETY_PRIA_INCLUDE = { priaVariety: { select: { name: true, srid: true } } } as const;
+const VARIETY_PRIA_INCLUDE = { priaVariety: { select: { name: true, srid: true, activeInRegister: true } } } as const;
 /** Sordi registrikirje nimi ja number kliendile (sordiregistri kirje on platvormi tase, mitte sordi enda väli). */
-const cropWithVarietyRegistry = <C extends { varieties: { priaVariety: { name: string; srid: number } | null }[] }>(c: C) => ({
+const cropWithVarietyRegistry = <C extends { varieties: { priaVariety: { name: string; srid: number; activeInRegister: boolean } | null }[] }>(c: C) => ({
   ...c,
-  varieties: c.varieties.map(({ priaVariety, ...v }) => ({ ...v, priaVarietyName: priaVariety?.name ?? null, priaVarietyNo: priaVariety ? String(priaVariety.srid) : null }))
+  varieties: c.varieties.map(({ priaVariety, ...v }) => ({ ...v, priaVarietyName: priaVariety?.name ?? null, priaVarietyNo: priaVariety ? String(priaVariety.srid) : null, priaVarietyActive: priaVariety?.activeInRegister ?? null }))
 });
 
 async function refreshDerivedPriaNames(previous: Parameters<typeof derivePriaCropName>[0] & { varieties: { id: string; priaName: string | null }[] }, cropId: string) {
@@ -1664,6 +1664,14 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
 
     if (pathname === '/api/crops' && method === 'POST') {
       const crop = await parseBody(req);
+      // Sordiregistri viited peavad olema olemas (enne salvestamist, et pooleli jäänud kultuuri ei tekiks)
+      const wantedVarietyIds: string[] = Array.isArray(crop.varieties)
+        ? crop.varieties.map((v: any) => (typeof v?.priaVarietyId === 'string' ? v.priaVarietyId : '')).filter(Boolean)
+        : [];
+      if (wantedVarietyIds.length) {
+        const known = new Set((await prisma.priaVariety.findMany({ where: { id: { in: wantedVarietyIds } }, select: { id: true } })).map((r) => r.id));
+        if (wantedVarietyIds.some((id) => !known.has(id))) return json(res, { error: 'Sordiregistri kirjet ei leitud: värskenda registrit ja proovi uuesti' }, 400);
+      }
       const previous = crop.id ? await prisma.crop.findUnique({ where: { id: crop.id }, include: { varieties: true } }) : null;
       const saved = await prisma.crop.upsert({
         where: { id: crop.id || `crop-${Date.now()}` },
@@ -1707,8 +1715,6 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
       // Sordid tulevad kultuuriga koos täisnimekirjana: puuduvad kustutatakse (viited sordile → NULL), ülejäänud upsert.
       if (Array.isArray(crop.varieties)) {
         const varieties = crop.varieties.filter((v: any) => v?.id && v?.name?.trim());
-        const wanted = varieties.map((v: any) => v.priaVarietyId).filter((x: unknown): x is string => typeof x === 'string' && !!x);
-        const priaVarietyIds = new Set((await prisma.priaVariety.findMany({ where: { id: { in: wanted } }, select: { id: true } })).map((r) => r.id));
         await prisma.cropVariety.deleteMany({
           where: { cropId: saved.id, id: { notIn: varieties.map((v: any) => v.id) } }
         });
@@ -1725,7 +1731,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
             notes: v.notes ?? null,
             isActive: v.isActive !== false,
             // Sordiregistri viide salvestub ainult kui võti on kehas ja kirje olemas
-            ...('priaVarietyId' in v ? { priaVarietyId: priaVarietyIds.has(v.priaVarietyId) ? v.priaVarietyId : null } : {})
+            ...('priaVarietyId' in v ? { priaVarietyId: optText(v.priaVarietyId) } : {})
           };
           await prisma.cropVariety.upsert({
             where: { id: v.id },

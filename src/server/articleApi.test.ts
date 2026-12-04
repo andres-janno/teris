@@ -7,6 +7,8 @@ import { prisma, authDb, runAsTenant, tenantTransaction } from './db';
 import { systemCategoryId } from './articleCategories';
 import { setSessionUserForTest } from './authGate';
 import { handleFieldWorks } from './fieldWorks';
+import { handleApiRequest } from './apiHandler';
+import { hashToken } from './auth';
 
 const T = `test-tenant-artapi-${process.pid}`;
 const run = <R>(fn: () => Promise<R>): Promise<R> => runAsTenant(T, async () => await fn());
@@ -213,7 +215,11 @@ describe('PRIA registri viide', () => {
       expect(saved.status).toBe(200);
       const id = saved.json.id as string;
       const find = async () => (await call('GET', '/api/articles')).json.find((a: any) => a.id === id);
-      expect(await find()).toMatchObject({ priaPlantProtectionId: reg.id, priaRegistryName: 'Testvahend', priaRegNo: regNo, priaOffRegister: false });
+      expect(await find()).toMatchObject({ priaPlantProtectionId: reg.id, priaRegistryName: 'Testvahend', priaRegNo: regNo, priaOffRegister: false, priaRegistryActive: true });
+      // registrist välja läinud kirje: viide jääb, lipp muutub
+      await prisma.priaPlantProtectionProduct.update({ where: { id: reg.id }, data: { activeInRegister: false } });
+      expect(await find()).toMatchObject({ priaPlantProtectionId: reg.id, priaRegistryActive: false });
+      await prisma.priaPlantProtectionProduct.update({ where: { id: reg.id }, data: { activeInRegister: true } });
 
       // võtmed puuduvad: viide jääb alles
       expect((await call('POST', '/api/articles', { id, name: 'Testrohi', categoryId: cat.plantProtection, unit: 'l' })).status).toBe(200);
@@ -224,15 +230,61 @@ describe('PRIA registri viide', () => {
 
       // registriväline toode eemaldab viite
       expect((await call('POST', '/api/articles', { id, name: 'Testrohi', categoryId: cat.plantProtection, unit: 'l', priaPlantProtectionId: reg.id, priaOffRegister: true })).status).toBe(200);
-      expect(await find()).toMatchObject({ priaPlantProtectionId: null, priaOffRegister: true, priaRegistryName: null, priaRegNo: null });
+      expect(await find()).toMatchObject({ priaPlantProtectionId: null, priaOffRegister: true, priaRegistryName: null, priaRegNo: null, priaRegistryActive: null });
 
       // sobimatu liigi (seeme) artiklil viidet ei hoita
       const seed = await call('POST', '/api/articles', { name: 'Testseeme 2', categoryId: cat.seed, unit: 'kg', priaPlantProtectionId: reg.id, priaOffRegister: true });
       expect(seed.status).toBe(200);
       expect(seed.json).toMatchObject({ priaPlantProtectionId: null, priaOffRegister: false });
     } finally {
-      await run(async () => await prisma.article.updateMany({ data: { priaPlantProtectionId: null } })).catch(() => {});
+      await run(async () => await prisma.article.updateMany({ where: { priaPlantProtectionId: reg.id }, data: { priaPlantProtectionId: null } })).catch(() => {});
       await prisma.priaPlantProtectionProduct.deleteMany({ where: { regNo } });
+    }
+  });
+
+  it('asendamine hoiab registri viite ja registriväliste märke kooskõlas', async () => {
+    const regNo = `zz-${process.pid}-m`;
+    const reg = await prisma.priaPlantProtectionProduct.create({ data: { regNo, name: 'Asendusvahend' } });
+    try {
+      const mk = (name: string, data: object) => run(async () => await prisma.article.create({ data: { name, categoryId: cat.plantProtection, unit: 'l', ...data } }));
+      const read = (id: string) => run(async () => await prisma.article.findUniqueOrThrow({ where: { id } }));
+      // sihtartikkel on registriväline, asendatav viitab registrile: tulemus registriväline, viidet pole
+      const [s1, t1] = [await mk('Asend A1', { priaPlantProtectionId: reg.id }), await mk('Asend A2', { priaOffRegister: true })];
+      expect((await call('POST', `/api/articles/${s1.id}/merge`, { targetId: t1.id })).status).toBe(200);
+      expect(await read(t1.id)).toMatchObject({ priaOffRegister: true, priaPlantProtectionId: null, priaFertilizerId: null });
+      // sihtartikkel on tühi: võtab asendatava viite, märkeruut jääb väljas
+      const [s2, t2] = [await mk('Asend B1', { priaPlantProtectionId: reg.id }), await mk('Asend B2', {})];
+      expect((await call('POST', `/api/articles/${s2.id}/merge`, { targetId: t2.id })).status).toBe(200);
+      expect(await read(t2.id)).toMatchObject({ priaOffRegister: false, priaPlantProtectionId: reg.id });
+    } finally {
+      await run(async () => await prisma.article.updateMany({ where: { priaPlantProtectionId: reg.id }, data: { priaPlantProtectionId: null } })).catch(() => {});
+      await prisma.priaPlantProtectionProduct.deleteMany({ where: { regNo } });
+    }
+  });
+
+  it('sordi tundmatu registrikirje → 400 ja kultuuri ei salvestata', async () => {
+    const ORIGIN = 'http://localhost:test';
+    const token = `artapi-token-${process.pid}`;
+    const user = await authDb().user.create({ data: { username: `artapi-crop-${process.pid}`, passwordHash: '', isAdmin: true, tenantId: T } });
+    try {
+      await authDb().tenantLicense.create({ data: { tenantId: T, validUntil: new Date('2099-12-31'), modules: ['TELEMETRY' as const] } });
+      await authDb().session.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 3600_000) } });
+      const raw = JSON.stringify({ id: `crop-zz-${process.pid}`, name: 'Testkultuur', group: 'CEREAL', varieties: [{ id: `var-zz-${process.pid}`, name: 'Testsort', priaVarietyId: 'puudub' }] });
+      const req = Object.assign(Readable.from([Buffer.from(raw)]), {
+        method: 'POST', url: '/api/crops',
+        headers: { host: 'localhost', origin: ORIGIN, cookie: `teris_session=${token}`, 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(raw)) }, socket: {}
+      }) as unknown as IncomingMessage;
+      const out = { status: 0, body: '' };
+      const res = { statusCode: 200, setHeader() {}, appendHeader() {}, writeHead(code: number) { out.status = code; }, end(chunk?: string) { out.body += chunk ?? ''; out.status = (res as any).statusCode; } } as unknown as ServerResponse;
+      await handleApiRequest(req, res, { allowedOrigins: [ORIGIN], requireAuth: true, platformAllowedOrigins: [] });
+      expect(out.body).toContain('registri');
+      expect(out.status).toBe(400);
+      expect(await run(async () => await prisma.crop.count({ where: { name: 'Testkultuur' } }))).toBe(0);
+    } finally {
+      await run(async () => await prisma.crop.deleteMany({ where: { name: 'Testkultuur' } })).catch(() => {});
+      await authDb().session.deleteMany({ where: { userId: user.id } });
+      await authDb().tenantLicense.deleteMany({ where: { tenantId: T } });
+      await authDb().user.deleteMany({ where: { id: user.id } });
     }
   });
 });

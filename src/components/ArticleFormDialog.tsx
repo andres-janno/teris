@@ -76,7 +76,7 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
   const registryKind = cat?.systemKind === 'PLANT_PROTECTION' ? 'PLANT_PROTECTION' : cat?.systemKind === 'FERTILIZER' ? 'FERTILIZER' : null;
   const [registry, setRegistry] = useState<PriaRegistryValue | null>(() => {
     const id = initial.priaPlantProtectionId ?? initial.priaFertilizerId;
-    return id && initial.priaRegistryName ? { id, name: initial.priaRegistryName, regNo: initial.priaRegNo ?? '' } : null;
+    return id ? { id, name: initial.priaRegistryName ?? 'tundmatu registrikirje', regNo: initial.priaRegNo ?? '', active: initial.priaRegistryActive ?? undefined } : null;
   });
   const [offRegister, setOffRegister] = useState(!!initial.priaOffRegister);
   const [pct, setPct] = useState<Record<NutrientKey, number | null>>({

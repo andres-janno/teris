@@ -300,7 +300,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
     setEditVarietyPotentialYield(variety.potentialYieldTonsHa ?? '');
     setEditVarietyQualityClass(variety.qualityClass || '');
     setEditVarietyPriaName(variety.priaName || '');
-    setEditVarietyRegistry(variety.priaVarietyId && variety.priaVarietyName ? { id: variety.priaVarietyId, name: variety.priaVarietyName, regNo: variety.priaVarietyNo ?? '' } : null);
+    setEditVarietyRegistry(variety.priaVarietyId ? { id: variety.priaVarietyId, name: variety.priaVarietyName ?? 'tundmatu registrikirje', regNo: variety.priaVarietyNo ?? '', active: variety.priaVarietyActive ?? undefined } : null);
     setEditVarietyNotes(variety.notes || '');
     setIsEditingVariety(true);
     setIsEditingCrop(false);

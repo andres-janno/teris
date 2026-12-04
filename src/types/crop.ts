@@ -24,6 +24,7 @@ export interface CropVariety {
   priaVarietyId?: string | null;        // PRIA sordiregistri kirje
   priaVarietyName?: string | null;      // registri kirje nimi (ainult väljundis)
   priaVarietyNo?: string | null;        // registri sordi number (ainult väljundis)
+  priaVarietyActive?: boolean | null;   // kas sort on registris alles (ainult väljundis)
   notes?: string;                       // Sordiomadused ja märkused
   isActive?: boolean;
 }
