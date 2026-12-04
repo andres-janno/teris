@@ -50,7 +50,8 @@ export const PRIA_ACTIVITY = {
   FERTILIZING: 'Väetamine',
   LIMING: 'Lupjamine',
   PLANT_PROTECTION: 'Taimekaitsevahendi kasutamine',
-  MONITORING: 'Seire'
+  MONITORING: 'Seire',
+  SOIL_SAMPLING: 'Mullaproovi võtmine'
 } as const;
 
 // Mullaharimise tegevused (koristuseta hooaja piiri määramiseks)

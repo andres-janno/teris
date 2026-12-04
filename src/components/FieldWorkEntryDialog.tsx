@@ -10,11 +10,13 @@ import type { Warehouse } from '../types/stock';
 import TripRouteView from './TripRouteView';
 import { formatQty } from '../services/units';
 import { PRIA_ACTIVITY, FERTILIZING_METHODS } from '../services/pria';
+import { usePriaClassifier } from './pria/usePriaClassifier';
+import { PriaEntryPanel } from './pria/PriaEntryPanel';
 import type { SeedCheck } from '../services/seedCropCheck';
 
 const timeOptions = (empty: string, times: string[]): FilterSelectOption[] => [{ value: '', label: empty }, ...times.map((t) => ({ value: t, label: t }))];
-import { PriaLinesEditor, HarvestEditor, ObservationsEditor, planLineToRow, rowPria, recomputeTotals, recomputeHarvestTotal, type PriaRow, type HarvestRow } from './PriaLinesEditor';
-import { Alert, Badge, Button, CardButton, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, ToggleGroup, ToggleGroupItem, DateInput, FilterSelect, type FilterSelectOption, FilterClear, Field, Input, NumberInput, Textarea, CheckboxField, ProgressBar, cn, dialogStackBodyClass, workFormGridClass, workFormSectionClass, workFormHintClass } from './ui';
+import { PriaLinesEditor, HarvestEditor, ObservationsEditor, planLineToRow, rowPria, rowSeed, recomputeTotals, recomputeHarvestTotal, type PriaRow, type HarvestRow } from './PriaLinesEditor';
+import { Alert, Badge, Button, CardButton, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, ToggleGroup, ToggleGroupItem, DateInput, FilterSelect, type FilterSelectOption, FilterClear, Field, Input, NumberInput, Textarea, CheckboxField, RadioGroup, RadioField, ProgressBar, cn, dialogStackBodyClass, workFormGridClass, workFormSectionClass, workFormHintClass } from './ui';
 
 // Kande vormi ruudustike veerud (ruudustiku enda kest: workFormGridClass); kitsal ekraanil kaks veergu
 const GRID_TOP = 'grid-cols-none grid-flow-col auto-cols-[minmax(0,1fr)] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
@@ -98,6 +100,15 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
 
   const [date, setDate] = useState(entry?.date ?? todayIso());
   const [method, setMethod] = useState(entry?.method ?? work.method ?? '');
+  // PRIA väljad (kande tase)
+  const [priaExcluded, setPriaExcluded] = useState(entry?.priaExcluded ?? false);
+  const [priaGrowthStage, setPriaGrowthStage] = useState(entry?.priaGrowthStage ?? '');
+  const [priaHighPhosphorus, setPriaHighPhosphorus] = useState<boolean | null>(entry?.priaHighPhosphorus ?? null);
+  const [priaPhosphorusContent, setPriaPhosphorusContent] = useState<number | null>(entry?.priaPhosphorusContent ?? null);
+  const [priaSoilSampleYear, setPriaSoilSampleYear] = useState<number | null>(entry?.priaSoilSampleYear ?? null);
+  const isSoilSampling = activity === PRIA_ACTIVITY.SOIL_SAMPLING;
+  const growthStages = usePriaClassifier(activity === PRIA_ACTIVITY.PLANT_PROTECTION ? 'KASVUFAAS' : '');
+  const labs = usePriaClassifier(isSoilSampling ? 'LABOR' : '');
   const [workerId, setWorkerId] = useState(entry?.workerId ?? (entry ? '' : work.plannedWorkerId ?? (workers.length === 1 ? workers[0].id : '')));
   const [startTime, setStartTime] = useState(entry?.startTime ?? '');
   const [endTime, setEndTime] = useState(entry?.endTime ?? '');
@@ -385,6 +396,11 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
           fieldWorkId: work.id,
           date,
           method: method || null,
+          priaExcluded,
+          priaGrowthStage: activity === PRIA_ACTIVITY.PLANT_PROTECTION ? priaGrowthStage.trim() || null : null,
+          priaHighPhosphorus: activity === PRIA_ACTIVITY.FERTILIZING ? priaHighPhosphorus : null,
+          priaPhosphorusContent: activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus ? priaPhosphorusContent : null,
+          priaSoilSampleYear: activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus ? priaSoilSampleYear : null,
           workerId: workerId || null,
           laborHours: parseNum(laborHours),
           startTime: startTime || null,
@@ -398,7 +414,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
           tripId,
           warehouseId: warehouseId || null,
           articles: rows
-            .map((r) => ({ articleId: r.articleId, quantity: parseNum(r.total) ?? 0, ratePerHa: parseNum(r.ratePerHa), pria: rowPria(r), warehouseId: r.warehouseId || null }))
+            .map((r) => ({ articleId: r.articleId, quantity: parseNum(r.total) ?? 0, ratePerHa: parseNum(r.ratePerHa), pria: activity === PRIA_ACTIVITY.SOWING ? { ...rowPria(r), ...rowSeed(r) } : rowPria(r), warehouseId: r.warehouseId || null }))
             .filter((r) => r.articleId && r.quantity > 0),
           // Saagi ja kultuuri tüüp salvestuvad ka ilma koguseta
           harvest: isHarvest && (manual ? (parseNum(harvest.total) != null || harvest.priaKind || harvest.priaSpec) : (harvest.priaKind || harvest.priaSpec))
@@ -547,6 +563,56 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                     ]} />
                   </FilterClear>
                 </Field>
+              )}
+              {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
+                <Field label="Kasvufaas (BBCH)" htmlFor="we-growth-stage"
+                  hint={growthStages.length > 0 ? 'Kohustuslik alates hooajast 2027' : 'Kohustuslik alates hooajast 2027. PRIA kasvufaaside loend tuleb esimesel PRIA andmete toomisel'}>
+                  {growthStages.length > 0 ? (
+                    <FilterClear fill active={!!priaGrowthStage} onClear={() => setPriaGrowthStage('')}>
+                      <FilterSelect fill id="we-growth-stage" value={priaGrowthStage} onChange={setPriaGrowthStage} options={[
+                        { value: '', label: '– vali –' },
+                        ...growthStages.map((g) => ({ value: g.code, label: g.name })),
+                        ...(priaGrowthStage && !growthStages.some((g) => g.code === priaGrowthStage) ? [{ value: priaGrowthStage, label: priaGrowthStage }] : [])
+                      ]} />
+                    </FilterClear>
+                  ) : (
+                    <Input id="we-growth-stage" value={priaGrowthStage} onChange={(e) => setPriaGrowthStage(e.target.value)} />
+                  )}
+                </Field>
+              )}
+              {isSoilSampling && (
+                <Field label="Labor" htmlFor="we-lab">
+                  {labs.length > 0 ? (
+                    <FilterClear fill active={!!method} onClear={() => setMethod('')}>
+                      <FilterSelect fill id="we-lab" value={method} onChange={setMethod} options={[
+                        { value: '', label: '– vali –' },
+                        ...labs.map((l) => ({ value: l.name, label: l.name })),
+                        ...(method && !labs.some((l) => l.name === method) ? [{ value: method, label: method }] : [])
+                      ]} />
+                    </FilterClear>
+                  ) : (
+                    <Input id="we-lab" value={method} onChange={(e) => setMethod(e.target.value)} />
+                  )}
+                </Field>
+              )}
+              {activity === PRIA_ACTIVITY.FERTILIZING && (
+                <Field label="Suur fosfori kogus">
+                  <RadioGroup value={priaHighPhosphorus == null ? '' : priaHighPhosphorus ? 'yes' : 'no'}
+                    onValueChange={(v) => setPriaHighPhosphorus(v === 'yes')} aria-label="Suur fosfori kogus">
+                    <RadioField value="yes" label="Jah" />
+                    <RadioField value="no" label="Ei" />
+                  </RadioGroup>
+                </Field>
+              )}
+              {activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus && (
+                <>
+                  <Field label="Mulla fosforisisaldus (mg/kg)" htmlFor="we-p-content">
+                    <NumberInput id="we-p-content" decimals={2} value={priaPhosphorusContent} onChange={setPriaPhosphorusContent} />
+                  </Field>
+                  <Field label="Mullaproovi aasta" htmlFor="we-soil-year">
+                    <NumberInput id="we-soil-year" integer value={priaSoilSampleYear} onChange={setPriaSoilSampleYear} />
+                  </Field>
+                </>
               )}
               <Field label={`Töötaja${imported ? '' : ' *'}`} htmlFor="we-worker">
                 <FilterClear fill active={!!workerId} onClear={() => setWorkerId('')}>
@@ -712,6 +778,15 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               <section className={workFormSectionClass}>
                 <h4>Seire leiud</h4>
                 <ObservationsEditor rows={observations} onChange={setObservations} />
+              </section>
+            )}
+
+            {activity && (
+              <section className={workFormSectionClass}>
+                <h4>PRIA</h4>
+                <PriaEntryPanel entryId={entry?.id ?? null} />
+                <CheckboxField checked={priaExcluded} onCheckedChange={setPriaExcluded} label="Ära saada PRIA-sse"
+                  hint="Saadetud kanne kustutatakse PRIA-st järgmisel saatmisel" />
               </section>
             )}
 

@@ -10,7 +10,8 @@ import {
 import { convertQty } from '../services/units';
 import { matchesPriaKind } from '../services/articleRules';
 import { seedCropMismatches, type SeedCheck } from '../services/seedCropCheck';
-import { Alert, Button, FilterSelect, Input, NumberInput, cn, type FilterSelectOption } from './ui';
+import { Alert, Button, CheckboxField, FilterClear, FilterSelect, Input, NumberInput, cn, type FilterSelectOption } from './ui';
+import { usePriaClassifier } from './pria/usePriaClassifier';
 
 // PRIA read: veerupäisega ruudustik (veerud tulevad style-ist); kitsal ekraanil lahtrid murduvad
 const PRIA_GRID = 'grid items-center gap-1.5 [&_[data-slot=input]]:w-full [&_[data-slot=input]]:min-w-0 [&_[data-slot=filter-select]]:w-full [&_[data-slot=filter-select]]:min-w-0 max-[761px]:flex max-[761px]:flex-wrap max-[761px]:[&_[data-slot=input]]:flex-1 max-[761px]:[&_[data-slot=input]]:basis-35 max-[761px]:[&_[data-slot=filter-select]]:flex-1 max-[761px]:[&_[data-slot=filter-select]]:basis-35 max-[761px]:[&_[data-slot=input][inputmode]]:flex-initial max-[761px]:[&_[data-slot=input][inputmode]]:basis-22.5';
@@ -21,6 +22,8 @@ export interface PriaRow {
   articleId: string; label: string; unit: string; ratePerHa: string; total: string;
   priaRegister: string; priaKind: string; priaSpec: string; activeIngredient: string; nKgHa: string; pKgHa: string; kKgHa: string;
   warehouseId: string; // kande real: ladu, kust materjal maha kantakse
+  // Külvirea PRIA väljad (ainult kandel)
+  seedCertificate: string; treated: boolean; resown: boolean; catchCrop: boolean; undersown: boolean;
 }
 
 export interface HarvestRow { ratePerHa: string; total: string; priaKind: string; priaSpec: string; bunkers?: string }
@@ -35,7 +38,8 @@ const numText = (n: number | null) => (n == null ? '' : String(n));
 const fmt = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('et-EE', { maximumFractionDigits: 3, useGrouping: false }));
 
 export const emptyPriaRow = (): PriaRow => ({
-  articleId: '', label: '', unit: 'kg', ratePerHa: '', total: '', priaRegister: '', priaKind: '', priaSpec: '', activeIngredient: '', nKgHa: '', pKgHa: '', kKgHa: '', warehouseId: ''
+  articleId: '', label: '', unit: 'kg', ratePerHa: '', total: '', priaRegister: '', priaKind: '', priaSpec: '', activeIngredient: '', nKgHa: '', pKgHa: '', kKgHa: '', warehouseId: '',
+  seedCertificate: '', treated: false, resown: false, catchCrop: false, undersown: false
 });
 
 // Plaanirida (FieldWorkPlanLine) või kande materjal (WorkEntryArticle) vormireaks
@@ -49,13 +53,20 @@ export const planLineToRow = (l: FieldWorkPlanLine | WorkEntryArticle, areaHa: n
     total: fmt(quantity ?? totalFromRate(ratePerHa, areaHa)),
     priaRegister: l.priaRegister ?? '', priaKind: l.priaKind ?? '', priaSpec: l.priaSpec ?? '', activeIngredient: l.activeIngredient ?? '',
     nKgHa: fmt(l.nKgHa), pKgHa: fmt(l.pKgHa), kKgHa: fmt(l.kKgHa),
-    warehouseId: ('warehouseId' in l ? l.warehouseId : null) ?? ''
+    warehouseId: ('warehouseId' in l ? l.warehouseId : null) ?? '',
+    seedCertificate: l.priaSeedCertificate ?? '', treated: l.priaTreated ?? false, resown: l.priaResown ?? false,
+    catchCrop: l.priaCatchCrop ?? false, undersown: l.priaUndersown ?? false
   };
 };
 
 export const rowPria = (r: PriaRow) => ({
   priaRegister: r.priaRegister || null, priaKind: r.priaKind || null, priaSpec: r.priaSpec || null,
   activeIngredient: r.activeIngredient || null, nKgHa: parseNum(r.nKgHa), pKgHa: parseNum(r.pKgHa), kKgHa: parseNum(r.kKgHa)
+});
+
+// Külvirea PRIA väljad kande salvestuseks (ainult külvil)
+export const rowSeed = (r: PriaRow) => ({
+  priaSeedCertificate: r.seedCertificate || null, priaTreated: r.treated, priaResown: r.resown, priaCatchCrop: r.catchCrop, priaUndersown: r.undersown
 });
 
 // Pindala muutumisel arvutatakse kogus kokku uuesti normist (kg/ha on PRIA lähteväärtus); normita rida jätab koguse alles
@@ -111,6 +122,12 @@ const optionsOf = (empty: string, values: readonly string[], current: string): F
 
 export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows, onChange, articles, areaHa, showTotals, seedCheck, warehouses, defaultWarehouseId }) => {
   const showWarehouse = !!warehouses && warehouses.length > 1;
+  const seedFields = activity === PRIA_ACTIVITY.SOWING && showTotals; // seemne sertifikaat jm ainult kandel
+  const certificates = usePriaClassifier(seedFields ? 'SERTIFIKAAT' : '');
+  const certificateOptions = (current: string): FilterSelectOption[] => {
+    const base = certificates.length > 0 ? certificates.map((c) => ({ value: c.code, label: c.name })) : SEED_CATEGORIES.map((c) => ({ value: c, label: c }));
+    return [{ value: '', label: '–' }, ...base, ...(current && !base.some((o) => o.value === current) ? [{ value: current, label: current }] : [])];
+  };
   const warehouseOptions = (current: string): FilterSelectOption[] =>
     (warehouses ?? []).filter((w) => w.isActive || w.id === current).map((w) => ({ value: w.id, label: w.name }));
   const kind = priaArticleKindFor(activity);
@@ -149,6 +166,7 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
     { label: isSeed ? 'Sort' : 'Toode', width: 'minmax(130px, 1.4fr)' },
     { label: isSeed ? 'Liik' : isTkv ? 'Liik' : 'Väetise liik', width: 'minmax(110px, 1fr)' },
     ...(isSeed ? [{ label: 'Kategooria', width: '90px' }] : []),
+    ...(seedFields ? [{ label: 'Sertifikaat', width: 'minmax(100px, 0.8fr)' }] : []),
     ...(isTkv ? [{ label: 'Toimeaine', width: 'minmax(110px, 1fr)' }] : []),
     ...(showWarehouse ? [{ label: 'Ladu', width: 'minmax(100px, 0.9fr)' }] : []),
     { label: 'Kogus/ha', width: '84px', num: true },
@@ -177,7 +195,8 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
         </div>
       )}
       {rows.map((r, i) => (
-        <div key={i} className={PRIA_GRID} style={grid}>
+        <React.Fragment key={i}>
+        <div className={PRIA_GRID} style={grid}>
           <FilterSelect fill size="sm" ariaLabel="Register/materjal" value={r.priaRegister} onChange={(v) => set(i, { priaRegister: v })}
             options={optionsOf('– vali –', registersFor(activity), r.priaRegister)} />
           <div className="flex min-w-0 flex-col">
@@ -188,6 +207,12 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
           {isSeed && (
             <FilterSelect fill size="sm" ariaLabel="Seemne kategooria" value={r.priaSpec} onChange={(v) => set(i, { priaSpec: v })}
               options={optionsOf('–', SEED_CATEGORIES, r.priaSpec)} />
+          )}
+          {seedFields && (
+            <FilterClear fill active={!!r.seedCertificate} onClear={() => set(i, { seedCertificate: '' })}>
+              <FilterSelect fill size="sm" ariaLabel="Seemne sertifikaat" value={r.seedCertificate} onChange={(v) => set(i, { seedCertificate: v })}
+                options={certificateOptions(r.seedCertificate)} />
+            </FilterClear>
           )}
           {isTkv && <Input size="sm" aria-label="Toimeaine" value={r.activeIngredient} onChange={(e) => set(i, { activeIngredient: e.target.value })} />}
           {showWarehouse && (
@@ -207,6 +232,15 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
             <Trash2 size={14} />
           </Button>
         </div>
+        {seedFields && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 pl-0.5">
+            <CheckboxField checked={r.treated} onCheckedChange={(v) => set(i, { treated: v === true })} label="Puhitud" />
+            <CheckboxField checked={r.resown} onCheckedChange={(v) => set(i, { resown: v === true })} label="Ümberkülv" />
+            <CheckboxField checked={r.catchCrop} onCheckedChange={(v) => set(i, { catchCrop: v === true })} label="Vahekultuur" />
+            <CheckboxField checked={r.undersown} onCheckedChange={(v) => set(i, { undersown: v === true })} label="Allakülv" />
+          </div>
+        )}
+        </React.Fragment>
       ))}
       <Button type="button" variant="ghost" size="sm" onClick={() => onChange([...rows, { ...emptyPriaRow(), warehouseId: defaultWarehouseId ?? '' }])}>
         <Plus size={13} /> Lisa {isSeed ? 'seeme' : 'materjal'}

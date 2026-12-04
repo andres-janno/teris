@@ -15,7 +15,7 @@ export interface PriaLineFields { ratePerHa: number | null; priaRegister: string
 // Töö plaani rida (plaanitud materjal või saak)
 export interface PriaSeedFields { priaSeedCertificate: string | null; priaTreated: boolean | null; priaResown: boolean | null; priaCatchCrop: boolean | null; priaUndersown: boolean | null }
 
-export interface FieldWorkPlanLine extends PriaLineFields { id?: string; kind: 'MATERIAL' | 'HARVEST'; articleId: string | null; label: string; unit: string }
+export interface FieldWorkPlanLine extends PriaLineFields, Partial<PriaSeedFields> { id?: string; kind: 'MATERIAL' | 'HARVEST'; articleId: string | null; label: string; unit: string }
 export interface WorkEntryObservation { label: string; quantity: number; unit: string; priaRegister: string | null }
 export interface WorkEntryHarvest { tonnes: number | null; ratePerHa: number | null; priaKind: string | null; priaSpec: string | null }
 
