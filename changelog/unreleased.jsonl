@@ -7,3 +7,4 @@
 {"commit":"85943d8","date":"2026-12-04","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA vaatest avatud töö akna sulgemisel jõuad tagasi PRIA vaatesse"}
 {"commit":"8baaf39","date":"2026-12-04","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA demorežiimis on kõigil tegevustel (künd, randaalimine jt) kood, nii et saatmist saab läbi proovida"}
 {"commit":"87751a8","date":"2026-12-04","type":"FIX","area":"Põllutööd","text":"PRIA demorežiimis ei anna saatmine pärast serveri uuendust enam viga „põldu ei leitud“"}
+{"commit":"d6c6407","date":"2026-12-04","type":"IMPROVEMENT","area":"Laoarvestus","text":"Artikli vormi PRIA plokk on selgem: materjali liik, registrikirje ja registriväline märge on koos"}

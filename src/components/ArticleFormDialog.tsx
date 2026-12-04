@@ -218,7 +218,7 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
             {registers && (
               <>
                 <SectionTitle className="col-span-2 mt-1.5 border-t border-border pt-2.5" title="Täidavad plaani ja kande rea materjali valimisel">PRIA andmed</SectionTitle>
-                <Field span="full" label="PRIA register" htmlFor="mt-pria-register">
+                <Field span="full" label="PRIA materjali liik" htmlFor="mt-pria-register">
                   <Select id="mt-pria-register" value={form.priaRegister ?? ''} onValueChange={(v) => setForm({ ...form, priaRegister: v })}
                     options={[
                       { value: '', label: '–' },
@@ -226,6 +226,24 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
                       ...(form.priaRegister && !registers.includes(form.priaRegister) ? [{ value: form.priaRegister, label: form.priaRegister }] : [])
                     ]} />
                 </Field>
+                {registryKind && (
+                  <>
+                    {/* Registrikirje valik ja registriväline märge koos: PRIA vajab ühte neist */}
+                    {!offRegister && (
+                      <Field span="full" label={registryKind === 'PLANT_PROTECTION' ? 'Registrikirje (taimekaitsevahendid)' : 'Registrikirje (väetised)'} htmlFor="mt-pria-registry">
+                        <PriaRegistrySelect id="mt-pria-registry" kind={registryKind} value={registry} onChange={setRegistry} />
+                      </Field>
+                    )}
+                    <div className="col-span-2">
+                      <CheckboxField
+                        checked={offRegister}
+                        onCheckedChange={(v) => { setOffRegister(v); if (v) setRegistry(null); }}
+                        label="Registriväline toode"
+                        hint="PRIA-sse saatmiseks on vaja registrikirjet või märget, et toode on registriväline."
+                      />
+                    </div>
+                  </>
+                )}
                 <Field label="PRIA täpsustus" htmlFor="mt-pria-kind">
                   <Input id="mt-pria-kind" list="article-pria-kinds" placeholder={rules?.seed ? 'nt Taliraps' : rules?.fertilizer ? 'nt NPK väetis' : 'nt Herbitsiid'} value={form.priaKind ?? ''} onChange={(e) => setForm({ ...form, priaKind: e.target.value })} />
                   <datalist id="article-pria-kinds">{distinctValues(all.filter((m) => m.categoryId === form.categoryId).map((m) => m.priaKind)).map((k) => <option key={k} value={k} />)}</datalist>
@@ -235,21 +253,6 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
                     <Select id="mt-pria-spec" value={form.priaSpec ?? ''} onValueChange={(v) => setForm({ ...form, priaSpec: v })}
                       options={[{ value: '', label: '–' }, ...SEED_CATEGORIES.map((x) => ({ value: x, label: x }))]} />
                   </Field>
-                )}
-                {registryKind && (
-                  <>
-                    <CheckboxField
-                      checked={offRegister}
-                      onCheckedChange={(v) => { setOffRegister(v); if (v) setRegistry(null); }}
-                      label="Registriväline toode"
-                      hint="PRIA-sse saatmiseks on vaja registrinumbrit või märget, et toode on registriväline."
-                    />
-                    {!offRegister && (
-                      <Field span="full" label={registryKind === 'PLANT_PROTECTION' ? 'Taimekaitsevahendite register' : 'Väetiste register'} htmlFor="mt-pria-registry">
-                        <PriaRegistrySelect id="mt-pria-registry" kind={registryKind} value={registry} onChange={setRegistry} />
-                      </Field>
-                    )}
-                  </>
                 )}
                 {rules?.plantProtection && (
                   <Field label="Toimeaine" htmlFor="mt-active">
