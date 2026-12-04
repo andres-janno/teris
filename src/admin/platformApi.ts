@@ -235,8 +235,10 @@ async function request<T>(method: string, path: string, body?: unknown, fallback
   return (await res.json().catch(() => ({}))) as T;
 }
 
+export type PriaTestStep = { name: string; ok: boolean; detail: string };
+
 export type PriaAdminStatus = {
-  settings: { mode: 'off' | 'mock' | 'xroad'; securityServerUrl: string; xroadClient: string; serviceId: string };
+  settings: { mode: 'off' | 'mock' | 'xroadTest' | 'xroad'; securityServerUrl: string; xroadClient: string; serviceId: string };
   registries: { source: string; lastAttemptAt: string | null; lastSuccessAt: string | null; rowCount: number; lastError: string | null }[];
   running: boolean;
 };
@@ -256,6 +258,8 @@ export const platformApi = {
   getPriaAdmin: () => request<PriaAdminStatus>('GET', '/pria'),
   savePriaAdminSettings: (s: PriaAdminStatus['settings']) => request<{ success: true }>('PUT', '/pria/settings', s, 'Salvestamine ebaõnnestus'),
   reloadPriaRegistries: () => request<{ started: true }>('POST', '/pria/registries/reload', {}),
+  testPriaConnection: (s: PriaAdminStatus['settings'], personalCode: string) =>
+    request<{ steps: PriaTestStep[] }>('POST', '/pria/test', { ...s, personalCode }, 'Ühenduse test ebaõnnestus'),
   listTenants: () => request<TenantSummary[]>('GET', '/tenants'),
   createTenant: (input: NewTenantInput) => request<{ id: string; inviteSent: boolean; catalog?: CatalogCounts }>('POST', '/tenants', input),
   getTenant: (id: string) => request<TenantDetailData>('GET', `/tenants/${enc(id)}`),

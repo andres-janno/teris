@@ -1,6 +1,6 @@
 // scripts/pria/eetest-check.mts — PRIA ee-testi käsitsi kontroll X-tee kaudu (kasuta, kui X-tee ligipääs on olemas).
 // Käivitus: set -a && . ./.env && set +a && npx tsx scripts/pria/eetest-check.mts <isikukood> <klientId> <aasta>
-// Platvormi PRIA režiim peab olema xroad. Skript teeb päris PRIA päringuid ja lisab ning kustutab ühe testtegevuse.
+// Platvormi PRIA režiim peab olema xroadTest (adminis „X-tee test (ee-test)“). Skript teeb päris PRIA päringuid ja lisab ning kustutab ühe testtegevuse.
 // Samm-sammult: esindatavad → põllud → tegevuse lisamine (oma UUID) → sama POST uuesti (kas tekib duplikaat?)
 // → ülekirjutamine → kustutamine. Prindib iga vastuse toorkujul.
 //
@@ -18,7 +18,7 @@ import { tallinnMs } from '../../src/server/pria/time.ts';
 const [code, clientArg, yearArg] = process.argv.slice(2);
 if (!code || !clientArg || !yearArg) { console.error('Kasutus: eetest-check.mts <isikukood> <klientId> <aasta>'); process.exit(1); }
 const settings = await getPriaSettings();
-if (settings.mode !== 'xroad') { console.error('Platvormi PRIA režiim peab olema xroad'); process.exit(1); }
+if (settings.mode !== 'xroadTest') { console.error('Platvormi PRIA režiim peab olema „X-tee test (ee-test)“'); process.exit(1); }
 const problem = settingsProblem(settings);
 if (problem) { console.error(problem); process.exit(1); }
 const t = new XRoadTransport(settings);

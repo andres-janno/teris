@@ -20,6 +20,7 @@ import { getMcpInstructionsAdmin, saveMcpInstructions, resetMcpInstructions } fr
 import { loadPoint, isWeatherLoadRunning, FAIL_WARN } from './weather/loader.ts';
 import { credentialsByPoint } from './weather/credentials.ts';
 import { getPriaSettings, savePriaSettings } from './pria/settings.ts';
+import { testPriaConnection } from './pria/connectionTest.ts';
 import { registryStatus, runRegistryLoad, isRegistryLoadRunning } from './pria/registries.ts';
 import { deleteTenantData } from './tenantDelete.ts';
 import { listHelpArticles, saveHelpArticle, sendHelpResult, listHelpVersions, getHelpVersion, restoreHelpVersion, HELP_PLATFORM_ROUTE, HELP_VERSIONS_ROUTE, HELP_KEY_ERROR, HELP_VERSION_ERROR } from './helpArticles.ts';
@@ -698,6 +699,10 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       throw err;
     }
     return json(res, { success: true });
+  }
+  if (pathname === '/api/platform/pria/test' && method === 'POST') {
+    const b = await readBody(req);
+    return json(res, { steps: await testPriaConnection(b, typeof b?.personalCode === 'string' ? b.personalCode : '') });
   }
   if (pathname === '/api/platform/pria/registries/reload' && method === 'POST') {
     if (isRegistryLoadRunning()) return json(res, { error: 'Laadimine juba käib' }, 409);

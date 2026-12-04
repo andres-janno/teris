@@ -97,6 +97,6 @@ export async function getTransport(tenantId: string): Promise<PriaTransport | nu
   const s = await getPriaSettings();
   if (s.mode === 'off') return null;
   if (s.mode === 'mock') return demoTransportFor(tenantId);
-  if (settingsProblem(s)) return null;
+  if (settingsProblem(s)) return null; // xroad ja xroadTest
   return new XRoadTransport(s);
 }

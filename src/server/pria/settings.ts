@@ -1,11 +1,14 @@
 // src/server/pria/settings.ts — PRIA ühenduse platvormi seaded (platform_settings, ainult authDb()).
 import { authDb } from '../db.ts';
 
-export type PriaMode = 'off' | 'mock' | 'xroad';
+export type PriaMode = 'off' | 'mock' | 'xroadTest' | 'xroad';
 export type PriaSettings = { mode: PriaMode; securityServerUrl: string; xroadClient: string; serviceId: string };
 
 const KEYS = { mode: 'pria.mode', securityServerUrl: 'pria.securityServerUrl', xroadClient: 'pria.xroadClient', serviceId: 'pria.serviceId' } as const;
-const MODES: PriaMode[] = ['off', 'mock', 'xroad'];
+const MODES: PriaMode[] = ['off', 'mock', 'xroadTest', 'xroad'];
+
+/** X-tee režiim (xroadTest = PRIA ee-test keskkond, xroad = päris PRIA). */
+export const isXroadMode = (m: PriaMode): boolean => m === 'xroad' || m === 'xroadTest';
 
 export async function getPriaSettings(): Promise<PriaSettings> {
   const rows = await authDb().platformSetting.findMany({ where: { key: { in: Object.values(KEYS) } } });
@@ -15,10 +18,15 @@ export async function getPriaSettings(): Promise<PriaSettings> {
 }
 
 export function settingsProblem(s: PriaSettings): string | null {
-  if (s.mode !== 'xroad') return null;
+  if (!isXroadMode(s.mode)) return null;
   if (!/^https?:\/\//.test(s.securityServerUrl)) return 'Turvaserveri URL puudub või on vigane';
   if (s.xroadClient.split('/').length !== 4) return 'X-tee klient peab olema kujul INSTANCE/CLASS/MEMBER/SUBSYSTEM';
   if (!s.serviceId) return 'PRIA teenuse ID puudub';
+  // ee-test ja päris X-tee (EE) on eraldi keskkonnad: klient ja teenus peavad olema režiimi keskkonnas
+  const instance = s.mode === 'xroadTest' ? 'ee-test' : 'EE';
+  const env = s.mode === 'xroadTest' ? 'testkeskkonnas (ee-test)' : 'päris X-tees (EE)';
+  if (s.xroadClient.split('/')[0] !== instance) return `X-tee klient peab ${env} algama „${instance}/“`;
+  if (s.serviceId.split('/')[0] !== instance) return `PRIA teenuse ID peab ${env} algama „${instance}/“`;
   return null;
 }
 

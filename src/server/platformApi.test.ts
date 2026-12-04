@@ -647,7 +647,7 @@ describe('PRIA seaded', () => {
   it('GET annab seaded ja registrite seisu; PUT kontrollib X-tee kliendi kuju', async () => {
     const g = await call('GET', '/api/platform/pria');
     expect(g.status).toBe(200);
-    expect(g.data.settings.mode).toMatch(/off|mock|xroad/);
+    expect(g.data.settings.mode).toMatch(/off|mock|xroadTest|xroad/);
     expect(Array.isArray(g.data.registries)).toBe(true);
     const bad = await call('PUT', '/api/platform/pria/settings', { mode: 'xroad', securityServerUrl: 'https://ss', xroadClient: 'vale', serviceId: 'x' });
     expect(bad.status).toBe(400);

@@ -1,9 +1,9 @@
 // PRIA ühenduse seaded ja avaandmete registrite (taimekaitsevahendid, väetised, sordid, klassifikaatorid) laadimise olek.
 import { Alert, Button, Card, Field, FormGrid, Input, RadioField, RadioGroup, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from '../components/ui';
 import { useCallback, useEffect, useState } from 'react';
-import { platformApi, type PriaAdminStatus } from './platformApi.ts';
+import { platformApi, type PriaAdminStatus, type PriaTestStep } from './platformApi.ts';
 import { formatTallinn } from './format.ts';
-import { adminCardClass, adminH2Class, adminHintClass, adminMutedClass } from './adminUi.ts';
+import { adminActionsClass, adminCardClass, adminH2Class, adminHintClass, adminMutedClass } from './adminUi.ts';
 
 type Settings = PriaAdminStatus['settings'];
 
@@ -20,6 +20,9 @@ export function PriaAdminView() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [testCode, setTestCode] = useState('');
+  const [testSteps, setTestSteps] = useState<PriaTestStep[] | null>(null);
+  const [testing, setTesting] = useState(false);
 
   const load = useCallback(async (resetForm: boolean) => {
     try {
@@ -52,6 +55,21 @@ export function PriaAdminView() {
     }
   };
 
+  // Testib vormil olevaid (ka salvestamata) seadeid
+  const testConnection = async () => {
+    if (!form) return;
+    setTesting(true);
+    setTestSteps(null);
+    try {
+      setTestSteps((await platformApi.testPriaConnection(form, testCode)).steps);
+      setError('');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const reload = async () => {
     setBusy(true);
     setNotice('');
@@ -67,7 +85,11 @@ export function PriaAdminView() {
     }
   };
 
-  const set = (patch: Partial<Settings>) => setForm((f) => (f ? { ...f, ...patch } : f));
+  const set = (patch: Partial<Settings>) => {
+    setForm((f) => (f ? { ...f, ...patch } : f));
+    setTestSteps(null);
+  };
+  const isXroad = form?.mode === 'xroad' || form?.mode === 'xroadTest';
 
   return (
     <>
@@ -82,6 +104,7 @@ export function PriaAdminView() {
               <RadioGroup value={form.mode} onValueChange={(v) => set({ mode: v as Settings['mode'] })}>
                 <RadioField value="off" label="Väljas" />
                 <RadioField value="mock" label="Aseaine (demo)" />
+                <RadioField value="xroadTest" label="X-tee test (ee-test)" />
                 <RadioField value="xroad" label="X-tee" />
               </RadioGroup>
             </Field>
@@ -94,13 +117,33 @@ export function PriaAdminView() {
             <Field label="PRIA teenuse ID" htmlFor="pria-service">
               <Input id="pria-service" value={form.serviceId} onChange={(e) => set({ serviceId: e.target.value })} maxLength={200} />
             </Field>
-            <div>
+            <Field label="Isikukood testiks (valikuline)" htmlFor="pria-test-code">
+              <Input id="pria-test-code" value={testCode} onChange={(e) => { setTestCode(e.target.value.replace(/\D/g, '')); setTestSteps(null); }} maxLength={11} inputMode="numeric" autoComplete="off" />
+            </Field>
+            <div className={`${adminActionsClass} col-span-full`}>
               <Button variant="primary" disabled={busy} onClick={() => void save()}>
                 Salvesta
+              </Button>
+              <Button disabled={!isXroad || testing} onClick={() => void testConnection()}>
+                {testing ? 'Testin…' : 'Testi ühendust'}
               </Button>
             </div>
           </FormGrid>
         )}
+        {testSteps && (
+          <Alert tone={testSteps.every((st) => st.ok) ? 'success' : 'error'} className="mt-3">
+            <ul className="grid gap-1">
+              {testSteps.map((st) => (
+                <li key={st.name}>
+                  {st.ok ? '✓' : '✗'} <strong>{st.name}:</strong> {st.detail}
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+        <p className={adminHintClass}>
+          „X-tee test“ kasutab PRIA testkeskkonda (ee-test): klient ja teenus algavad „ee-test/“. „X-tee“ on päris PRIA (EE). Ühenduse test kasutab vormil olevaid väärtusi ka enne salvestamist; isikukoodiga tehakse lisaks üks päris PRIA päring (esindatavad).
+        </p>
       </Card>
       <Card className={adminCardClass}>
         <h2 className={adminH2Class}>PRIA registrid</h2>
