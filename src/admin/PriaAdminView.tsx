@@ -132,7 +132,7 @@ export function PriaAdminView() {
         )}
         {testSteps && (
           <Alert tone={testSteps.every((st) => st.ok) ? 'success' : 'error'} className="mt-3">
-            <ul className="grid gap-1">
+            <ul className="grid list-none gap-1 p-0">
               {testSteps.map((st) => (
                 <li key={st.name}>
                   {st.ok ? '✓' : '✗'} <strong>{st.name}:</strong> {st.detail}
