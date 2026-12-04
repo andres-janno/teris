@@ -1,6 +1,8 @@
 // src/server/pria/classifiers.ts — PRIA klassifikaatorid: algväärtused, PRIA-st värskendamine, otsing nime või koodi järgi.
 import { prisma } from '../db.ts';
 import { CLASSIFIER_SEED } from './classifierSeed.ts';
+import { DEMO_CLASSIFIERS } from './classifierDemo.ts';
+import { getPriaSettings } from './settings.ts';
 import type { PriaTransport } from './transport.ts';
 import type { PriaUser } from './types.ts';
 
@@ -32,9 +34,14 @@ export async function ensureClassifierSeed(): Promise<void> {
   await prisma.priaClassifier.createMany({ data, skipDuplicates: true });
 }
 
-export async function loadClassifierIndex(): Promise<ClassifierIndex> {
+/** Klassifikaatorid andmebaasist; demorežiimis (platvormi režiim „mock“) lisanduvad puuduvad demokoodid (vt classifierDemo.ts). */
+export async function loadClassifierIndex(opts: { demo?: boolean } = {}): Promise<ClassifierIndex> {
   await ensureClassifierSeed();
-  return buildClassifierIndex(await prisma.priaClassifier.findMany({ select: { group: true, code: true, name: true } }));
+  const rows = await prisma.priaClassifier.findMany({ select: { group: true, code: true, name: true } });
+  const demo = opts.demo ?? (await getPriaSettings().catch(() => null))?.mode === 'mock';
+  if (!demo) return buildClassifierIndex(rows);
+  const has = new Set(rows.map((r) => `${r.group}|${key(r.name)}`));
+  return buildClassifierIndex([...rows, ...DEMO_CLASSIFIERS.filter((d) => !has.has(`${d.group}|${key(d.name)}`))]);
 }
 
 export const PRIA_CLASSIFIER_GROUPS = ['TEGEVUS', 'VAETAMISE_MATERJAL', 'LUPJAMISE_MATERJAL', 'TKV_MATERJAL', 'SORDIREGISTER', 'VAETAMISVIIS',

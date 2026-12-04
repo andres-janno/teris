@@ -1,12 +1,31 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { prisma } from '../db';
-import { buildClassifierIndex, refreshClassifiersFromPria, CLASSIFIERS_EMPTY_ERROR } from './classifiers';
+import { buildClassifierIndex, refreshClassifiersFromPria, loadClassifierIndex, CLASSIFIERS_EMPTY_ERROR } from './classifiers';
+import { demoCode } from './classifierDemo';
 import { MockPriaTransport } from './mockTransport';
 
 const idx = buildClassifierIndex([
   { group: 'TEGEVUS', code: 'KULVAMINE', name: 'Külvamine/istutamine' },
   { group: 'VAETAMISE_MATERJAL', code: 'KOMPOST', name: 'Kompost, mis ei sisalda sõnnikut' }
 ]);
+
+describe('demorežiimi klassifikaatorid', () => {
+  it('koodid tuletatakse nimetusest', () => {
+    expect(demoCode('Kündmine')).toBe('KYNDMINE');
+    expect(demoCode('Purustusniide (hekseldamine)')).toBe('PURUSTUSNIIDE_HEKSELDAMINE');
+    expect(demoCode('Sõnniku aunastamine')).toBe('SONNIKU_AUNASTAMINE');
+  });
+
+  it('demos on kõigil tegevustel kood, väljaspool demot ainult andmebaasis olevatel', async () => {
+    const demo = await loadClassifierIndex({ demo: true });
+    expect(demo.code('TEGEVUS', 'Randaalimine')).toBe('RANDAALIMINE');
+    expect(demo.code('SAAGI_TYYP', 'Põhk')).toBe('POHK');
+    expect(demo.code('TEGEVUS', 'Külvamine/istutamine')).toBe('KULVAMINE'); // juhendi kood jääb alles
+    const real = await loadClassifierIndex({ demo: false });
+    const realHasRandaal = await prisma.priaClassifier.count({ where: { group: 'TEGEVUS', name: 'Randaalimine' } });
+    expect(real.code('TEGEVUS', 'Randaalimine') !== null).toBe(realHasRandaal > 0);
+  });
+});
 
 describe('ClassifierIndex', () => {
   it('leiab koodi nime, koodi ja kirjapildi erinevuse järgi', () => {
