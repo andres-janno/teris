@@ -2042,6 +2042,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             onSelectYear={setSelectedYear}
             seasons={seasons}
             canManageFinance={user.isAdmin || user.isFinanceManager}
+            isAdmin={user.isAdmin}
             initialWarehouseId={articlesWarehouseId}
             onInitialWarehouseConsumed={clearArticlesWarehouse}
           />

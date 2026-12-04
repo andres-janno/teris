@@ -21,6 +21,9 @@ export interface CropVariety {
   potentialYieldTonsHa?: number;        // Saagipotentsiaal t/ha (nt 9.5)
   qualityClass?: string;                // Kvaliteediklass (nt 'Toiduvili (E)', 'Toiduvili (I)', 'Söödavili', 'Õlisisaldus >48%')
   priaName?: string | null;             // PRIA nimetuse alus, kui PRIA eristab sorti (nt '"Sangaste" rukis')
+  priaVarietyId?: string | null;        // PRIA sordiregistri kirje
+  priaVarietyName?: string | null;      // registri kirje nimi (ainult väljundis)
+  priaVarietyNo?: string | null;        // registri sordi number (ainult väljundis)
   notes?: string;                       // Sordiomadused ja märkused
   isActive?: boolean;
 }

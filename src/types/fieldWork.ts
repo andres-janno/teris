@@ -82,6 +82,11 @@ export interface Article {
   priaKind?: string | null;
   priaSpec?: string | null; // seemne kategooria
   activeIngredient?: string | null;
+  priaPlantProtectionId?: string | null; // PRIA taimekaitsevahendite registri kirje
+  priaFertilizerId?: string | null; // PRIA väetiste registri kirje
+  priaOffRegister?: boolean; // registriväline toode
+  priaRegistryName?: string | null; // registri kirje nimi (ainult väljundis)
+  priaRegNo?: string | null; // registri number (ainult väljundis)
   nPct?: number | null; // N, P, K sisaldus %
   pPct?: number | null;
   kPct?: number | null;

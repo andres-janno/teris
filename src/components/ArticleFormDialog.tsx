@@ -10,6 +10,7 @@ import type { Article, ArticleCategory } from '../types/fieldWork';
 import type { Warehouse } from '../types/stock';
 import { ARTICLE_GROUPS, ARTICLE_GROUP_LABEL, articleFieldRules, sanitizeArticleFields, type ArticleSystemKind } from '../services/articleRules';
 import { convertQty } from '../services/units';
+import { PriaRegistrySelect, type PriaRegistryValue } from './pria/PriaRegistrySelect';
 import { SEED_REGISTERS, SEED_CATEGORIES, FERTILIZER_REGISTERS, LIMING_REGISTERS, PLANT_PROTECTION_REGISTERS } from '../services/pria';
 import {
   Alert, Button, CheckboxField, Dialog, DialogBody, DialogContent, DialogFooter, DialogForm, DialogHeader, Field, FormGrid, Input, NumberInput, Select, Textarea, SectionTitle } from './ui';
@@ -71,6 +72,13 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
   const [unitFactor, setUnitFactor] = useState<number | null>(null);
   const unitChanged = !!initial.id && !!initial.unit && !!form.unit?.trim() && initial.unit.trim().toLowerCase() !== form.unit.trim().toLowerCase();
   const autoFactor = unitChanged ? convertQty(1, initial.unit!, form.unit!) : null;
+  // PRIA registri kirje: taimekaitse → TKV register, väetis (ka lubi) → väetiste register; seemet seotakse sordi kaudu
+  const registryKind = cat?.systemKind === 'PLANT_PROTECTION' ? 'PLANT_PROTECTION' : cat?.systemKind === 'FERTILIZER' ? 'FERTILIZER' : null;
+  const [registry, setRegistry] = useState<PriaRegistryValue | null>(() => {
+    const id = initial.priaPlantProtectionId ?? initial.priaFertilizerId;
+    return id && initial.priaRegistryName ? { id, name: initial.priaRegistryName, regNo: initial.priaRegNo ?? '' } : null;
+  });
+  const [offRegister, setOffRegister] = useState(!!initial.priaOffRegister);
   const [pct, setPct] = useState<Record<NutrientKey, number | null>>({
     nPct: initial.nPct ?? null, pPct: initial.pPct ?? null, kPct: initial.kPct ?? null
   });
@@ -104,6 +112,9 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
         nPct: pct.nPct, pPct: pct.pPct, kPct: pct.kPct
       }, rules),
       isDefaultService: isTimeService && !!form.isDefaultService,
+      priaPlantProtectionId: registryKind === 'PLANT_PROTECTION' && !offRegister ? registry?.id ?? null : null,
+      priaFertilizerId: registryKind === 'FERTILIZER' && !offRegister ? registry?.id ?? null : null,
+      priaOffRegister: !!registryKind && offRegister,
       unitFactor: unitChanged ? unitFactor ?? autoFactor : null
     };
     if (unitChanged && payload.unitFactor != null && !(payload.unitFactor > 0)) return alertDialog('Teisendustegur peab olema suurem kui 0');
@@ -147,6 +158,7 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
                 value={form.categoryId ?? ''}
                 onValueChange={(v) => {
                   const c = categories.find((x) => x.id === v);
+                  if (c?.systemKind !== cat?.systemKind) setRegistry(null); // registri kirje kehtib ainult oma liigi registris
                   setForm({ ...form, categoryId: v, unit: form.unit || (c?.group === 'SERVICE' ? 'h' : form.unit) });
                 }}
                 options={ARTICLE_GROUPS.flatMap((g) => categories
@@ -223,6 +235,21 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
                     <Select id="mt-pria-spec" value={form.priaSpec ?? ''} onValueChange={(v) => setForm({ ...form, priaSpec: v })}
                       options={[{ value: '', label: '–' }, ...SEED_CATEGORIES.map((x) => ({ value: x, label: x }))]} />
                   </Field>
+                )}
+                {registryKind && (
+                  <>
+                    <CheckboxField
+                      checked={offRegister}
+                      onCheckedChange={(v) => { setOffRegister(v); if (v) setRegistry(null); }}
+                      label="Registriväline toode"
+                      hint="PRIA-sse saatmiseks on vaja registrinumbrit või märget, et toode on registriväline."
+                    />
+                    {!offRegister && (
+                      <Field span="full" label={registryKind === 'PLANT_PROTECTION' ? 'Taimekaitsevahendite register' : 'Väetiste register'} htmlFor="mt-pria-registry">
+                        <PriaRegistrySelect id="mt-pria-registry" kind={registryKind} value={registry} onChange={setRegistry} />
+                      </Field>
+                    )}
+                  </>
                 )}
                 {rules?.plantProtection && (
                   <Field label="Toimeaine" htmlFor="mt-active">

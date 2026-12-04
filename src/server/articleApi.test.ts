@@ -34,7 +34,7 @@ async function call(method: string, path: string, body?: unknown) {
   return { status: out.status, json: out.body ? JSON.parse(out.body) : null };
 }
 
-const cat = { machine: '', fuel: '', seed: '', otherConsumable: '', otherService: '' };
+const cat = { machine: '', fuel: '', seed: '', plantProtection: '', otherConsumable: '', otherService: '' };
 let fieldWorkId = '';
 let entryId = '';
 let fuelId = '';
@@ -45,6 +45,7 @@ beforeAll(async () => {
     cat.machine = await tenantTransaction((tx) => systemCategoryId(tx, 'MACHINE_TIME'));
     cat.fuel = await tenantTransaction((tx) => systemCategoryId(tx, 'FUEL'));
     cat.seed = await tenantTransaction((tx) => systemCategoryId(tx, 'SEED'));
+    cat.plantProtection = await tenantTransaction((tx) => systemCategoryId(tx, 'PLANT_PROTECTION'));
     cat.otherConsumable = (await prisma.articleCategory.create({ data: { name: 'Testkulu', group: 'CONSUMABLE' } })).id;
     cat.otherService = (await prisma.articleCategory.create({ data: { name: 'Testteenus', group: 'SERVICE' } })).id;
     fuelId = (await prisma.article.create({ data: { name: 'Diisel', categoryId: cat.fuel, unit: 'l' } })).id;
@@ -199,5 +200,39 @@ describe('vaikimisi teenus', () => {
     expect((await run(() => prisma.vehicle.findUniqueOrThrow({ where: { id: v.id } }))).serviceArticleId).toBe(target);
     expect((await run(() => prisma.article.findUniqueOrThrow({ where: { id: target } }))).isDefaultService).toBe(true);
     await run(() => prisma.vehicle.delete({ where: { id: v.id } }));
+  });
+});
+
+describe('PRIA registri viide', () => {
+  it('salvestub, tuleb tagasi nime ja numbriga ning registriväline tühjendab viite', async () => {
+    // Registritabel on platvormi tasemel: ainult unikaalse võtmega rida, mis kustutatakse alati
+    const regNo = `zz-${process.pid}`;
+    const reg = await prisma.priaPlantProtectionProduct.create({ data: { regNo, name: 'Testvahend' } });
+    try {
+      const saved = await call('POST', '/api/articles', { name: 'Testrohi', categoryId: cat.plantProtection, unit: 'l', priaPlantProtectionId: reg.id, priaOffRegister: false });
+      expect(saved.status).toBe(200);
+      const id = saved.json.id as string;
+      const find = async () => (await call('GET', '/api/articles')).json.find((a: any) => a.id === id);
+      expect(await find()).toMatchObject({ priaPlantProtectionId: reg.id, priaRegistryName: 'Testvahend', priaRegNo: regNo, priaOffRegister: false });
+
+      // võtmed puuduvad: viide jääb alles
+      expect((await call('POST', '/api/articles', { id, name: 'Testrohi', categoryId: cat.plantProtection, unit: 'l' })).status).toBe(200);
+      expect(await find()).toMatchObject({ priaPlantProtectionId: reg.id });
+
+      // tundmatu registrikirje
+      expect((await call('POST', '/api/articles', { id, name: 'Testrohi', categoryId: cat.plantProtection, unit: 'l', priaPlantProtectionId: 'puudub' })).status).toBe(400);
+
+      // registriväline toode eemaldab viite
+      expect((await call('POST', '/api/articles', { id, name: 'Testrohi', categoryId: cat.plantProtection, unit: 'l', priaPlantProtectionId: reg.id, priaOffRegister: true })).status).toBe(200);
+      expect(await find()).toMatchObject({ priaPlantProtectionId: null, priaOffRegister: true, priaRegistryName: null, priaRegNo: null });
+
+      // sobimatu liigi (seeme) artiklil viidet ei hoita
+      const seed = await call('POST', '/api/articles', { name: 'Testseeme 2', categoryId: cat.seed, unit: 'kg', priaPlantProtectionId: reg.id, priaOffRegister: true });
+      expect(seed.status).toBe(200);
+      expect(seed.json).toMatchObject({ priaPlantProtectionId: null, priaOffRegister: false });
+    } finally {
+      await run(async () => await prisma.article.updateMany({ data: { priaPlantProtectionId: null } })).catch(() => {});
+      await prisma.priaPlantProtectionProduct.deleteMany({ where: { regNo } });
+    }
   });
 });

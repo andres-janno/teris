@@ -2,3 +2,4 @@
 {"commit":"e30c549","date":"2026-12-03","type":"FEATURE","area":"Põllutööd","text":"Põllutööde kandeid saab saata PRIA e-põlluraamatusse: uus vaheleht PRIA näitab, mis on saatmiseks valmis, mis muutunud ja millest andmed puudu"}
 {"commit":"e30c549","date":"2026-12-03","type":"FEATURE","area":"Kasutajaliides","text":"Kasutajamenüüs saab lisada oma isikukoodi PRIA-sse saatmiseks"}
 {"commit":"c89f2b2","date":"2026-12-04","type":"FEATURE","area":"Põllutööd","text":"Kande vormis on PRIA jaoks vajalikud väljad (kasvufaas, fosfor, seemne sertifikaat jm), PRIA olek ja valik „Ära saada PRIA-sse“"}
+{"commit":"66a0e03","date":"2026-12-04","type":"FEATURE","area":"Laoarvestus","text":"Artiklitele ja sortidele saab valida PRIA registri kirje (taimekaitsevahendid, väetised, sordid); abivahend pakub vasteid nime järgi"}

@@ -1,11 +1,12 @@
 // src/components/ArticlesView.tsx — laoarvestus täislehena: artiklid, laokanded, laod
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Package, Plus, Download, Edit2, Trash2, Calendar, Lock, GitMerge, Tags } from 'lucide-react';
+import { Package, Plus, Download, Edit2, Trash2, Calendar, Lock, GitMerge, Tags, Link2 } from 'lucide-react';
 import { api } from '../services/api';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { ArticleFormDialog } from './ArticleFormDialog';
 import { ArticleMergeDialog } from './ArticleMergeDialog';
 import { ArticleCategoriesDialog } from './ArticleCategoriesDialog';
+import { PriaArticleMatchDialog } from './pria/PriaArticleMatchDialog';
 import type { FarmingSeason } from '../types/season';
 import { seasonSelectorYears } from '../types/season';
 import type { Article, ArticleCategory } from '../types/fieldWork';
@@ -33,11 +34,12 @@ interface ArticlesViewProps {
   onSelectYear: (year: number) => void;
   seasons: FarmingSeason[];
   canManageFinance: boolean;
+  isAdmin?: boolean; // PRIA registrisidumise abivahend
   initialWarehouseId?: string | null; // kaardilt avatud lao filter
   onInitialWarehouseConsumed?: () => void;
 }
 
-export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSelectYear, seasons, canManageFinance, initialWarehouseId, onInitialWarehouseConsumed }) => {
+export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSelectYear, seasons, canManageFinance, isAdmin = false, initialWarehouseId, onInitialWarehouseConsumed }) => {
   const availableYearsList = useMemo(() => seasonSelectorYears(seasons), [seasons]);
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,6 +50,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
   const [categories, setCategories] = useState<ArticleCategory[]>([]);
   const [categoryId, setCategoryId] = useState('');
   const [showCategories, setShowCategories] = useState(false);
+  const [showPriaMatch, setShowPriaMatch] = useState(false);
   const reloadCategories = useCallback(() => {
     api.getArticleCategories().then(setCategories).catch((err) => alertDialog(errorText(err)));
   }, []);
@@ -195,6 +198,12 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                     <Button size="sm" onClick={() => setShowCategories(true)} title="Artikli kategooriate haldus">
                       <Tags size={14} />
                       <span>Kategooriad</span>
+                    </Button>
+                  )}
+                  {isAdmin && (
+                    <Button size="sm" onClick={() => setShowPriaMatch(true)} title="Paku artiklitele ja sortidele PRIA registri kirjeid nime järgi">
+                      <Link2 size={14} />
+                      <span>Seo PRIA registritega</span>
                     </Button>
                   )}
                   <Button size="sm" onClick={exportCsv} title="Ekspordi materjalide register CSV failina">
@@ -345,6 +354,8 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
           }}
         />
       )}
+
+      {showPriaMatch && <PriaArticleMatchDialog onClose={() => setShowPriaMatch(false)} onApplied={() => void reload()} />}
 
       {showCategories && <ArticleCategoriesDialog onClose={() => setShowCategories(false)} onChanged={() => { reloadCategories(); void reload(); }} />}
 

@@ -13,6 +13,7 @@ import {
   Download
 } from 'lucide-react';
 import type { Crop, CropVariety, CropGroup } from '../types/crop';
+import { PriaRegistrySelect, type PriaRegistryValue } from './pria/PriaRegistrySelect';
 import { CROP_GROUP_CONFIG } from '../types/crop';
 import type { MasterField } from '../types/fieldRegister';
 import type { FarmingSeason } from '../types/season';
@@ -100,6 +101,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
   const [editVarietyPotentialYield, setEditVarietyPotentialYield] = useState<number | ''>('');
   const [editVarietyQualityClass, setEditVarietyQualityClass] = useState('');
   const [editVarietyPriaName, setEditVarietyPriaName] = useState('');
+  const [editVarietyRegistry, setEditVarietyRegistry] = useState<PriaRegistryValue | null>(null);
   const [editVarietyNotes, setEditVarietyNotes] = useState('');
 
   // Calculate field acreage per crop for active season.
@@ -281,6 +283,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
     setEditVarietyPotentialYield(crop.defaultYieldTonsHa ?? '');
     setEditVarietyQualityClass('');
     setEditVarietyPriaName('');
+    setEditVarietyRegistry(null);
     setEditVarietyNotes('');
     setIsEditingVariety(true);
     setIsEditingCrop(false);
@@ -297,6 +300,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
     setEditVarietyPotentialYield(variety.potentialYieldTonsHa ?? '');
     setEditVarietyQualityClass(variety.qualityClass || '');
     setEditVarietyPriaName(variety.priaName || '');
+    setEditVarietyRegistry(variety.priaVarietyId && variety.priaVarietyName ? { id: variety.priaVarietyId, name: variety.priaVarietyName, regNo: variety.priaVarietyNo ?? '' } : null);
     setEditVarietyNotes(variety.notes || '');
     setIsEditingVariety(true);
     setIsEditingCrop(false);
@@ -320,6 +324,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
       potentialYieldTonsHa: editVarietyPotentialYield !== '' ? Number(editVarietyPotentialYield) : undefined,
       qualityClass: editVarietyQualityClass.trim() || undefined,
       priaName: editVarietyPriaName.trim() || null,
+      priaVarietyId: editVarietyRegistry?.id ?? null,
       notes: editVarietyNotes.trim() || undefined,
       isActive: true
     };
@@ -687,6 +692,10 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                     onChange={(e) => setEditVarietyPriaName(e.target.value)}
                     title='Ainult siis, kui PRIA loetelus on sort eraldi (nt "Sangaste" rukis, põlduba "Jõgeva")'
                   />
+                </Field>
+
+                <Field label="Sordiregistri sort" htmlFor="variety-pria-registry" span="full">
+                  <PriaRegistrySelect id="variety-pria-registry" kind="VARIETY" value={editVarietyRegistry} onChange={setEditVarietyRegistry} />
                 </Field>
 
                 <Field label="Märkused sordi kohta" htmlFor="variety-notes">

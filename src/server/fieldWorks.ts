@@ -62,6 +62,33 @@ const priaAttrsIn = (p: any): PriaAttrs => ({
 });
 
 const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
+/** Artikli PRIA registri viited sisendist. Võtmed puuduvad (AI ühendus jt) → jäävad muutmata; liigiga sobimatu → tühjendatud.
+ *  Tagastab veateksti, kui registrikirjet pole. */
+async function priaRegistryFields(b: any, rules: { plantProtection: boolean; fertilizer: boolean }) {
+  const out: { priaPlantProtectionId?: string | null; priaFertilizerId?: string | null; priaOffRegister?: boolean } = {};
+  const off = 'priaOffRegister' in (b ?? {}) ? b.priaOffRegister === true : null;
+  const tkvId = 'priaPlantProtectionId' in (b ?? {}) ? text(b.priaPlantProtectionId, 64) : undefined;
+  const fertId = 'priaFertilizerId' in (b ?? {}) ? text(b.priaFertilizerId, 64) : undefined;
+  if (!rules.plantProtection && !rules.fertilizer) return { priaPlantProtectionId: null, priaFertilizerId: null, priaOffRegister: false };
+  if (off !== null) out.priaOffRegister = off;
+  // Registriväline toode ei viita registrile
+  if (off === true) return { ...out, priaPlantProtectionId: null, priaFertilizerId: null };
+  if (rules.plantProtection) {
+    out.priaFertilizerId = null;
+    if (tkvId !== undefined) {
+      if (tkvId && !(await prisma.priaPlantProtectionProduct.findUnique({ where: { id: tkvId }, select: { id: true } }))) return 'Taimekaitsevahendi registrikirjet ei leitud';
+      out.priaPlantProtectionId = tkvId;
+    }
+  } else {
+    out.priaPlantProtectionId = null;
+    if (fertId !== undefined) {
+      if (fertId && !(await prisma.priaFertilizer.findUnique({ where: { id: fertId }, select: { id: true } }))) return 'Väetise registrikirjet ei leitud';
+      out.priaFertilizerId = fertId;
+    }
+  }
+  return out;
+}
+
 type SeedAttrs = { priaSeedCertificate: string | null; priaTreated: boolean | null; priaResown: boolean | null; priaCatchCrop: boolean | null; priaUndersown: boolean | null } | null;
 /** Külvirea PRIA väljad; null = klient ei saatnud (siis võetakse PUT-is üle sama artikli vanalt realt). */
 const seedAttrsIn = (p: any): SeedAttrs => p && ['priaSeedCertificate', 'priaTreated', 'priaResown', 'priaCatchCrop', 'priaUndersown'].some((k) => k in p)
@@ -437,7 +464,10 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
     const finance = canSeeFinance(req);
     const rows = await prisma.article.findMany({
       orderBy: [{ category: { sortOrder: 'asc' } }, { name: 'asc' }],
-      include: { _count: { select: { entryLines: true } }, category: { select: { id: true, name: true, group: true, systemKind: true } } }
+      include: {
+        _count: { select: { entryLines: true } }, category: { select: { id: true, name: true, group: true, systemKind: true } },
+        priaPlantProtection: { select: { name: true, regNo: true } }, priaFertilizer: { select: { name: true, regNo: true } }
+      }
     });
     const year = int(url.searchParams.get('year'));
     let totals: ReturnType<typeof articleSeasonTotals> | null = null;
@@ -460,8 +490,10 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
     }
     json(
       res,
-      rows.map(({ _count, createdAt, updatedAt, ...m }) => ({
+      rows.map(({ _count, createdAt, updatedAt, priaPlantProtection, priaFertilizer, ...m }) => ({
         ...m,
+        priaRegistryName: priaPlantProtection?.name ?? priaFertilizer?.name ?? null,
+        priaRegNo: priaPlantProtection?.regNo ?? priaFertilizer?.regNo ?? null,
         // teenuse hinda näeb ainult finantsõigusega
         price: m.price === null ? null : (finance ? Number(m.price) : null),
         // valitud hooaja korral kannete arv selle hooaja kohta, muidu kõik kanded
@@ -496,8 +528,14 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       cropVarietyId: text(b?.cropVarietyId, 64), priaRegister: text(b?.priaRegister, 120), priaKind: text(b?.priaKind, 120),
       priaSpec: text(b?.priaSpec, 20), activeIngredient: text(b?.activeIngredient, 500), nPct: num(b?.nPct), pPct: num(b?.pPct), kPct: num(b?.kPct)
     }, rules);
+    // PRIA registri viide: ainult taimekaitse (TKV register) ja väetise (väetiste register) artiklil; sobimatu liik tühjendab
+    const registryIn = await priaRegistryFields(b, rules);
+    if (typeof registryIn === 'string') {
+      json(res, { error: registryIn }, 400);
+      return true;
+    }
     const data = { name, categoryId: categoryId!, unit, manufacturer: text(b?.manufacturer, 160), isActive: b?.isActive !== false,
-      composition: text(b?.composition, 4000), notes: text(b?.notes, 4000), isDefaultService: false, ...optional };
+      composition: text(b?.composition, 4000), notes: text(b?.notes, 4000), isDefaultService: false, ...optional, ...registryIn };
     // aliases muutub ainult asendamisel
     const id = text(b?.id, 64);
     const old = id ? await prisma.article.findUnique({ where: { id }, select: { unit: true, name: true, defaultWarehouseId: true, isDefaultService: true, categoryId: true, isActive: true, aliases: true, category: { select: { group: true } } } }) : null;
@@ -667,6 +705,9 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
           priaRegister: target.priaRegister ?? source.priaRegister,
           priaKind: target.priaKind ?? source.priaKind,
           priaSpec: target.priaSpec ?? source.priaSpec,
+          priaPlantProtectionId: target.priaPlantProtectionId ?? source.priaPlantProtectionId,
+          priaFertilizerId: target.priaFertilizerId ?? source.priaFertilizerId,
+          priaOffRegister: target.priaOffRegister || source.priaOffRegister,
           activeIngredient: target.activeIngredient ?? source.activeIngredient,
           nPct: target.nPct ?? source.nPct,
           pPct: target.pPct ?? source.pPct,
