@@ -1,7 +1,7 @@
 # PRIA e-põlluraamatusse eksport — 1. etapp: tegevused (disain)
 
 Kuupäev: 2026-12-03
-Staatus: kinnitatud vestluses, ootab spetsifikatsiooni ülevaatust
+Staatus: teostatud (aseaine vastu); ee-testi kontroll ootab X-tee ligipääsu
 Allikas: „E-põlluraamatu X-tee teenused“ v0.12 (PRIA / CGI, 23.09.2026), RIHA `pria-PHT`
 
 ## Eesmärk
