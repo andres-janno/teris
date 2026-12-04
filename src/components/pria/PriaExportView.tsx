@@ -17,11 +17,8 @@ import { PersonalCodeDialog } from './PersonalCodeDialog';
 import { PRIA_STATUS_META, SENDABLE, filterRows, sendCounts, selectedVisible, pruneSelection, type RowFilter } from './priaStatus';
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
-/** 422: server saadab PRIA veateated (`body.errors`: { kood, kirjeldus }) — näitame need loendina. */
-const errDetails = (e: unknown): string[] => {
-  const list = (e as { body?: { errors?: unknown } } | null)?.body?.errors;
-  return Array.isArray(list) ? list.map((x) => (typeof x === 'string' ? x : (x as { kirjeldus?: string } | null)?.kirjeldus ?? '')).filter(Boolean) : [];
-};
+/** 422: server saadab PRIA veateated; api.ts paneb need veale `details` loetavate ridadena. */
+const errDetails = (e: unknown): string[] => (e as { details?: string[] } | null)?.details ?? [];
 const STATUS_ORDER = Object.keys(PRIA_STATUS_META) as PriaEntryStatus[];
 
 export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork, user, onUserChange }: {

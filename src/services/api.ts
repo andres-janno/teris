@@ -10,6 +10,7 @@ import type { SoilSample, SoilGeometry } from '../types/soilSample';
 import type { AttachmentDto, AttachmentOwnerRef, LinkedAttachmentDto, MapPhotoDto } from './attachmentTypes';
 import type { PreparedUpload } from './attachmentFiles';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
+import { errorDetailsOf } from './apiErrorDetails';
 import type { PriaAccess, PriaOverview, PriaFetchSummary, PriaSendResult, PriaFieldLinks, PriaEntryState, PriaClassifierOption, PriaRegistryKind, PriaRegistryItem, PriaRegistryMatch } from '../types/pria';
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
 import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntryInput, FinanceEntry, FieldResult, FinanceStatus, TelemetrySuggestion, FieldWorkPlanInput, FieldSeasonWorks } from '../types/fieldWork';
@@ -45,7 +46,9 @@ async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
 // Serveri viga ApiError'ina (staatus + kood), et litsentsivigu ei näidataks kaks korda.
 async function apiErrorOf(res: Response, fallback: string): Promise<ApiError> {
   const data = await res.json().catch(() => ({}));
-  return new ApiError(typeof data?.error === 'string' ? data.error : fallback, res.status, typeof data?.code === 'string' ? data.code : undefined);
+  const err = new ApiError(typeof data?.error === 'string' ? data.error : fallback, res.status, typeof data?.code === 'string' ? data.code : undefined);
+  err.details = errorDetailsOf(data);
+  return err;
 }
 
 async function errorMessage(res: Response, fallback: string): Promise<string> {
@@ -57,6 +60,7 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
 export class ApiError extends Error {
   status: number;
   code?: string;
+  details?: string[]; // serveri `errors` loetavate ridadena (nt PRIA veateated)
   constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
@@ -1067,7 +1071,7 @@ async function jsonOrThrow<T>(res: Response, fallback: string): Promise<T> {
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     const message = typeof data?.error === 'string' ? data.error : fallback;
-    throw Object.assign(new Error(message), { status: res.status, body: data });
+    throw Object.assign(new Error(message), { status: res.status, body: data, details: errorDetailsOf(data) });
   }
   return res.json();
 }
