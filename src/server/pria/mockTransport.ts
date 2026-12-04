@@ -54,6 +54,8 @@ export class MockPriaTransport implements PriaTransport {
 
   async saveActivities(_u: PriaUser, method: 'POST' | 'PUT', _c: number, year: number, acts: PriaActivityDto[]): Promise<PriaSaveResponse> {
     this.guard();
+    // Demo: põllud laetakse ka saatmisel (pärast serveri taaskäivitust pole „Too PRIA andmed“ neid mällu toonud)
+    if (!this.fieldsByYear.has(year) && this.onFirstFields) this.fieldsByYear.set(year, await this.onFirstFields(year));
     const saved: PriaActivityDto[] = [];
     const failed: PriaSaveResponse['vigasedTegevused'] = [];
     for (const a of acts) {
@@ -105,6 +107,11 @@ export async function demoTransportFor(tenantId: string): Promise<MockPriaTransp
       massiivXyId: s.field.fieldCode, poldNr: s.num ?? String(s.id), poldPindala: s.areaHa, pollukultuur: null
     }));
   };
+  // Taaskäivitus tühjendab mälu: varem demosse saadetud tegevused taastatakse Terise saatmise kirjetest
+  const sent = await prisma.priaActivitySync.findMany({ where: { sentHash: { not: null }, status: { not: 'DELETED' } }, select: { exchangeId: true, year: true, sentPayload: true } });
+  for (const r of sent) {
+    if (r.sentPayload && typeof r.sentPayload === 'object') m.stored.push({ ...(r.sentPayload as unknown as PriaActivityDto), andmevahetuseId: r.exchangeId, aasta: r.year });
+  }
   demos.set(tenantId, m);
   return m;
 }

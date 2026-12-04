@@ -15,6 +15,14 @@ function mock() {
 const act = (over: Record<string, unknown> = {}) => ({ poldAndmevahetuseId: FIELD, andmevahetuseId: crypto.randomUUID(), algus: day('2026-04-10'), lopp: day('2026-04-10') + 86_340_000, pindala: 10, tegevus: 'KULVAMINE', ...over });
 
 describe('MockPriaTransport', () => {
+  it('demo laeb põllud ka saatmisel (pärast taaskäivitust pole põlde veel toodud)', async () => {
+    const m = new MockPriaTransport();
+    m.onFirstFields = async (year) => [{ aasta: year, andmevahetuseId: FIELD, geom: { type: 'Polygon', coordinates: [] }, massiivXyId: '1', poldNr: '1', poldPindala: 10, pollukultuur: null }];
+    const r = await m.saveActivities(u, 'POST', 7, 2026, [act()]);
+    expect(r.vigasedTegevused).toEqual([]);
+    expect(r.salvestatudTegevused).toHaveLength(1);
+  });
+
   it('lisab, kirjutab üle ja kustutab', async () => {
     const m = mock();
     const a = act();
