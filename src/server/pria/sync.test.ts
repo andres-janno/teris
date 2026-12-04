@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { prisma, authDb, runAsTenant } from '../db';
 import { MockPriaTransport } from './mockTransport';
 import { sendToPria } from './sync';
+import { buildOverview } from './overview';
 import { PriaRequestError } from './types';
 
 const T = `test-tenant-priasync-${process.pid}`;
@@ -227,5 +228,58 @@ describe('sendToPria parandused (ring 1)', () => {
     mock.saveActivities = async (...a) => { await lock(other); return orig(...a); }; // teine saatmine võttis aegunud luku üle
     await send([id]);
     expect((await lockOf())?.getTime()).toBe(other.getTime());
+  });
+});
+
+describe('koondvaade → saatmine (orvud, välja jäetud, sünkroonrea filter)', () => {
+  beforeEach(async () => { await run(async () => await prisma.priaYearState.updateMany({ where: { year: 2026 }, data: { sendingSince: null } })); }); // eelmine test võib luku jätta
+  const setPria = async (code: string | null) => {
+    const wtId = await run(async () => (await prisma.fieldWork.findUniqueOrThrow({ where: { id: fwId } })).workTypeId);
+    await run(async () => await prisma.workType.update({ where: { id: wtId }, data: { priaCode: code } }));
+  };
+  const rowOf = async (id: string) => (await run(async () => await buildOverview(2026))).rows.find((r) => r.entryId === id);
+  const sendRow = (r: NonNullable<Awaited<ReturnType<typeof rowOf>>>) => send(r.entryId ? [r.entryId] : [], r.entryId ? [] : r.syncIds);
+
+  it('töötüüp muutub mitte-PRIA-ks: koondvaade näitab PENDING_DELETE, saatmine kustutab PRIA-st', async () => {
+    const id = await newEntry('2026-06-01');
+    await send([id]);
+    expect(mock.stored).toHaveLength(1);
+    try {
+      await setPria(null);
+      const row = await rowOf(id);
+      expect(row).toMatchObject({ status: 'PENDING_DELETE', entryId: id, workName: 'Künd', date: '2026-06-01', parts: 1 });
+      expect(await sendRow(row!)).toMatchObject({ deleted: 1, failed: 0 });
+      expect(mock.stored).toEqual([]);
+      expect((await syncsOf(id))[0].status).toBe('DELETED');
+      expect(await rowOf(id)).toBeUndefined(); // kustutatud, rohkem ei näidata
+    } finally { await setPria('Karjatamine'); }
+  });
+
+  it('välja jäetud kanne: koondvaade PENDING_DELETE → saatmine kustutab → EXCLUDED', async () => {
+    const id = await newEntry('2026-06-02');
+    await send([id]);
+    await run(async () => await prisma.workEntry.update({ where: { id }, data: { priaExcluded: true } }));
+    const row = await rowOf(id);
+    expect(row?.status).toBe('PENDING_DELETE');
+    expect(await sendRow(row!)).toMatchObject({ deleted: 1 });
+    expect(mock.stored).toEqual([]);
+    expect((await rowOf(id))?.status).toBe('EXCLUDED');
+  });
+
+  it('syncIds: teise aasta või mitte-PENDING_DELETE rida ei kustutata selle aasta all', async () => {
+    const id = await newEntry('2026-06-03');
+    await send([id]);
+    const [s] = await syncsOf(id);
+    await run(async () => await prisma.workEntry.delete({ where: { id } }));
+    const upd = (data: object) => run(async () => await prisma.priaActivitySync.update({ where: { id: s.id }, data }));
+    await upd({ year: 2025 });
+    expect(await send([], [s.id])).toMatchObject({ deleted: 0 });
+    expect(mock.stored).toHaveLength(1);
+    await upd({ year: 2026, status: 'SENT' });
+    expect(await send([], [s.id])).toMatchObject({ deleted: 0 });
+    expect(mock.stored).toHaveLength(1);
+    await upd({ status: 'PENDING_DELETE' });
+    expect(await send([], [s.id])).toMatchObject({ deleted: 1 });
+    expect(mock.stored).toEqual([]);
   });
 });

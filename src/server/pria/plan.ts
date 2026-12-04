@@ -8,7 +8,7 @@ export type PlannedOp = { kind: 'POST' | 'PUT' | 'VERIFY' | 'DELETE'; workEntryI
 type Built = { parts: PriaPayload[] } | { blockers: Blocker[] };
 
 /** Kas PRIA-s võib see osa olla (siis kustutamine on vajalik). */
-const maybeInPria = (s: SyncRow) => s.status !== 'DELETED' && (s.sentHash !== null || s.status === 'SENDING' || s.status === 'PENDING_DELETE');
+export const maybeInPria = (s: SyncRow) => s.status !== 'DELETED' && (s.sentHash !== null || s.status === 'SENDING' || s.status === 'PENDING_DELETE');
 
 export function planEntry(entryId: string, built: Built, excluded: boolean, syncs: SyncRow[], newId: () => string): PlannedOp[] {
   const del = (s: SyncRow): PlannedOp => ({ kind: 'DELETE', workEntryId: entryId, partNo: s.partNo, syncId: s.id, exchangeId: s.exchangeId, fieldExchangeId: s.priaFieldExchangeId ?? undefined });

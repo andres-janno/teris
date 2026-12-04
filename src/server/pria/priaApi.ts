@@ -59,7 +59,12 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     const code = b?.personalCode == null || b.personalCode === '' ? null : String(b.personalCode).trim();
     const country = COUNTRIES.includes(b?.country) ? b.country : 'EST';
     if (code && !isValidPersonalCode(code, country)) return fail(res, 'Isikukood on vigane: lubatud on ainult tähed (A-Z), numbrid ja märgid + - *, ilma tühikuta', 400);
-    await prisma.user.update({ where: { id: user.id }, data: { personalCode: code, personalCodeCountry: country } });
+    try {
+      await prisma.user.update({ where: { id: user.id }, data: { personalCode: code, personalCodeCountry: country } });
+    } catch (e) {
+      // Prisma veateade sisaldab päringu andmeid (isikukoodi): üldisele veakäsitlejale läheb ainult kood, mitte andmed
+      throw Object.assign(new Error('Isikukoodi salvestamine ebaõnnestus'), { status: 500, prismaCode: (e as { code?: string } | null)?.code });
+    }
     clearPriaAccess(user.id);
     return json(res, { personalCodeMasked: code ? maskPersonalCode(code) : null }), true;
   }

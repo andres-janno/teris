@@ -3,9 +3,9 @@ import { prisma } from '../db.ts';
 import { loadEntryContexts } from './context.ts';
 import { loadClassifierIndex } from './classifiers.ts';
 import { buildActivity, type Blocker } from './buildActivity.ts';
-import { entryStatus, type EntryStatus, type SyncRow } from './plan.ts';
+import { entryStatus, maybeInPria, type EntryStatus, type SyncRow } from './plan.ts';
 import { activityHash } from './hash.ts';
-import { dayOfMs } from './time.ts';
+import { dayOf, dayOfMs } from './time.ts';
 import type { PriaActivityDto } from './types.ts';
 import type { PriaOnlyActivity } from './fetchPria.ts';
 
@@ -33,6 +33,21 @@ export async function buildOverview(year: number) {
     };
   });
   const fieldNames = new Map((await prisma.priaField.findMany({ where: { year }, select: { exchangeId: true, fieldNo: true } })).map((f) => [f.exchangeId, f.fieldNo]));
+  // Orvud: kanne, mille töötüüp pole enam PRIA töötüüp (loadEntryContexts jätab välja), aga PRIA-s võib tegevus alles olla → kustutamisel
+  const seen = new Set(ctxs.map((c) => c.entryId));
+  const orphanSyncs = syncs.filter((x) => x.workEntryId && !seen.has(x.workEntryId) && x.year === year && maybeInPria(x as SyncRow));
+  const orphanIds = [...new Set(orphanSyncs.map((x) => x.workEntryId!))];
+  if (orphanIds.length) {
+    const entries = await prisma.workEntry.findMany({ where: { id: { in: orphanIds } }, select: { id: true, date: true, areaHa: true, fieldWorkId: true,
+      fieldWork: { select: { workType: { select: { name: true } }, fieldSeason: { select: { id: true, areaHa: true, field: { select: { name: true } } } } } } } });
+    for (const e of entries) {
+      const own = orphanSyncs.filter((x) => x.workEntryId === e.id);
+      const p = own.find((x) => x.sentPayload)?.sentPayload as { pindala?: number } | null | undefined;
+      rows.push({ key: e.id, entryId: e.id, fieldWorkId: e.fieldWorkId, syncIds: own.map((s) => s.id), seasonId: e.fieldWork.fieldSeason.id, fieldName: e.fieldWork.fieldSeason.field.name,
+        workName: e.fieldWork.workType.name, date: dayOf(e.date), areaHa: e.areaHa ?? e.fieldWork.fieldSeason.areaHa ?? p?.pindala ?? null,
+        parts: own.length, status: 'PENDING_DELETE', blockers: [], errors: errorsOf(own as SyncRow[]), sentAt: lastSent(own), adjusted: false });
+    }
+  }
   for (const s of syncs.filter((x) => x.workEntryId === null && x.status === 'PENDING_DELETE')) {
     const p = s.sentPayload as { tegevus?: string; algus?: number; pindala?: number } | null;
     rows.push({ key: s.id, entryId: null, fieldWorkId: null, syncIds: [s.id], seasonId: null, fieldName: fieldNames.get(s.priaFieldExchangeId ?? '') ?? '–',

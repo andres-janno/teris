@@ -1,5 +1,5 @@
 // /api/pria/* aseainega: isikukood → õigus → toomine → koondvaade → saatmine; vaatamisõigusega saata ei saa.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { Readable } from 'stream';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { prisma, authDb, runAsTenant, tenantTransaction } from '../db';
@@ -80,6 +80,15 @@ describe('/api/pria', () => {
     const acc = await call('GET', '/api/pria/access');
     expect(acc.json).toMatchObject({ state: 'OK', clientId: 5 });
     expect(acc.raw).not.toContain('37605030299'); // täiskood ei lähe kliendile
+  });
+
+  it('isikukood: salvestamise viga ei vii isikukoodi veateatega välja', async () => {
+    const spy = vi.spyOn(prisma.user, 'update').mockRejectedValueOnce(new Error('Invalid prisma.user.update() data: { personalCode: "37605030299" }'));
+    try {
+      const r = await call('PUT', '/api/pria/personal-code', { personalCode: '37605030299', country: 'EST' });
+      expect(r.status).toBe(500);
+      expect(r.raw).not.toContain('37605030299');
+    } finally { spy.mockRestore(); }
   });
 
   it('isikukood: tühik ja mitte-ASCII märk 400 (X-Road päis)', async () => {

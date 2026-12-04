@@ -43,7 +43,7 @@ async function sendLocked(o: { year: number; entryIds: string[]; syncIds: string
 
   const cls = await loadClassifierIndex();
   const ctxs = o.entryIds.length ? await loadEntryContexts(year, o.entryIds) : [];
-  const syncs = (await prisma.priaActivitySync.findMany({ where: { OR: [{ workEntryId: { in: o.entryIds } }, { id: { in: o.syncIds }, workEntryId: null }] } })) as SyncRow[];
+  const syncs = (await prisma.priaActivitySync.findMany({ where: { OR: [{ workEntryId: { in: o.entryIds } }, { id: { in: o.syncIds }, workEntryId: null, year, status: 'PENDING_DELETE' }] } })) as SyncRow[];
 
   // 1. Plaan
   const ops: PlannedOp[] = [];
