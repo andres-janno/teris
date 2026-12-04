@@ -4,3 +4,4 @@
 {"commit":"c89f2b2","date":"2026-12-04","type":"FEATURE","area":"Põllutööd","text":"Kande vormis on PRIA jaoks vajalikud väljad (kasvufaas, fosfor, seemne sertifikaat jm), PRIA olek ja valik „Ära saada PRIA-sse“"}
 {"commit":"66a0e03","date":"2026-12-04","type":"FEATURE","area":"Laoarvestus","text":"Artiklitele ja sortidele saab valida PRIA registri kirje (taimekaitsevahendid, väetised, sordid); abivahend pakub vasteid nime järgi"}
 {"commit":"3775efb","date":"2026-12-04","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA vaheleht ja isikukoodi menüüpunkt on peidetud, kui PRIA ühendus on admin-vaates välja lülitatud"}
+{"commit":"85943d8","date":"2026-12-04","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA vaatest avatud töö akna sulgemisel jõuad tagasi PRIA vaatesse"}

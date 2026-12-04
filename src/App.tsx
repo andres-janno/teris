@@ -8,7 +8,7 @@ import { CultivationControl } from './components/CultivationControl';
 import { VehicleTracker } from './components/VehicleTracker';
 import { MapYearSelector } from './components/MapYearSelector';
 import { PersonalCodeDialog } from './components/pria/PersonalCodeDialog';
-import { WorksTabs } from './components/WorksTabs';
+import { WorksTabs, type WorksTab } from './components/WorksTabs';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { AiConnectionModal } from './components/AiConnectionModal';
 import { WeatherCredentialModal } from './components/WeatherCredentialModal';
@@ -620,6 +620,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
   // Sõidu põllurea kande link (Tehnika → Sõidud): avab põllutööde vaate selle töö valikuga
   const [worksFocusId, setWorksFocusId] = useState<string | null>(null);
+  const [worksTab, setWorksTab] = useState<WorksTab>('board');
+  const [worksReturnToPria, setWorksReturnToPria] = useState(false); // PRIA vaatest avatud töö: sulgemisel tagasi PRIA vaatesse
   const [personalCodeOpen, setPersonalCodeOpen] = useState(false);
   const clearWorksFocus = React.useCallback(() => setWorksFocusId(null), []);
   // Kaardi põllukastist avatud põllutööde vaate otsing
@@ -1942,7 +1944,9 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             onSelectYear={setSelectedYear}
             user={user}
             onUserChange={onUserChange}
-            onOpenWork={(id) => setWorksFocusId(id)}
+            tab={worksTab}
+            onTabChange={(t) => { setWorksTab(t); setWorksReturnToPria(false); }}
+            onOpenWork={(id) => { setWorksTab('board'); setWorksReturnToPria(true); setWorksFocusId(id); }}
             board={
               <FieldWorksBoard
                 year={selectedYear}
@@ -1959,6 +1963,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
                 telemetryEnabled={modules.telemetry}
                 initialWorkId={worksFocusId}
                 onInitialWorkConsumed={clearWorksFocus}
+                onWorkDialogClosed={() => { if (worksReturnToPria) { setWorksReturnToPria(false); setWorksTab('pria'); } }}
                 initialSearch={worksSearch}
                 onInitialSearchConsumed={clearWorksSearch}
               />

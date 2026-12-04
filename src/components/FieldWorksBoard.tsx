@@ -46,6 +46,7 @@ interface FieldWorksBoardProps {
   telemetryEnabled?: boolean;
   initialWorkId?: string | null; // mujalt (sõidu aknast) avatud töö
   onInitialWorkConsumed?: () => void;
+  onWorkDialogClosed?: () => void; // töö aken suleti (nt PRIA vaatest avatud töö → tagasi PRIA vaatesse)
   initialSearch?: string | null; // mujalt (kaardi põllukastist) antud otsing, rakendatakse ühe korra
   onInitialSearchConsumed?: () => void;
 }
@@ -337,6 +338,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   telemetryEnabled = true,
   initialWorkId = null,
   onInitialWorkConsumed,
+  onWorkDialogClosed,
   initialSearch = null,
   onInitialSearchConsumed
 }) => {
@@ -1163,7 +1165,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
         const workLocked = locked || selected.status === 'DONE';
 
         return (
-          <Dialog open onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
+          <Dialog open onOpenChange={(open) => { if (!open) { setSelectedId(null); onWorkDialogClosed?.(); } }}>
             <DialogContent size="lg" dismissible={!busy}>
               <DialogHeader
                 title={<span title={selected.priaName}>{selected.workTypeName}</span>}
