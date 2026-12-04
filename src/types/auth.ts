@@ -19,6 +19,7 @@ export interface AuthUser {
   license: AuthLicense;
   personalCodeMasked: string | null; // PRIA isikukood maskituna (täiskoodi klient ei näe)
   personalCodeCountry: string; // EST | FIN | LVA | LTU
+  priaEnabled?: boolean; // platvormi PRIA režiim pole „väljas“ (vaheleht ja isikukood nähtavad)
   supportView?: boolean; // kasutajatoe ainult lugemise vaade
   supportValidUntil?: string | null; // tugivaate sessiooni lõpp (ISO)
 }

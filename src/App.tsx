@@ -1850,7 +1850,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
         currentUser={user}
         onChangePassword={() => setIsChangePasswordOpen(true)}
         onOpenAiConnection={() => setIsAiConnectionOpen(true)}
-        onOpenPersonalCode={() => setPersonalCodeOpen(true)}
+        onOpenPersonalCode={user.priaEnabled ? () => setPersonalCodeOpen(true) : undefined}
         onOpenUsers={user.isAdmin ? () => setIsUsersAdminOpen(true) : undefined}
         onOpenWeatherCredential={user.isAdmin && hasModule(user, 'WEATHER') ? () => setIsWeatherCredentialOpen(true) : undefined}
         onLogout={onLogout}

@@ -11,6 +11,8 @@ export function WorksTabs({ board, year, availableYears, onSelectYear, onOpenWor
   user: AuthUser; onUserChange: (u: AuthUser) => void;
 }) {
   const [tab, setTab] = useState<'board' | 'pria'>('board');
+  // PRIA režiim väljas: vahelehti pole, ainult tahvel (nagu enne PRIA ekspordi lisamist).
+  if (!user.priaEnabled) return <>{board}</>;
   // Vahelehe riba võtab osa kõrgusest: sisu (tahvel / PRIA vaade) täidab ülejäänu (nende oma fikseeritud kõrgus kirjutatakse üle).
   return (
     <div className={`flex flex-col overflow-hidden bg-background ${belowHeaderHeightClass}`}>

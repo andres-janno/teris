@@ -26,6 +26,7 @@ import {
   allowedDuringForcedPasswordChange
 } from './auth.ts';
 import { normalizeEmail } from './mail.ts';
+import { getPriaSettings } from './pria/settings.ts';
 import { findSupportSession, exchangeHandoff, SUPPORT_LINK_ERROR } from './supportSession.ts';
 import { SUPPORT_READ_ONLY_MESSAGE } from './licenseGate.ts';
 import { findValidToken, consumeTokenAndSetPassword, sendPasswordLink, isTenantActive } from './passwordTokens.ts';
@@ -59,9 +60,10 @@ export type SessionUser = DbUser;
 
 // Kasutaja avalik vaade koos ettevõtte nime ja litsentsiga (klient näitab ülariba ja lukustab nupud).
 async function authUserPayload(u: DbUser) {
-  const [tenant, license] = await Promise.all([
+  const [tenant, license, pria] = await Promise.all([
     authDb().tenant.findUnique({ where: { id: u.tenantId }, select: { name: true } }),
-    loadLicenseState(u.tenantId)
+    loadLicenseState(u.tenantId),
+    getPriaSettings().catch(() => null)
   ]);
   return {
     id: u.id,
@@ -74,6 +76,7 @@ async function authUserPayload(u: DbUser) {
     license,
     personalCodeMasked: u.personalCode ? maskPersonalCode(u.personalCode) : null,
     personalCodeCountry: u.personalCodeCountry ?? 'EST',
+    priaEnabled: !!pria && pria.mode !== 'off', // väljas režiimis peidetakse PRIA vaheleht ja isikukood
     ...(u.supportView ? { supportView: true, supportValidUntil: u.supportValidUntil?.toISOString() ?? null } : {})
   };
 }
