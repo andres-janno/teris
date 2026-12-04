@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronsUpDown } from 'lucide-react';
 import { api } from '../../services/api';
 import type { PriaRegistryItem, PriaRegistryKind } from '../../types/pria';
-import { Badge, FilterClear, Popover, PopoverContent, PopoverTrigger, SearchInput } from '../ui';
+import { Badge, Button, FilterClear, Popover, PopoverContent, PopoverTrigger, SearchInput } from '../ui';
 import { cn } from '../ui/cn';
 
 export type PriaRegistryValue = { id: string; name: string; regNo: string; active?: boolean };
@@ -37,7 +37,9 @@ export function PriaRegistrySelect({ kind, value, onChange, id, placeholder = 'V
     <FilterClear fill active={!!value} onClear={() => onChange(null)}>
       <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setQ(''); }}>
         <PopoverTrigger asChild>
-          <button
+          <Button
+            variant="plain"
+            size="inline"
             type="button"
             id={id}
             className={cn('flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-field px-3 text-left text-sm', value ? 'pr-8' : '', !value && 'text-muted-foreground')}
@@ -47,7 +49,7 @@ export function PriaRegistrySelect({ kind, value, onChange, id, placeholder = 'V
               {value?.active === false && <Badge className="ml-2" tone="warning">registrist väljas</Badge>}
             </span>
             {!value && <ChevronsUpDown size={14} className="shrink-0" />}
-          </button>
+          </Button>
         </PopoverTrigger>
         <PopoverContent className="w-96 max-w-[90vw]">
           <SearchInput autoFocus value={q} onChange={setQ} placeholder="Otsi nime järgi" aria-label="Otsi registrist" />
@@ -55,13 +57,13 @@ export function PriaRegistrySelect({ kind, value, onChange, id, placeholder = 'V
             {error && <p className="p-2 text-sm text-destructive">{error}</p>}
             {!error && !loading && items.length === 0 && <p className="p-2 text-sm text-muted-foreground">Registrist ei leitud ühtegi kirjet</p>}
             {items.map((r) => (
-              <button key={r.id} type="button" onClick={() => pick(r)} className="flex cursor-pointer flex-col items-start gap-0.5 rounded-sm border-0 bg-transparent px-2 py-1.5 text-left text-sm hover:bg-muted">
+              <Button key={r.id} variant="plain" size="inline" type="button" onClick={() => pick(r)} className="flex flex-col items-start gap-0.5 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted">
                 <span>
                   {r.name} · nr {r.regNo}
                   {!r.active && <Badge className="ml-2" tone="warning">registrist väljas</Badge>}
                 </span>
                 {r.detail && <span className="text-2xs text-subtle">{r.detail}</span>}
-              </button>
+              </Button>
             ))}
           </div>
         </PopoverContent>

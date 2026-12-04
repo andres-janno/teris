@@ -111,7 +111,7 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
     return (
       <span title={items.map((i) => i.text).join('\n')}>
         {first.text}
-        {first.target === 'FIELD_LINK' && <> · <button type="button" className="cursor-pointer text-primary underline" onClick={(e) => { e.stopPropagation(); setLinkOpen(true); }}>Seo põld</button></>}
+        {first.target === 'FIELD_LINK' && <> · <Button type="button" variant="link" size="inline" onClick={(e) => { e.stopPropagation(); setLinkOpen(true); }}>Seo põld</Button></>}
         {first.target === 'ARTICLE' && <> · <span className="text-muted-foreground">Paranda artiklis</span></>}
         {items.length > 1 && <span className="text-muted-foreground"> +{items.length - 1}</span>}
       </span>
