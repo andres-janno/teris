@@ -597,11 +597,13 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               )}
               {activity === PRIA_ACTIVITY.FERTILIZING && (
                 <Field label="Suur fosfori kogus">
-                  <RadioGroup value={priaHighPhosphorus == null ? '' : priaHighPhosphorus ? 'yes' : 'no'}
-                    onValueChange={(v) => setPriaHighPhosphorus(v === 'yes')} aria-label="Suur fosfori kogus">
-                    <RadioField value="yes" label="Jah" />
-                    <RadioField value="no" label="Ei" />
-                  </RadioGroup>
+                  <FilterClear inline active={priaHighPhosphorus != null} onClear={() => setPriaHighPhosphorus(null)}>
+                    <RadioGroup value={priaHighPhosphorus == null ? '' : priaHighPhosphorus ? 'yes' : 'no'}
+                      onValueChange={(v) => setPriaHighPhosphorus(v === 'yes')} aria-label="Suur fosfori kogus">
+                      <RadioField value="yes" label="Jah" />
+                      <RadioField value="no" label="Ei" />
+                    </RadioGroup>
+                  </FilterClear>
                 </Field>
               )}
               {activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus && (
@@ -742,7 +744,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
             {(work.usesMaterials || rows.length > 0) && (
               <section className={workFormSectionClass}>
                 <h4>Materjalid</h4>
-                <PriaLinesEditor activity={activity} rows={rows} onChange={setRows} articles={articles} areaHa={areaNum} showTotals seedCheck={seedCheck}
+                <PriaLinesEditor activity={activity} rows={rows} onChange={setRows} articles={articles} areaHa={areaNum} showTotals entryFields seedCheck={seedCheck}
                   warehouses={warehouses} defaultWarehouseId={defaultWarehouseId} />
               </section>
             )}

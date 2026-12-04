@@ -102,7 +102,7 @@ export function PriaFieldLinkDialog({ open, year, onOpenChange, onChanged }: {
               {linked.map((s) => (
                 <div key={s.seasonId} className="flex items-center gap-3 text-sm">
                   <div className="min-w-0 flex-1">{s.fieldName}{s.num ? ` (nr ${s.num})` : ''} ↔ PRIA põld {priaById.get(s.priaFieldId!)?.fieldNo ?? '–'}</div>
-                  {s.linkMode && <Badge tone="neutral">{MODE_LABEL[s.linkMode]}</Badge>}
+                  {s.linkMode && <Badge>{MODE_LABEL[s.linkMode]}</Badge>}
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void change(s.seasonId, null, 'MANUAL')}>Eemalda seos</Button>
                 </div>
               ))}

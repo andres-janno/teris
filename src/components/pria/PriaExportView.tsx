@@ -272,7 +272,7 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
 
             {overview && overview.priaOnly.length > 0 && (
               <details className="rounded-md border border-border p-3">
-                <summary className="cursor-pointer text-sm font-medium">Ainult PRIA-s <Badge tone="neutral">{overview.priaOnly.length}</Badge></summary>
+                <summary className="cursor-pointer text-sm font-medium">Ainult PRIA-s <Badge>{overview.priaOnly.length}</Badge></summary>
                 <p className="my-2 text-xs text-muted-foreground">Need tegevused on PRIA-s, kuid Terises neile kannet ei leitud. Teris neid ei muuda ega kustuta.</p>
                 <Table dense>
                   <TableHeader>

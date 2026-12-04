@@ -106,7 +106,8 @@ interface PriaLinesEditorProps {
   onChange: (rows: PriaRow[]) => void;
   articles: Article[];
   areaHa: number;
-  showTotals: boolean; // kandel kogus kokku, plaanil ainult norm
+  showTotals: boolean; // „Kokku“ veerg (kandel kogus kokku, plaanil ainult norm)
+  entryFields?: boolean; // ainult kande vormis: külvirea PRIA väljad (sertifikaat, puhitud jm); plaan neid ei hoia
   seedCheck?: SeedCheck; // külvil: hoiatus, kui seemne sort on teise kultuuri oma
   // Kandel: laod rea laovalikuks (veerg ainult siis, kui ladu on rohkem kui üks) ja uue rea vaikimisi ladu
   warehouses?: { id: string; name: string; isActive: boolean }[];
@@ -120,9 +121,9 @@ const optionsOf = (empty: string, values: readonly string[], current: string): F
   ...(current && !values.includes(current) ? [{ value: current, label: current }] : [])
 ];
 
-export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows, onChange, articles, areaHa, showTotals, seedCheck, warehouses, defaultWarehouseId }) => {
+export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows, onChange, articles, areaHa, showTotals, entryFields, seedCheck, warehouses, defaultWarehouseId }) => {
   const showWarehouse = !!warehouses && warehouses.length > 1;
-  const seedFields = activity === PRIA_ACTIVITY.SOWING && showTotals; // seemne sertifikaat jm ainult kandel
+  const seedFields = activity === PRIA_ACTIVITY.SOWING && !!entryFields; // seemne sertifikaat jm ainult kandel
   const certificates = usePriaClassifier(seedFields ? 'SERTIFIKAAT' : '');
   const certificateOptions = (current: string): FilterSelectOption[] => {
     const base = certificates.length > 0 ? certificates.map((c) => ({ value: c.code, label: c.name })) : SEED_CATEGORIES.map((c) => ({ value: c, label: c }));
