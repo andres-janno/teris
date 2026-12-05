@@ -835,6 +835,21 @@ describe('põllutööde plaanide ja kannete loomine (MCP)', () => {
     });
   });
 
+  it('create_work_entry: toimeaine väljundis tuleb artiklilt, kuigi rea väli on tühi', async () => {
+    const plan = (await call(A.plainKey, 'create_field_work', { field: 'Toosi', workType: 'Väetamine', year: 2026, plannedAreaHa: 12.4 })).data;
+    const art = await runAsTenant(A.tenantId, async () => prisma.article.findFirstOrThrow({ where: { name: 'Ammooniumnitraat' } }));
+    await runAsTenant(A.tenantId, async () => prisma.article.update({ where: { id: art.id }, data: { activeIngredient: 'glüfosaat' } }));
+    try {
+      const made = (await call(A.plainKey, 'create_work_entry', { fieldWorkId: plan.id, date: '18.06.2026', areaHa: 5, articles: [{ article: 'Ammooniumnitraat', quantity: 10 }] })).data;
+      expect(made.articles[0].activeIngredient).toBe('glüfosaat');
+      const gf = (await call(A.plainKey, 'get_field', { field: 'Toosi', year: 2026 })).data;
+      const e = gf.works.flatMap((x: { entries: { date: string; articles: { activeIngredient?: string }[] }[] }) => x.entries).find((x: { date: string }) => x.date === '18.06.2026');
+      expect(e.articles[0].activeIngredient).toBe('glüfosaat');
+    } finally {
+      await runAsTenant(A.tenantId, async () => prisma.article.update({ where: { id: art.id }, data: { activeIngredient: art.activeIngredient } }));
+    }
+  });
+
   it('create_work_entry: lisab kande planeeritud tööle, uuendab laoseisu ja staatust ning keelab DONE tööle lisamise', async () => {
     const plan = (await call(A.plainKey, 'create_field_work', {
       field: 'Toosi',

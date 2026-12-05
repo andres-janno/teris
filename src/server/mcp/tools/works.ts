@@ -495,7 +495,7 @@ export const workTools = [
           fieldWork: { select: { id: true, status: true, workType: { select: { name: true, shortName: true } }, fieldSeason: { select: { num: true, field: { select: { num: true, name: true } } } } } },
           worker: { select: { name: true } }, vehicle: { select: { name: true } }, implement: { select: { name: true } },
           harvestLot: { select: { name: true } }, warehouse: { select: { name: true } },
-          lines: { orderBy: { sortOrder: 'asc' } }
+          lines: { orderBy: { sortOrder: 'asc' }, include: { article: ARTICLE_ATTACHMENT_COUNT } }
         }
       });
       const costLineOut = (l: { kind: string; label: string; quantity: number; unit: string; unitPrice: unknown }) => {
