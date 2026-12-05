@@ -60,6 +60,13 @@ export const planLineToRow = (l: FieldWorkPlanLine | WorkEntryArticle, areaHa: n
   };
 };
 
+// Olemasoleva külvikande rea sertifikaat: vanad read (PRIA import) hoidsid selle rea priaSpec-is, uued priaSeedCertificate-is.
+// Varu kehtib ainult külvil, et muu tegevuse priaSpec ei satuks sertifikaadiks.
+export const entryRowFromLine = (l: WorkEntryArticle, areaHa: number, activity: string): PriaRow => {
+  const row = planLineToRow(l, areaHa);
+  return activity === PRIA_ACTIVITY.SOWING && !row.seedCertificate && l.priaSpec ? { ...row, seedCertificate: l.priaSpec } : row;
+};
+
 export const rowPria = (r: PriaRow) => ({
   priaRegister: r.priaRegister || null, priaKind: r.priaKind || null, priaSpec: r.priaSpec || null,
   activeIngredient: r.activeIngredient || null, nKgHa: parseNum(r.nKgHa), pKgHa: parseNum(r.pKgHa), kKgHa: parseNum(r.kKgHa)

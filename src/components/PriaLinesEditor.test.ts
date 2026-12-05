@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TooltipProvider } from './ui';
 import { PRIA_ACTIVITY } from '../services/pria';
-import { emptyPriaRow, recomputeTotals, recomputeHarvestTotal, PriaLinesEditor, defaultCertificate, npkText, fillDefaultCertificates } from './PriaLinesEditor';
+import { emptyPriaRow, recomputeTotals, recomputeHarvestTotal, PriaLinesEditor, defaultCertificate, npkText, fillDefaultCertificates, entryRowFromLine } from './PriaLinesEditor';
 
 describe('recomputeTotals', () => {
   it('arvutab koguse kokku normist uue pindala järgi', () => {
@@ -77,5 +77,18 @@ describe('fillDefaultCertificates', () => {
     ];
     const out = fillDefaultCertificates(rows, arts, ['C1']);
     expect(out.map((r) => r.seedCertificate)).toEqual(['C1', 'X', '']);
+  });
+});
+
+describe('entryRowFromLine', () => {
+  const line = (o: object) => ({ kind: 'MATERIAL', label: 'Oder', unit: 'kg', priaSpec: 'EE-123', priaSeedCertificate: null, ...o }) as never;
+  it('külvil võtab vana rea priaSpec-i sertifikaadiks', () => {
+    expect(entryRowFromLine(line({}), 10, PRIA_ACTIVITY.SOWING).seedCertificate).toBe('EE-123');
+  });
+  it('uus priaSeedCertificate võidab vana priaSpec-i', () => {
+    expect(entryRowFromLine(line({ priaSeedCertificate: 'NEW-1' }), 10, PRIA_ACTIVITY.SOWING).seedCertificate).toBe('NEW-1');
+  });
+  it('muul tegevusel priaSpec sertifikaadiks ei lähe', () => {
+    expect(entryRowFromLine(line({}), 10, PRIA_ACTIVITY.FERTILIZING).seedCertificate).toBe('');
   });
 });

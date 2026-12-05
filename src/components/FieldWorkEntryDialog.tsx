@@ -17,7 +17,7 @@ import { formatDate } from '../services/dateFormat';
 import { ArticleFormDialog } from './ArticleFormDialog';
 
 const timeOptions = (empty: string, times: string[]): FilterSelectOption[] => [{ value: '', label: empty }, ...times.map((t) => ({ value: t, label: t }))];
-import { PriaLinesEditor, HarvestEditor, ObservationsEditor, planLineToRow, fillDefaultCertificates, rowPria, rowSeed, recomputeTotals, recomputeHarvestTotal, type PriaRow, type HarvestRow } from './PriaLinesEditor';
+import { PriaLinesEditor, HarvestEditor, ObservationsEditor, planLineToRow, entryRowFromLine, fillDefaultCertificates, rowPria, rowSeed, recomputeTotals, recomputeHarvestTotal, type PriaRow, type HarvestRow } from './PriaLinesEditor';
 import { Alert, Badge, Button, CardButton, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, ToggleGroup, ToggleGroupItem, DateInput, FilterSelect, type FilterSelectOption, FilterClear, Field, Input, NumberInput, Textarea, CheckboxField, RadioGroup, RadioField, ProgressBar, cn, dialogStackBodyClass, workFormGridClass, workFormSectionClass, workFormHintClass } from './ui';
 
 // Kande vormi ruudustike veerud (ruudustiku enda kest: workFormGridClass); kitsal ekraanil kaks veergu
@@ -180,7 +180,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   // Materjalid: olemasolevast kandest või uue kande puhul töö plaanist (norm ha kohta; kogus kokku 0, kuni pindala on sisestatud)
   const [rows, setRows] = useState<PriaRow[]>(() =>
     entry
-      ? entry.articles.map((m) => ({ ...planLineToRow(m, entry.areaHa ?? fieldAreaHa), warehouseId: m.warehouseId ?? entry.warehouseId ?? '' }))
+      ? entry.articles.map((m) => ({ ...entryRowFromLine(m, entry.areaHa ?? fieldAreaHa, activity), warehouseId: m.warehouseId ?? entry.warehouseId ?? '' }))
       : work.lines.filter((l) => l.kind === 'MATERIAL').map((l) => planLineToRow(l, 0))
   );
   // Uue külvikande plaanist tulnud read: sertifikaadi algväärtus, kui päris sertifikaadiloend on laaditud (üks kord)
