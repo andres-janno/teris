@@ -26,7 +26,7 @@ const base = (over: Partial<BuildInput> = {}): BuildInput => ({
 const line = (over: Partial<BuildLine> = {}): BuildLine => ({
   kind: 'MATERIAL', articleId: 'a1', label: 'Toode', quantity: 20, unit: 'l', ratePerHa: 2, priaRegister: null, priaKind: null, priaSpec: null,
   nKgHa: null, pKgHa: null, kKgHa: null, priaSeedCertificate: null, priaTreated: null, priaResown: null, priaCatchCrop: null, priaUndersown: null,
-  article: { name: 'Toode', offRegister: false, plantProtectionRegNo: null, fertilizerRegNo: null, variety: null }, ...over
+  article: { name: 'Toode', offRegister: false, plantProtectionRegNo: null, fertilizerRegNo: null, priaRegister: null, priaSpec: null, variety: null }, ...over
 });
 const parts = (r: ReturnType<typeof buildActivity>) => { if (!('parts' in r)) throw new Error(JSON.stringify(r.blockers)); return r.parts; };
 const blockers = (r: ReturnType<typeof buildActivity>) => ('blockers' in r ? r.blockers.map((b) => b.message) : []);
@@ -161,5 +161,24 @@ describe('buildActivity — täiendavad kontrollid', () => {
   it('külvinorm, mis ümardub nulliks, on takistus', () => {
     const r = buildActivity(base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', ratePerHa: 0.3, quantity: 3, priaRegister: 'Muu', priaSeedCertificate: 'C1' })] }), cls);
     expect(blockers(r)).toEqual(['Toode: külvinorm 0,3 kg/ha ümardub PRIA täisarvuna nulliks']);
+  });
+});
+
+describe('buildActivity — register artiklilt', () => {
+  const tkv = (over: Partial<BuildLine>) => base({ activityName: 'Taimekaitsevahendi kasutamine', entry: { ...base().entry, workerName: 'Mari' }, lines: [line(over)] });
+  it('artikli register võidab rea vana väärtuse', () => {
+    const r = buildActivity(tkv({ priaRegister: 'Kasvuinhibiitor', article: { ...line().article!, priaRegister: 'Taimekaitsevahendid registrist', plantProtectionRegNo: '0123' } }), cls);
+    const m = (parts(r)[0].lisaomadused as any).taimekaitsevahendiKasutamine[0].materjalid[0];
+    expect(m).toMatchObject({ materjal: 'TKV_REGISTRIST', klfId: '0123' });
+  });
+  it('artiklil tühi → vana rea väärtus jääb varuks', () => {
+    const r = buildActivity(tkv({ priaRegister: 'Taimekaitsevahendid registrist', article: { ...line().article!, plantProtectionRegNo: '0123' } }), cls);
+    expect(blockers(r)).toEqual([]);
+  });
+  it('külv: sertifikaat realt, muidu rea vana kategooria, muidu artikli kategooria', () => {
+    const seed = (l: Partial<BuildLine>) => base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', quantity: 2000, ratePerHa: 200, ...l })] });
+    const art = { ...line().article!, priaRegister: 'Eesti sordiregister', priaSpec: 'C1' };
+    const sordid = (r: ReturnType<typeof buildActivity>) => (parts(r)[0].lisaomadused as any).kulvamine[0].sordid;
+    expect(sordid(buildActivity(seed({ article: art }), cls))[0].seemneSertifikaat).toBe('C1');
   });
 });

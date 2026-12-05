@@ -31,7 +31,7 @@ describe('hash katab kõik ehitaja väljad', () => {
   const mk = (activityName: string, ln: Partial<BuildLine>): BuildInput => ({ entry, activityName, season: { year: 2026, areaHa: 10 },
     priaField: { exchangeId: 'f', areaHa: 10 }, tenantName: 'T', lines: [{ kind: 'MATERIAL', articleId: 'a', label: 'X', quantity: 20, unit: 'kg', ratePerHa: 2, priaRegister: null, priaKind: null, priaSpec: null,
       nKgHa: 10, pKgHa: 5, kKgHa: 3, priaSeedCertificate: 'C1', priaTreated: true, priaResown: false, priaCatchCrop: false, priaUndersown: false,
-      article: { name: 'X', offRegister: false, plantProtectionRegNo: '1', fertilizerRegNo: '2', variety: { name: 'S', srid: 4 } }, ...ln }] });
+      article: { name: 'X', offRegister: false, plantProtectionRegNo: '1', fertilizerRegNo: '2', priaRegister: null, priaSpec: null, variety: { name: 'S', srid: 4 } }, ...ln }] });
   const inputs = [
     mk('Külvamine/istutamine', { priaRegister: 'Eesti sordiregister' }),
     mk('Väetamine', { priaRegister: 'Väetis registrist' }),

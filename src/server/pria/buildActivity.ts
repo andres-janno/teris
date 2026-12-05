@@ -13,7 +13,7 @@ export type BuildLine = {
   priaRegister: string | null; priaKind: string | null; priaSpec: string | null;
   nKgHa: number | null; pKgHa: number | null; kKgHa: number | null;
   priaSeedCertificate: string | null; priaTreated: boolean | null; priaResown: boolean | null; priaCatchCrop: boolean | null; priaUndersown: boolean | null;
-  article: { name: string; offRegister: boolean; plantProtectionRegNo: string | null; fertilizerRegNo: string | null; variety: { name: string; srid: number | null } | null } | null;
+  article: { name: string; offRegister: boolean; plantProtectionRegNo: string | null; fertilizerRegNo: string | null; priaRegister: string | null; priaSpec: string | null; variety: { name: string; srid: number | null } | null } | null;
 };
 export type BuildInput = {
   entry: { id: string; date: Date; dateTo: Date | null; areaHa: number | null; notes: string | null; method: string | null;
@@ -80,8 +80,10 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
   const material = (l: BuildLine, group: string, registryCode: string, regNo: string | null, offCode: string | null) => {
     const name = l.article?.name ?? l.label;
     // Liigita rida loetakse registritooteks (siis küsitakse registrinumbrit)
-    const code = l.priaRegister ? cls.code(group, l.priaRegister) : registryCode;
-    if (!code) { block(`${name}: materjali PRIA liik „${l.priaRegister}“ on tundmatu`, 'ARTICLE', l.articleId ?? undefined); return null; }
+    // Register tuleb artiklilt; rea väärtus ainult vanadel ridadel, kui artiklil puudub
+    const register = l.article?.priaRegister ?? l.priaRegister;
+    const code = register ? cls.code(group, register) : registryCode;
+    if (!code) { block(`${name}: materjali PRIA liik „${register}“ on tundmatu`, 'ARTICLE', l.articleId ?? undefined); return null; }
     if (code === registryCode) {
       if (regNo) return { materjal: code, klfId: regNo };
       if (l.article?.offRegister && offCode) return { materjal: offCode };
@@ -142,9 +144,10 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
       if (!materials.length) block('Kandel pole ühtegi materjali');
       const sordid = materials.map((l) => {
         const name = l.article?.name ?? l.label;
-        const reg = cls.code('SORDIREGISTER', l.priaRegister) ?? (l.article?.variety?.srid ? 'SORT_EST' : null);
+        const register = l.article?.priaRegister ?? l.priaRegister;
+        const reg = cls.code('SORDIREGISTER', register) ?? (l.article?.variety?.srid ? 'SORT_EST' : null);
         if (!reg) block(`${name}: sordiregister puudub`, 'ARTICLE', l.articleId ?? undefined);
-        const cert = cls.code('SERTIFIKAAT', l.priaSeedCertificate ?? l.priaSpec);
+        const cert = cls.code('SERTIFIKAAT', l.priaSeedCertificate ?? l.priaSpec ?? l.article?.priaSpec ?? null);
         if (!cert) block(`${name}: seemne sertifikaat puudub`, 'ENTRY');
         if (l.priaResown) block(`${name}: ümberkülvi põhjus (seire) tuleb PRIA-s märkida käsitsi`, 'ENTRY');
         const u = units(l, ALLOWED.seed);

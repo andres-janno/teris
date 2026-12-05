@@ -30,6 +30,7 @@ export async function loadEntryContexts(year: number, entryIds?: string[]): Prom
       article: l.article ? {
         name: l.article.name, offRegister: l.article.priaOffRegister,
         plantProtectionRegNo: l.article.priaPlantProtection?.regNo ?? null, fertilizerRegNo: l.article.priaFertilizer?.regNo ?? null,
+        priaRegister: l.article.priaRegister, priaSpec: l.article.priaSpec,
         variety: l.article.cropVariety ? { name: l.article.cropVariety.name, srid: l.article.cropVariety.priaVariety?.srid ?? null } : null
       } : null
     }));
