@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../../services/api';
 import { formatDateTimeTallinn } from '../../services/dateFormat';
-import type { PriaEntryState } from '../../types/pria';
+import type { PriaEntryState, PriaEntryStatus } from '../../types/pria';
 import { PriaStatusBadge } from './PriaStatusBadge';
 import { PRIA_ENTRY_MESSAGES } from '../../services/priaEntryChecks';
 import { AlertTriangle } from 'lucide-react';
@@ -24,25 +24,15 @@ export function PriaEntryPanel({ entryId, compact = false, formGaps }: { entryId
     return () => { alive = false; };
   }, [entryId]);
   // Uus (salvestamata) kanne: ainult vormi jooksev kontroll
-  if (!entryId) return compact && formGaps?.length ? <PriaGapsButton notes={formGaps} sentAt={null} /> : null;
+  // Uus (salvestamata) kanne: ainult vormi jooksev kontroll
+  if (!entryId) return compact && formGaps ? <CompactPria notes={formGaps} status={null} sentAt={null} /> : null;
   if (error) return <p className="text-xs text-muted-foreground">{error.join(' – ')}</p>;
   if (!state) return null;
   const saved = state.blockers.map((b) => b.message);
   const notes = formGaps
     ? [...saved.filter((m) => !PRIA_ENTRY_MESSAGES.has(m)), ...formGaps, ...state.errors]
     : [...saved, ...state.errors];
-  if (compact) {
-    return (
-      <div className="flex items-center gap-1.5 text-sm">
-        <span className="text-muted-foreground">PRIA:</span>
-        {/* Salvestatud olek oli „puudub andmeid“, aga vormis on kõik täidetud */}
-        {state.status === 'BLOCKED' && formGaps && notes.length === 0
-          ? <Badge tone="info">Valmis pärast salvestamist</Badge>
-          : <PriaStatusBadge status={state.status} />}
-        {notes.length > 0 && <PriaGapsButton notes={notes} sentAt={state.sentAt} />}
-      </div>
-    );
-  }
+  if (compact) return <CompactPria notes={notes} status={state.status} sentAt={state.sentAt} />;
   return (
     <div className="flex flex-col gap-1 rounded-md border border-border p-2 text-sm">
       <div className="flex items-center gap-2">
@@ -52,6 +42,20 @@ export function PriaEntryPanel({ entryId, compact = false, formGaps }: { entryId
       </div>
       {state.status === 'PENDING_DELETE' && <p className="text-xs text-muted-foreground">Kustutatakse PRIA-st järgmisel saatmisel.</p>}
       {notes.length > 0 && <ul className="list-disc pl-5 text-xs text-muted-foreground">{notes.map((n, i) => <li key={`${i}-${n}`}>{n}</li>)}</ul>}
+    </div>
+  );
+}
+
+/** Päise vaade: puudused nupuna; puudusteta roheline OK (või saadetud/muutunud vms olek). */
+function CompactPria({ notes, status, sentAt }: { notes: string[]; status: PriaEntryStatus | null; sentAt: string | null }) {
+  return (
+    <div className="flex items-center gap-1.5 text-sm">
+      <span className="text-muted-foreground">PRIA:</span>
+      {notes.length > 0
+        ? <PriaGapsButton notes={notes} sentAt={sentAt} />
+        : !status || status === 'BLOCKED' || status === 'READY'
+          ? <Badge tone="success">OK</Badge>
+          : <PriaStatusBadge status={status} />}
     </div>
   );
 }

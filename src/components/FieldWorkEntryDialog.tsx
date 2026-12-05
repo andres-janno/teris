@@ -662,8 +662,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       </Field>
                     )}
                     {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
-                      <Field label="Kasvufaas (BBCH) *" htmlFor="we-growth-stage" className="w-[200px]"
-                        hint={growthStages.length > 0 ? 'Kohustuslik alates hooajast 2027' : 'Kohustuslik alates hooajast 2027. PRIA kasvufaaside loend tuleb esimesel PRIA andmete toomisel'}>
+                      <Field label="Kasvufaas (BBCH) *" htmlFor="we-growth-stage" className="w-[200px]">
                         {growthStages.length > 0 ? (
                           <FilterClear fill active={!!priaGrowthStage} onClear={() => setPriaGrowthStage('')}>
                             <FilterSelect fill id="we-growth-stage" value={priaGrowthStage} onChange={setPriaGrowthStage} options={[
