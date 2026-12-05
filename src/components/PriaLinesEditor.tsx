@@ -235,9 +235,9 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
             const t = npkText(articleOf(r), r.ratePerHa);
             return (
               <>
-                <span className="num text-sm leading-natural" aria-label="N kg/ha">{t.n}</span>
-                <span className="num text-sm leading-natural" aria-label="P kg/ha">{t.p}</span>
-                <span className="num text-sm leading-natural" aria-label="K kg/ha">{t.k}</span>
+                <span className="num text-right tabular-nums text-sm leading-natural" aria-label="N kg/ha">{t.n}</span>
+                <span className="num text-right tabular-nums text-sm leading-natural" aria-label="P kg/ha">{t.p}</span>
+                <span className="num text-right tabular-nums text-sm leading-natural" aria-label="K kg/ha">{t.k}</span>
               </>
             );
           })()}
@@ -302,7 +302,7 @@ export const HarvestEditor: React.FC<{ value: HarvestRow; onChange: (v: HarvestR
             onChange={(n) => onChange({ ...value, bunkers: numText(n) })} />
         )}
         {tonnesText != null ? (
-          <span className="num" style={{ gridColumn: `span ${showTotals ? 2 : 1}` }}>{tonnesText}</span>
+          <span className="num text-right tabular-nums text-sm leading-natural" style={{ gridColumn: `span ${showTotals ? 2 : 1}` }}>{tonnesText}</span>
         ) : (
           <>
             <NumberInput size="sm" decimals={3} aria-label="Saak t/ha" placeholder="t/ha" value={numValue(value.ratePerHa)}

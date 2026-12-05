@@ -572,7 +572,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               </div>
             )}
 
-            <div className={cn(workFormGridClass, GRID_TOP)}>
+            <div className={cn(workFormGridClass, GRID_TOP, 'items-start')}>
               {entry?.dateTo && entry.dateTo !== entry.date ? (
                 <Field label="Kuupäev">
                   <span className="text-sm leading-natural">{formatDate(entry.date)} – {formatDate(entry.dateTo)} (PRIA-st)</span>
@@ -792,7 +792,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                   </Field>
                 )}
                 {entry?.harvestLotName && !(openLots.length > 1 || (openLots.length > 0 && !!entry?.harvestLotId && !openLots.some((l) => l.id === entry.harvestLotId))) && (
-                  <p>Partii: {entry.harvestLotName}</p>
+                  <p className="text-sm">Partii: {entry.harvestLotName}</p>
                 )}
                 <CheckboxField checked={manual} disabled={imported} onCheckedChange={setManual} label="Sisesta tonnid käsitsi" />
                 <HarvestEditor
