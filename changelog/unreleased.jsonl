@@ -1,11 +1,1 @@
-{"commit":"8d84298","date":"2026-11-30","type":"FEATURE","area":"AI ühendus","text":"AI-abiline oskab nüüd olemasolevat laokannet vaadata, muuta (eelvaatega) ja kustutada; hilisema inventuuri vahe muutumisest annab ta teada."}
-{"commit":"e30c549","date":"2026-12-03","type":"FEATURE","area":"Põllutööd","text":"Põllutööde kandeid saab saata PRIA e-põlluraamatusse: uus vaheleht PRIA näitab, mis on saatmiseks valmis, mis muutunud ja millest andmed puudu"}
-{"commit":"e30c549","date":"2026-12-03","type":"FEATURE","area":"Kasutajaliides","text":"Kasutajamenüüs saab lisada oma isikukoodi PRIA-sse saatmiseks"}
-{"commit":"c89f2b2","date":"2026-12-04","type":"FEATURE","area":"Põllutööd","text":"Kande vormis on PRIA jaoks vajalikud väljad (kasvufaas, fosfor, seemne sertifikaat jm), PRIA olek ja valik „Ära saada PRIA-sse“"}
-{"commit":"66a0e03","date":"2026-12-04","type":"FEATURE","area":"Laoarvestus","text":"Artiklitele ja sortidele saab valida PRIA registri kirje (taimekaitsevahendid, väetised, sordid); abivahend pakub vasteid nime järgi"}
-{"commit":"3775efb","date":"2026-12-04","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA vaheleht ja isikukoodi menüüpunkt on peidetud, kui PRIA ühendus on admin-vaates välja lülitatud"}
-{"commit":"85943d8","date":"2026-12-04","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA vaatest avatud töö akna sulgemisel jõuad tagasi PRIA vaatesse"}
-{"commit":"8baaf39","date":"2026-12-04","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA demorežiimis on kõigil tegevustel (künd, randaalimine jt) kood, nii et saatmist saab läbi proovida"}
-{"commit":"87751a8","date":"2026-12-04","type":"FIX","area":"Põllutööd","text":"PRIA demorežiimis ei anna saatmine pärast serveri uuendust enam viga „põldu ei leitud“"}
-{"commit":"d6c6407","date":"2026-12-04","type":"IMPROVEMENT","area":"Laoarvestus","text":"Artikli vormi PRIA plokk on selgem: materjali liik, registrikirje ja registriväline märge on koos"}
-{"commit":"383d6ba","date":"2026-12-04","type":"FEATURE","area":"Põllutööd","text":"PRIA ühenduse seadetes saab valida X-tee testkeskkonna ja ühendust nupuga testida"}
+{"commit":"9e615ad","date":"2026-12-05","type":"IMPROVEMENT","area":"Põllud","text":"Põldude nimekiri on nüüd Põldude, Külvikorra ja Põllutööde vaates ühtne (number, nimi, massiivi tunnus, operaator ja pindala) ning põllu andmete muutmise aken avaneb otse igast vaatest."}

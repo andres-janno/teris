@@ -17,16 +17,14 @@ import { isCropUndetermined, seasonSelectorYears } from '../types/season';
 import type { Crop } from '../types/crop';
 import type { BaseMapLayerId } from '../types/map';
 import { FieldShapeModal } from './FieldShapeModal';
+import { FieldIdentityCell } from './FieldIdentityCell';
 import { UNDERSOWING_LABELS, type Undersowing } from '../services/priaCropName';
-import { Button, Card, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, Badge, ToggleGroup, ToggleGroupItem, FilterClear, SearchInput, CheckboxField, Select, clickOnActivationKey, HelpHint, ChipButton, PageHeader, cornerActionClass, cn } from './ui';
-import { cellSubStackedClass, tableNameClass, tableTitleLineClass, tableSubTagsClass, tableMutedClass, statChipLabelClass, statChipNumClass, statChipSubClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass } from './ui/variants';
+import { Button, Card, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, ToggleGroup, ToggleGroupItem, FilterClear, SearchInput, CheckboxField, Select, clickOnActivationKey, HelpHint, ChipButton, PageHeader, cn } from './ui';
+import { cellSubStackedClass, tableMutedClass, statChipLabelClass, statChipNumClass, statChipSubClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass } from './ui/variants';
 
 // Kultuurigrupi pealkiri ja pindala (täisleht: 13px / min-laius 240px, number 14px).
 const GROUP_TITLE = 'mr-2 inline-flex min-w-[min(240px,100%)] items-baseline gap-1.5 text-sm font-semibold leading-natural text-muted-foreground';
 const GROUP_NUM = 'ml-auto text-base font-semibold leading-natural tabular-nums';
-
-// Mullastik tuleb hiljem Maa- ja Ruumiameti andmetest põllu kuju järgi (praegu ainult vaatamiseks).
-const SOIL_AUTO_HINT = 'Täidetakse hiljem automaatselt Maa- ja Ruumiameti mullastiku kaardi põhjal (põllu kuju järgi).';
 
 interface FieldManagerModalProps {
   isOpen: boolean;
@@ -34,6 +32,7 @@ interface FieldManagerModalProps {
   selectedYear: number;
   onSelectYear: (year: number) => void;
   onUpdateField: (fieldId: number | string, fieldData: Partial<MasterField>, seasonData?: FieldYearlyRecord) => void;
+  onEditField?: (fieldId: number | string) => void;
   seasons?: FarmingSeason[];
   onOpenSeasonManager?: () => void;
   crops?: Crop[];
@@ -46,6 +45,7 @@ export const FieldManagerModal: React.FC<FieldManagerModalProps> = ({
   selectedYear,
   onSelectYear,
   onUpdateField,
+  onEditField,
   seasons = [],
   onOpenSeasonManager,
   crops = [],
@@ -492,8 +492,7 @@ function cropSummaryKey(cropText: string): string {
           <Table scroll="fill" bordered>
             <TableHeader>
               <TableRow>
-                <TableHead pin="start" className="left-0 w-75 min-w-75 max-w-75">Põld</TableHead>
-                <TableHead pin="start" className="left-75 w-27.5 min-w-27.5 pin-edge-end">Suurus</TableHead>
+                <TableHead pin="start" className="left-0 w-75 min-w-75 max-w-75 pin-edge-end">Põld</TableHead>
                 {tableYears.map((yr) => (
                   <TableHead
                     key={yr}
@@ -508,7 +507,7 @@ function cropSummaryKey(cropText: string): string {
             </TableHeader>
             <TableBody>
               {filteredFields.length === 0 && (
-                <TableEmpty colSpan={2 + tableYears.length}>
+                <TableEmpty colSpan={1 + tableYears.length}>
                   Otsingule vastavaid põlde ei leitud. Proovi muuta otsingusõna või eemalda kultuuri-/omandifilter.
                 </TableEmpty>
               )}
@@ -519,34 +518,17 @@ function cropSummaryKey(cropText: string): string {
 
                 return (
                   <TableRow key={field.id}>
-                    <TableCell pin="start" wrap className="left-0 w-75 min-w-75 max-w-75 pr-8">
-                      {/* Valitud aasta põllu kuju nupp lahtri paremas ülanurgas (nagu põllutööde tahvlil) */}
-                      {selectedRec?.geometry && (
-                        <Button variant="ghost" size="icon-xs" wrapperClassName={cornerActionClass}
-                          title={`Näita ${selectedYear}. a põllu kuju`}
-                          onClick={() => setShapeView({ fieldId: field.id, year: selectedYear })}
-                        >
-                          <Crosshair size={13} />
-                        </Button>
-                      )}
-                      <div className={tableTitleLineClass}>
-                        {field.num && <Badge tone="success" variant="outline" size="md" className="num" title="PRIA põllu number">Nr {field.num}</Badge>}
-                        <span className={tableNameClass}>{field.name}</span>
-                      </div>
-                      <div className={tableSubTagsClass}>
-                        <Badge tone="info" className="num" title="PRIA massiivi number">{field.fieldCode}</Badge>
-                        {field.operatorName && <Badge>👤 {field.operatorName}</Badge>}
-                        {field.soilType && <Badge title={SOIL_AUTO_HINT}>🌱 {field.soilType}</Badge>}
-                      </div>
-                    </TableCell>
-                    <TableCell
-                      pin="start"
-                      className={cn('left-75 w-27.5 min-w-27.5 pin-edge-end', !selectedRec && 'text-subtle')}
-                      title={selectedRec ? selectedRec.areaChangeReason || undefined : sizeRec ? `${sizeRec.year}. a pindala` : undefined}
-                    >
-                      <div className="flex flex-col">
-                        <strong className={cn('text-base font-normal leading-natural text-foreground', !selectedRec && 'text-subtle')}>{sizeRec ? `${sizeRec.areaHa.toFixed(2)} ha` : '–'}</strong>
-                      </div>
+                    <TableCell pin="start" wrap className="left-0 w-75 min-w-75 max-w-75 pin-edge-end">
+                      <FieldIdentityCell
+                        field={field}
+                        areaHa={sizeRec ? sizeRec.areaHa : null}
+                        areaTitle={selectedRec ? selectedRec.areaChangeReason || undefined : sizeRec ? `${sizeRec.year}. a pindala` : undefined}
+                        areaMuted={!selectedRec}
+                        year={selectedYear}
+                        hasGeometry={Boolean(selectedRec?.geometry)}
+                        onEdit={onEditField ? () => onEditField(field.id) : undefined}
+                        onShowShape={() => setShapeView({ fieldId: field.id, year: selectedYear })}
+                      />
                     </TableCell>
                     {tableYears.map((yr) => {
                       const rec = field.history.find((h) => h.year === yr);

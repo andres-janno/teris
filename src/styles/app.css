@@ -33,6 +33,7 @@
 @source '../components/LoginBackdrop.tsx';
 @source '../components/FieldWorksBoard.tsx';
 @source '../components/FieldsTableView.tsx';
+@source '../components/FieldIdentityCell.tsx';
 @source '../components/FieldMapCard.tsx';
 @source '../components/FieldNdviBlock.tsx';
 @source '../components/FieldContextMenu.tsx';

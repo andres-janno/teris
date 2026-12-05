@@ -3,7 +3,7 @@
 // Sügisplokk: Ettevalmistus · Sügiskülv · Sügishooldus (jaotus külvi kuupäeva järgi, vt fieldWorksBoardColumns).
 import { DEFAULT_CROP_COLOR, UNDETERMINED_CROP_COLOR } from '../lib/dataColors';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Lock, Calendar, SquareKanban, Check, Edit2, Pencil, Trash2, RotateCcw, ListChecks, Sprout, Wheat, Euro, Info, ChevronDown, ChevronRight, Crosshair } from 'lucide-react';
+import { Plus, Lock, Calendar, SquareKanban, Check, Edit2, Pencil, Trash2, RotateCcw, ListChecks, Sprout, Wheat, Euro, Info, ChevronDown, ChevronRight } from 'lucide-react';
 import { api } from '../services/api';
 import { seasonRegistryCrop, isWinterSeason } from '../services/cropMatch';
 import { getCropColor } from '../services/cropColors';
@@ -19,11 +19,12 @@ import { FieldWorkPlanForm } from './FieldWorkPlanForm';
 import { AddFieldWorkDialog } from './AddFieldWorkDialog';
 import { FinanceModal } from './FinanceModal';
 import { FieldShapeModal } from './FieldShapeModal';
+import { FieldIdentityCell } from './FieldIdentityCell';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { AttachmentCount } from './attachments/AttachmentCount';
 import { PRIA_ACTIVITIES } from '../services/pria';
 import { autumnColumns, boardColumns, compareBoardWorks, type AutumnColumn, type BoardColumn } from '../services/fieldWorksBoardColumns';
-import { Alert, Badge, Button, Card, CardButton, Dialog, DialogContent, DialogHeader, DialogBody, ToggleGroup, ToggleGroupItem, type BadgeTone, type BadgeVariant, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, ProgressBar, cn, cornerActionClass, emptyBoxClass, subheadingClass } from './ui';
+import { Alert, Badge, Button, Card, CardButton, Dialog, DialogContent, DialogHeader, DialogBody, ToggleGroup, ToggleGroupItem, type BadgeTone, type BadgeVariant, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, ProgressBar, cn, emptyBoxClass, subheadingClass } from './ui';
 import { boardViewClass, boardMainClass, registerActionsBarClass, registerIoButtonsClass, yearSelectorGroupClass, yearLabelClass, phaseLabelClass } from './ui/variants';
 
 interface Option {
@@ -42,6 +43,7 @@ interface FieldWorksBoardProps {
   vehicles: Option[];
   implementsList: Option[];
   onOpenWorkRegister: () => void;
+  onEditField?: (fieldId: number | string) => void;
   canManageFinance?: boolean;
   telemetryEnabled?: boolean;
   initialWorkId?: string | null; // mujalt (sõidu aknast) avatud töö
@@ -131,9 +133,9 @@ const isUnplanned = (w: FieldWork) =>
   w.status === 'PLANNED' && w.entries.length === 0 && !w.plannedDateFrom && !w.plannedDateTo && !w.plannedText &&
   w.lines.length === 0 && !w.plannedWorkerId && !w.notes;
 
-// Tahvli ruudustik: põld 10%, ülejäänud 90% jagatud 10 tööveeru vahel (sama päisel ja igal real).
-const BOARD_GRID = 'grid w-full grid-cols-[minmax(0,10fr)_repeat(10,minmax(0,9fr))]';
-const BOARD_MIN_WIDTH = 'min-w-350'; // 1400px: kitsal ekraanil keritakse, põllu veerg jääb paigale
+// Tahvli ruudustik: põllu veerg 256px (ühtne põllulahter), ülejäänud ruum jagatud 10 tööveeru vahel (sama päisel ja igal real).
+const BOARD_GRID = 'grid w-full grid-cols-[256px_repeat(10,minmax(0,1fr))]';
+const BOARD_MIN_WIDTH = 'min-w-375'; // 1500px: kitsal ekraanil keritakse, põllu veerg jääb paigale
 
 const PLACE = {
   headPrev: 'col-span-3 col-start-2',
@@ -334,6 +336,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   vehicles,
   implementsList,
   onOpenWorkRegister,
+  onEditField,
   canManageFinance = false,
   telemetryEnabled = true,
   initialWorkId = null,
@@ -943,25 +946,17 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
                       <div key={row.fieldSeasonId} className={cn('group/row border-b border-border hover:bg-muted-hover/35', BOARD_GRID, BOARD_MIN_WIDTH, 'grid-rows-[auto_1fr]')}>
                         {/* 1. Põllu info (taustavärvitud vastavalt sügiskülvi / järgmise kultuuri staatusele) */}
                         <div
-                          className={cn('sticky left-0 z-2 flex min-w-0 flex-col justify-center gap-1 border-r border-border px-3 py-2.5 transition-colors', PLACE.field, FIELD_TONE[fieldNextClass])}
+                          className={cn('sticky left-0 z-2 flex min-w-0 flex-col justify-center border-r border-border px-3 py-2.5 transition-colors', PLACE.field, FIELD_TONE[fieldNextClass])}
                         >
-                          {/* Põllu kuju nupp lahtri paremas ülanurgas */}
-                          <Button variant="ghost" size="icon-xs" wrapperClassName={cornerActionClass}
-                            title={`Näita ${year}. a põllu kuju`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setShapeView({ field: row.field, record: row.rec });
-                            }}
-                          >
-                            <Crosshair size={13} />
-                          </Button>
-                          <div className="flex min-w-0 flex-col items-start gap-1 pr-4">
-                            {row.field.num && <Badge tone="success" variant="outline" size="md">Nr {row.field.num}</Badge>}
-                            <span className="line-clamp-2 max-w-full overflow-hidden text-base font-normal leading-tight wrap-anywhere text-foreground" title={row.field.name}>{row.field.name}</span>
-                          </div>
-                          <div className="flex items-center justify-end text-xs text-muted-foreground">
-                            <span className="shrink-0 whitespace-nowrap text-base font-normal leading-natural text-foreground">{fmtHa(row.rec.areaHa)} ha</span>
-                          </div>
+                          <FieldIdentityCell
+                            field={row.field}
+                            areaHa={row.rec.areaHa}
+                            areaTitle={row.rec.areaChangeReason || undefined}
+                            year={year}
+                            hasGeometry={Boolean(row.rec.geometry)}
+                            onEdit={onEditField ? () => onEditField(row.field.id) : undefined}
+                            onShowShape={() => setShapeView({ field: row.field, record: row.rec })}
+                          />
                         </div>
 
                         {/* Rida 1: Käesoleva hooaja kultuuri päis (eelmise aasta sügis + käesolev aasta, Cols 2-8) */}

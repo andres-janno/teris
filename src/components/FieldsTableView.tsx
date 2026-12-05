@@ -1,6 +1,6 @@
 // src/components/FieldsTableView.tsx — Põldude üldandmete tabel (omandisuhe, katastrid, mullastik, operaator)
 import React, { useEffect, useMemo, useState } from 'react';
-import { Layers, Calendar, Lock, Download, Crosshair, Plus, Edit2, Trash2 } from 'lucide-react';
+import { Layers, Calendar, Lock, Download, Plus, Trash2 } from 'lucide-react';
 import type { MasterField, FieldYearlyRecord } from '../types/fieldRegister';
 import { compareFieldNumbers } from '../types/fieldRegister';
 import type { FieldCadastralLink } from '../types/cadastre';
@@ -13,15 +13,16 @@ import type { SoilSample } from '../types/soilSample';
 import type { Polygon, MultiPolygon } from 'geojson';
 import { FieldEditDialog } from './FieldEditDialog';
 import { FieldShapeModal } from './FieldShapeModal';
+import { FieldIdentityCell } from './FieldIdentityCell';
 import { api } from '../services/api';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { fmt0 } from '../services/weatherFormat';
-import { Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Badge, ToggleGroup, ToggleGroupItem, SearchInput, HelpHint, PageHeader, cornerActionClass, cn } from './ui';
+import { Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Badge, ToggleGroup, ToggleGroupItem, SearchInput, HelpHint, PageHeader, cn } from './ui';
 import type { BadgeTone } from './ui';
-import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerIoButtonsClass, registerActionsBarClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellSubClass, cellSubStackedClass, tableNameClass, tableTitleLineClass, tableSubTagsClass, tableMutedClass } from './ui/variants';
+import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerIoButtonsClass, registerActionsBarClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellSubClass, cellSubStackedClass, tableMutedClass } from './ui/variants';
 
-// Kinnitatud Põllu veerg (laius 240px kõigis kolmes kohas), tekstiveerg ja jaluse kinnitatud lahtrid (z 3 kerimisel teiste jaluselahtrite kohal)
-const PIN_NAME_CELL = 'w-60 min-w-60 max-w-60 pin-edge-end';
+// Kinnitatud Põllu veerg (laius 300px nagu Külvikorras), tekstiveerg ja jaluse kinnitatud lahtrid (z 3 kerimisel teiste jaluselahtrite kohal)
+const PIN_NAME_CELL = 'w-75 min-w-75 max-w-75 pin-edge-end';
 const WRAP_CELL = 'min-w-35 max-w-55';
 const FOOT_PIN_Z = 'z-3!';
 
@@ -34,6 +35,7 @@ interface FieldsTableViewProps {
   baseMap?: BaseMapLayerId;
   onUpdateField: (fieldId: number | string, fieldData: Partial<MasterField>, seasonData?: FieldYearlyRecord) => void;
   onDeleteField: (fieldId: number | string) => void;
+  onEditField?: (fieldId: number | string) => void;
   onOpenUpload?: () => void; // puudub mitteadminil (import ainult adminile)
   onOpenSoilUpload?: () => void;
   onOpenFieldBookUpload?: () => void;
@@ -114,6 +116,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
   baseMap = 'maaamet-pohikaart',
   onUpdateField,
   onDeleteField,
+  onEditField,
   onOpenUpload,
   onOpenSoilUpload,
   onOpenFieldBookUpload,
@@ -334,7 +337,6 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
               <TableHeader>
                 <TableRow>
                   <TableHead pin="start" className={PIN_NAME_CELL}>Põld</TableHead>
-                  <TableHead numeric>Pindala</TableHead>
                   <TableHead>Kultuur {selectedYear}</TableHead>
                   <TableHead>Sort</TableHead>
                   <TableHead numeric title="Planeeritud saagiootus (t/ha)">Planeeritud saak</TableHead>
@@ -346,13 +348,12 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                   <TableHead>Katastriüksused</TableHead>
                   <TableHead numeric>Maamaks</TableHead>
                   <TableHead numeric>Rent</TableHead>
-                  <TableHead>Operaator</TableHead>
                   <TableHead actions><span className="sr-only">Tegevused</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredRows.length === 0 && (
-                  <TableEmpty colSpan={weatherEnabled ? 15 : 13}>
+                  <TableEmpty colSpan={weatherEnabled ? 13 : 11}>
                     {rows.length === 0
                       ? `Hooajal ${selectedYear} pole põlde. Vali teine hooaeg või impordi põllud PRIA ZIP-failist.`
                       : 'Otsingule vastavaid põlde ei leitud. Proovi muuta otsingusõna või omandisuhte filtrit.'}
@@ -363,26 +364,16 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                   const hasCrop = !isCropUndetermined(rec.crop);
                   return (
                     <TableRow key={field.id}>
-                      <TableCell pin="start" wrap className={cn(PIN_NAME_CELL, 'pr-8')}>
-                        {/* Põllu kuju nupp lahtri paremas ülanurgas (nagu põllutööde tahvlil) */}
-                        {rec.geometry && (
-                          <Button variant="ghost" size="icon-xs" wrapperClassName={cornerActionClass}
-                            onClick={() => setShapeView({ field, record: rec })}
-                            title={`Näita ${selectedYear}. a põllu kuju`}
-                          >
-                            <Crosshair size={13} />
-                          </Button>
-                        )}
-                        <div className={tableTitleLineClass}>
-                          {field.num && <Badge tone="success" variant="outline" size="md" className="num" title="PRIA põllu number">Nr {field.num}</Badge>}
-                          <span className={tableNameClass}>{field.name}</span>
-                        </div>
-                        <div className={tableSubTagsClass}>
-                          <Badge tone="info" className="num" title="PRIA massiivi number">{field.fieldCode}</Badge>
-                        </div>
-                      </TableCell>
-                      <TableCell numeric title={rec.areaChangeReason || undefined}>
-                        {fmtHa(rec.areaHa || 0)} ha
+                      <TableCell pin="start" wrap className={PIN_NAME_CELL}>
+                        <FieldIdentityCell
+                          field={field}
+                          areaHa={rec.areaHa || 0}
+                          areaTitle={rec.areaChangeReason || undefined}
+                          year={selectedYear}
+                          hasGeometry={Boolean(rec.geometry)}
+                          onEdit={() => (onEditField ? onEditField(field.id) : setEditingFieldId(field.id))}
+                          onShowShape={() => setShapeView({ field, record: rec })}
+                        />
                       </TableCell>
                       <TableCell>
                         {hasCrop ? (
@@ -414,11 +405,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                       </TableCell>
                       <TableCell numeric>{r.landTaxEur > 0 ? fmtEur(r.landTaxEur) : <span className={tableMutedClass}>–</span>}</TableCell>
                       <TableCell numeric>{r.rentFeeEur > 0 ? fmtEur(r.rentFeeEur) : <span className={tableMutedClass}>–</span>}</TableCell>
-                      <TableCell wrap>{field.operatorName || <span className={tableMutedClass}>–</span>}</TableCell>
                       <TableCell actions>
-                        <Button variant="ghost" size="icon-sm" onClick={() => setEditingFieldId(field.id)} title="Muuda">
-                          <Edit2 size={15} />
-                        </Button>
                         <Button variant="danger-ghost" size="icon-sm" onClick={() => handleDelete(field)} title="Kustuta">
                           <Trash2 size={15} />
                         </Button>
@@ -430,8 +417,12 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
               {filteredRows.length > 0 && (
                 <TableFooter sticky>
                   <TableRow>
-                    <TableCell pin="start" className={cn(PIN_NAME_CELL, FOOT_PIN_Z)}><strong>Kokku: {filteredRows.length} põldu</strong></TableCell>
-                    <TableCell numeric><strong>{fmtHa(totals.areaHa)} ha</strong></TableCell>
+                    <TableCell pin="start" className={cn(PIN_NAME_CELL, FOOT_PIN_Z)}>
+                      <div className="flex items-center justify-between gap-2">
+                        <strong>Kokku: {filteredRows.length} põldu</strong>
+                        <strong className="tabular-nums">{fmtHa(totals.areaHa)} ha</strong>
+                      </div>
+                    </TableCell>
                     <TableCell />
                     <TableCell />
                     <TableCell />
@@ -446,7 +437,6 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                     <TableCell />
                     <TableCell numeric><strong>{fmtEur(totals.landTaxEur)}</strong></TableCell>
                     <TableCell numeric><strong>{fmtEur(totals.rentFeeEur)}</strong></TableCell>
-                    <TableCell />
                     <TableCell actions className={FOOT_PIN_Z} />
                   </TableRow>
                 </TableFooter>

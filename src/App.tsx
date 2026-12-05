@@ -1888,6 +1888,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             baseMap={visibility.baseMap}
             onUpdateField={handleUpdateMasterField}
             onDeleteField={handleDeleteMasterField}
+            onEditField={(id) => setEditFieldId(Number(id))}
             onOpenUpload={user.isAdmin ? () => setIsUploadOpen(true) : undefined}
             onOpenSoilUpload={user.isAdmin ? () => setIsSoilUploadOpen(true) : undefined}
             onOpenFieldBookUpload={user.isAdmin ? () => setIsFieldBookUploadOpen(true) : undefined}
@@ -1912,6 +1913,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             onSelectYear={setSelectedYear}
             baseMap={visibility.baseMap}
             onUpdateField={handleUpdateMasterField}
+            onEditField={(id) => setEditFieldId(Number(id))}
             seasons={seasons}
             onOpenSeasonManager={() => changeMainView('seasons')}
             crops={crops}
@@ -1959,6 +1961,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
                 vehicles={rawVehicles.map((v) => ({ id: v.id, name: v.name }))}
                 implementsList={implementsList.map((i) => ({ id: i.id, name: i.name }))}
                 onOpenWorkRegister={() => setIsWorkRegisterOpen(true)}
+                onEditField={(id) => setEditFieldId(Number(id))}
                 canManageFinance={user.isAdmin || user.isFinanceManager}
                 telemetryEnabled={modules.telemetry}
                 initialWorkId={worksFocusId}
