@@ -12,6 +12,7 @@ import { formatQty } from '../services/units';
 import { PRIA_ACTIVITY, FERTILIZING_METHODS } from '../services/pria';
 import { usePriaClassifier } from './pria/usePriaClassifier';
 import { PriaEntryPanel } from './pria/PriaEntryPanel';
+import { priaEntryFormGaps } from '../services/priaEntryChecks';
 import type { SeedCheck } from '../services/seedCropCheck';
 import { formatDate } from '../services/dateFormat';
 import { ArticleFormDialog } from './ArticleFormDialog';
@@ -489,7 +490,11 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
       <DialogContent size="wide" dismissible={!busy}>
         <DialogForm onSubmit={save}>
           <DialogHeader title={`${entry ? 'Muuda kannet' : 'Lisa kanne'}: ${work.workTypeName}`} description={fieldLabel}>
-            {activity && <PriaEntryPanel entryId={entry?.id ?? null} compact />}
+            {activity && <PriaEntryPanel entryId={entry?.id ?? null} compact formGaps={priaEntryFormGaps(activity, {
+              areaHa: areaHa ?? (fieldAreaHa || null), materialCount: rows.filter((r) => r.articleId).length, method,
+              highPhosphorus: priaHighPhosphorus, phosphorusContent: priaPhosphorusContent, soilSampleYear: priaSoilSampleYear,
+              growthStage: priaGrowthStage, seasonYear: work.seasonYear ?? new Date().getFullYear()
+            })} />}
           </DialogHeader>
 
           <DialogBody className={dialogStackBodyClass}>

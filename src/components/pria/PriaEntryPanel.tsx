@@ -4,11 +4,13 @@ import { api, ApiError } from '../../services/api';
 import { formatDateTimeTallinn } from '../../services/dateFormat';
 import type { PriaEntryState } from '../../types/pria';
 import { PriaStatusBadge } from './PriaStatusBadge';
+import { PRIA_ENTRY_MESSAGES } from '../../services/priaEntryChecks';
 import { AlertTriangle } from 'lucide-react';
-import { Button, Popover, PopoverContent, PopoverTrigger } from '../ui';
+import { Badge, Button, Popover, PopoverContent, PopoverTrigger } from '../ui';
 
-/** compact: akna päises — staatus + puuduste nupp, mis avab nimekirja. */
-export function PriaEntryPanel({ entryId, compact = false }: { entryId: string | null; compact?: boolean }) {
+/** compact: akna päises — staatus + puuduste nupp, mis avab nimekirja.
+ *  formGaps: vormi jooksev kontroll; asendab salvestatud oleku vormist sõltuvad teated (kasutaja näeb kohe, kui puudus on täidetud). */
+export function PriaEntryPanel({ entryId, compact = false, formGaps }: { entryId: string | null; compact?: boolean; formGaps?: string[] }) {
   const [state, setState] = useState<PriaEntryState>(null);
   const [error, setError] = useState<string[] | null>(null);
   useEffect(() => {
@@ -21,28 +23,23 @@ export function PriaEntryPanel({ entryId, compact = false }: { entryId: string |
       .catch((e) => { if (alive) setError(e instanceof ApiError && e.details?.length ? [e.message, ...e.details] : [e instanceof Error ? e.message : 'PRIA olek pole saadaval']); });
     return () => { alive = false; };
   }, [entryId]);
-  if (!entryId) return null;
+  // Uus (salvestamata) kanne: ainult vormi jooksev kontroll
+  if (!entryId) return compact && formGaps?.length ? <PriaGapsButton notes={formGaps} sentAt={null} /> : null;
   if (error) return <p className="text-xs text-muted-foreground">{error.join(' – ')}</p>;
   if (!state) return null;
-  const notes = [...state.blockers.map((b) => b.message), ...state.errors];
+  const saved = state.blockers.map((b) => b.message);
+  const notes = formGaps
+    ? [...saved.filter((m) => !PRIA_ENTRY_MESSAGES.has(m)), ...formGaps, ...state.errors]
+    : [...saved, ...state.errors];
   if (compact) {
     return (
       <div className="flex items-center gap-1.5 text-sm">
         <span className="text-muted-foreground">PRIA:</span>
-        <PriaStatusBadge status={state.status} />
-        {notes.length > 0 && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button type="button" variant="ghost" size="sm" className="gap-1 text-warning-text" title="PRIA puudused">
-                <AlertTriangle size={14} /> {notes.length} {notes.length === 1 ? 'puudus' : 'puudust'}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-80">
-              <ul className="list-disc pl-4 text-xs leading-natural">{notes.map((n, i) => <li key={`${i}-${n}`}>{n}</li>)}</ul>
-              {state.sentAt && <p className="mt-1.5 text-xs text-muted-foreground">Saadetud {formatDateTimeTallinn(state.sentAt)}</p>}
-            </PopoverContent>
-          </Popover>
-        )}
+        {/* Salvestatud olek oli „puudub andmeid“, aga vormis on kõik täidetud */}
+        {state.status === 'BLOCKED' && formGaps && notes.length === 0
+          ? <Badge tone="info">Valmis pärast salvestamist</Badge>
+          : <PriaStatusBadge status={state.status} />}
+        {notes.length > 0 && <PriaGapsButton notes={notes} sentAt={state.sentAt} />}
       </div>
     );
   }
@@ -56,5 +53,22 @@ export function PriaEntryPanel({ entryId, compact = false }: { entryId: string |
       {state.status === 'PENDING_DELETE' && <p className="text-xs text-muted-foreground">Kustutatakse PRIA-st järgmisel saatmisel.</p>}
       {notes.length > 0 && <ul className="list-disc pl-5 text-xs text-muted-foreground">{notes.map((n, i) => <li key={`${i}-${n}`}>{n}</li>)}</ul>}
     </div>
+  );
+}
+
+/** Puuduste arv nupuna; klõps avab nimekirja. */
+function PriaGapsButton({ notes, sentAt }: { notes: string[]; sentAt: string | null }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="gap-1 text-warning-text" title="PRIA puudused">
+          <AlertTriangle size={14} /> {notes.length} {notes.length === 1 ? 'puudus' : 'puudust'}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80">
+        <ul className="list-disc pl-4 text-xs leading-natural">{notes.map((n, i) => <li key={`${i}-${n}`}>{n}</li>)}</ul>
+        {sentAt && <p className="mt-1.5 text-xs text-muted-foreground">Saadetud {formatDateTimeTallinn(sentAt)}</p>}
+      </PopoverContent>
+    </Popover>
   );
 }

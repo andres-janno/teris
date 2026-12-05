@@ -5,6 +5,7 @@ import type { PriaActivityDto, PriaExtras } from './types.ts';
 import { activityWindow, dayOf, tallinnMs } from './time.ts';
 import { toPriaTime } from './paths.ts';
 import { PRIA_ACTIVITY } from '../../services/pria.ts';
+import { PRIA_ENTRY_MSG } from '../../services/priaEntryChecks.ts';
 
 export type BuildLine = {
   kind: 'MATERIAL' | 'HARVEST' | 'OBSERVATION';
@@ -59,7 +60,7 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
   if (fromDay < w.fromDay || toDay > w.toDay) block(`Kuupäev ${fmtDay(fromDay < w.fromDay ? fromDay : toDay)} jääb väljapoole PRIA hooaja ${season.year} vahemikku ${fmtDay(w.fromDay)}–${fmtDay(w.toDay)}`);
 
   const area = entry.areaHa ?? season.areaHa;
-  if (!(area > 0)) block('Pindala peab olema suurem kui 0 ha');
+  if (!(area > 0)) block(PRIA_ENTRY_MSG.area);
   if (input.priaField && area > 2 * input.priaField.areaHa) block(`Pindala ${fmtNum(area)} ha on üle kahe korra suurem kui PRIA põld (${fmtNum(input.priaField.areaHa)} ha)`);
 
   const amounts = (l: BuildLine, factor = 1) => {
@@ -96,8 +97,8 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
   let extrasList: PriaExtras[] = [];
   switch (input.activityName) {
     case PRIA_ACTIVITY.PLANT_PROTECTION: {
-      if (!materials.length) block('Kandel pole ühtegi materjali');
-      if (season.year >= 2027 && !entry.priaGrowthStage) block('Kasvufaas puudub (kohustuslik alates hooajast 2027)');
+      if (!materials.length) block(PRIA_ENTRY_MSG.noMaterials);
+      if (season.year >= 2027 && !entry.priaGrowthStage) block(PRIA_ENTRY_MSG.growthStage);
       const mats = materials.map((l) => {
         const m = material(l, 'TKV_MATERJAL', 'TKV_REGISTRIST', l.article?.plantProtectionRegNo ?? null, 'TKV_MUU');
         const u = units(l, ALLOWED.tkv);
@@ -111,11 +112,11 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
       break;
     }
     case PRIA_ACTIVITY.FERTILIZING: {
-      if (!materials.length) block('Kandel pole ühtegi materjali');
+      if (!materials.length) block(PRIA_ENTRY_MSG.noMaterials);
       const viis = cls.code('VAETAMISVIIS', entry.method);
-      if (!viis) block('Väetamisviis puudub');
-      if (entry.priaHighPhosphorus == null) block('Märgi, kas kasutati suure fosfori kogusega tooteid');
-      if (entry.priaHighPhosphorus && (entry.priaPhosphorusContent == null || entry.priaSoilSampleYear == null)) block('Suure fosfori koguse korral on vaja mulla fosforisisaldust ja mullaproovi aastat');
+      if (!viis) block(PRIA_ENTRY_MSG.method);
+      if (entry.priaHighPhosphorus == null) block(PRIA_ENTRY_MSG.highPhosphorus);
+      if (entry.priaHighPhosphorus && (entry.priaPhosphorusContent == null || entry.priaSoilSampleYear == null)) block(PRIA_ENTRY_MSG.soilPhosphorus);
       extrasList = materials.map((l) => {
         const m = material(l, 'VAETAMISE_MATERJAL', 'VAETIS_REGISTRIST', l.article?.fertilizerRegNo ?? null, null);
         const u = units(l, ALLOWED.fert);
@@ -131,7 +132,7 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
       break;
     }
     case PRIA_ACTIVITY.LIMING: {
-      if (!materials.length) block('Kandel pole ühtegi materjali');
+      if (!materials.length) block(PRIA_ENTRY_MSG.noMaterials);
       extrasList = materials.map((l) => {
         const m = material(l, 'LUPJAMISE_MATERJAL', 'LUBIVAETIS', l.article?.fertilizerRegNo ?? null, null);
         if (!['kg', 't'].includes(l.unit)) block(`${l.article?.name ?? l.label}: ühik „${l.unit}“ ei sobi PRIA-sse (lubatud kg, t)`, 'ARTICLE', l.articleId ?? undefined);
@@ -141,7 +142,7 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
       break;
     }
     case PRIA_ACTIVITY.SOWING: {
-      if (!materials.length) block('Kandel pole ühtegi materjali');
+      if (!materials.length) block(PRIA_ENTRY_MSG.noMaterials);
       const sordid = materials.map((l) => {
         const name = l.article?.name ?? l.label;
         const register = l.article?.priaRegister ?? l.priaRegister;
@@ -194,7 +195,7 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
     }
     case 'Mullaproovi võtmine': {
       const labor = cls.code('LABOR', entry.method);
-      if (!labor) block('Labor puudub');
+      if (!labor) block(PRIA_ENTRY_MSG.lab);
       extrasList = [wrapExtras('mullaprooviVotmine', [{ labor, tooTeostaja: (entry.workerName ?? input.tenantName).slice(0, MAX_NAME) }])];
       break;
     }
