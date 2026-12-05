@@ -10,7 +10,7 @@ import { Badge, Button, Popover, PopoverContent, PopoverTrigger } from '../ui';
 
 /** compact: akna päises — staatus + puuduste nupp, mis avab nimekirja.
  *  formGaps: vormi jooksev kontroll; asendab salvestatud oleku vormist sõltuvad teated (kasutaja näeb kohe, kui puudus on täidetud). */
-export function PriaEntryPanel({ entryId, compact = false, formGaps }: { entryId: string | null; compact?: boolean; formGaps?: string[] }) {
+export function PriaEntryPanel({ entryId, compact = false, formGaps, excluded = false }: { entryId: string | null; compact?: boolean; formGaps?: string[]; excluded?: boolean }) {
   const [state, setState] = useState<PriaEntryState>(null);
   const [error, setError] = useState<string[] | null>(null);
   useEffect(() => {
@@ -25,6 +25,8 @@ export function PriaEntryPanel({ entryId, compact = false, formGaps }: { entryId
   }, [entryId]);
   // Uus (salvestamata) kanne: ainult vormi jooksev kontroll
   // Uus (salvestamata) kanne: ainult vormi jooksev kontroll
+  // „Ära saada PRIA-sse“ märgitud: puudused pole olulised
+  if (compact && excluded) return <div className="flex items-center gap-1.5 text-sm"><span className="text-muted-foreground">PRIA:</span><Badge tone="neutral">Ei saadeta</Badge></div>;
   if (!entryId) return compact && formGaps ? <CompactPria notes={formGaps} status={null} sentAt={null} /> : null;
   if (error) return <p className="text-xs text-muted-foreground">{error.join(' – ')}</p>;
   if (!state) return null;

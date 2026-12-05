@@ -492,7 +492,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
       <DialogContent size="wide" dismissible={!busy}>
         <DialogForm onSubmit={save}>
           <DialogHeader title={`${entry ? 'Muuda kannet' : 'Lisa kanne'}: ${work.workTypeName}`} description={fieldLabel}>
-            {activity && <PriaEntryPanel entryId={entry?.id ?? null} compact formGaps={priaEntryFormGaps(activity, {
+            {activity && <PriaEntryPanel entryId={entry?.id ?? null} compact excluded={priaExcluded} formGaps={priaEntryFormGaps(activity, {
               areaHa: areaHa ?? (fieldAreaHa || null), materialCount: rows.filter((r) => r.articleId).length, method,
               highPhosphorus: priaHighPhosphorus, phosphorusContent: priaPhosphorusContent, soilSampleYear: priaSoilSampleYear,
               growthStage: priaGrowthStage, seasonYear: work.seasonYear ?? new Date().getFullYear()
