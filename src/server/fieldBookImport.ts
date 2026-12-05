@@ -18,7 +18,7 @@ type Fn = (args: any) => Promise<unknown>;
 // käitusajal samad päringud (vt fieldWorkStatus.ts).
 export interface ImportClientLike extends PrismaClientLike {
   workType: { findFirst: Fn; create: Fn };
-  article: { findFirst: Fn; create: Fn };
+  article: { findFirst: Fn; create: Fn; update: Fn };
   fieldWork: PrismaClientLike['fieldWork'] & { findMany: Fn; findFirst: Fn; create: Fn };
   fieldWorkLine: { create: Fn };
   workEntry: PrismaClientLike['workEntry'] & { create: Fn };
@@ -40,7 +40,11 @@ export async function ensurePriaWorkTypes(client: ImportClient): Promise<PriaWor
   return map;
 }
 
-async function articleFor(tx: Tx, line: OperationLine, cache: Map<string, { id: string; name: string }>): Promise<string | null> {
+// Artikli PRIA väljad, mida import tühjadele täidab (materjali PRIA andmed elavad ainult artiklil)
+const ARTICLE_PRIA_FIELDS = ['priaRegister', 'priaKind', 'priaSpec', 'activeIngredient'] as const;
+type ArticleCacheEntry = { id: string; name: string } & Partial<Record<(typeof ARTICLE_PRIA_FIELDS)[number], string | null>>;
+
+async function articleFor(tx: Tx, line: OperationLine, cache: Map<string, ArticleCacheEntry>): Promise<string | null> {
   if (line.kind !== 'MATERIAL' || !line.priaArticleKind) return null;
   const key = `${line.priaArticleKind}:${nameKey(line.label)}`;
   let hit = cache.get(key);
@@ -48,21 +52,31 @@ async function articleFor(tx: Tx, line: OperationLine, cache: Map<string, { id: 
     const categoryId = await categoryIdForPriaKind(tx as unknown as TxClient, line.priaArticleKind);
     const existing = await tx.article.findFirst({ where: { categoryId, name: { equals: line.label, mode: 'insensitive' } } })
       ?? await tx.article.findFirst({ where: { categoryId, aliases: { has: nameKey(line.label) } } });
-    hit = existing ?? await tx.article.create({ data: { name: line.label, categoryId, unit: line.unit || 'kg' } });
-    cache.set(key, { id: hit.id, name: hit.name });
+    const art = existing ?? await tx.article.create({ data: { name: line.label, categoryId, unit: line.unit || 'kg' } });
+    hit = { id: art.id, name: art.name };
+    for (const f of ARTICLE_PRIA_FIELDS) hit[f] = art[f] ?? null;
+    cache.set(key, hit);
+  }
+  // Täidab ainult artikli tühjad PRIA väljad; olemasolevat väärtust ei muuda (vahemälu hoiab seisu, nii et
+  // sama artikli järgmine rida samas impordis esimese täidetut üle ei kirjuta)
+  const fill: Record<string, string> = {};
+  for (const f of ARTICLE_PRIA_FIELDS) if (hit[f] == null && line[f]) fill[f] = line[f]!;
+  if (Object.keys(fill).length) {
+    await tx.article.update({ where: { id: hit.id }, data: fill });
+    Object.assign(hit, fill);
   }
   // Varunime järgi leitud artikkel: real kasutatakse artikli õiget nime (asendatud kirjaviga ei tule tagasi)
   if (nameKey(hit.name) !== nameKey(line.label)) line.label = hit.name;
   return hit.id;
 }
 
+// Plaanile ainult materjaliread; PRIA tekstiväljad jäävad tühjaks (materjali PRIA andmed on artiklil)
 const planLine = (l: OperationLine, articleId: string | null, sortOrder: number) => ({
-  kind: l.kind as 'MATERIAL' | 'HARVEST',
+  kind: 'MATERIAL' as const,
   articleId,
   label: l.label,
   unit: l.unit,
   ratePerHa: l.perHa ? l.amount : null,
-  priaRegister: l.priaRegister, priaKind: l.priaKind, priaSpec: l.priaSpec, activeIngredient: l.activeIngredient,
   nKgHa: l.nKgHa, pKgHa: l.pKgHa, kKgHa: l.kKgHa,
   sortOrder
 });
@@ -79,7 +93,10 @@ function entryData(op: FieldBookImportOperation, lines: { line: OperationLine; a
         kind: l.kind, articleId, label: l.label, unit: l.unit,
         quantity: (l.perHa ? totalFromRate(l.amount, area) : l.amount) ?? 0,
         ratePerHa: l.perHa ? l.amount : null,
-        priaRegister: l.priaRegister, priaKind: l.priaKind, priaSpec: l.priaSpec, activeIngredient: l.activeIngredient,
+        // Materjali PRIA andmed on artiklil; kande reale jäävad ainult saagi tüübid (HARVEST)
+        ...(l.kind === 'HARVEST'
+          ? { priaRegister: l.priaRegister, priaKind: l.priaKind, priaSpec: l.priaSpec, activeIngredient: l.activeIngredient }
+          : { priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null }),
         nKgHa: l.nKgHa, pKgHa: l.pKgHa, kKgHa: l.kKgHa,
         sortOrder: i
       }))
@@ -120,7 +137,7 @@ export async function importFieldSeasonOperations(
   }));
   const rowById = new Map(rows.map((w) => [w.id, w]));
   const taken = new Set<string>();
-  const articles = new Map<string, { id: string; name: string }>();
+  const articles = new Map<string, ArticleCacheEntry>();
   const res: FieldSeasonImportResult = { created: 0, complemented: 0, linked: 0, entriesAdded: 0, unknown: 0 };
   const last = await tx.fieldWork.findFirst({ where: { fieldSeasonId }, orderBy: { sortOrder: 'desc' }, select: { sortOrder: true } });
   let sortOrder = (last?.sortOrder ?? -1) + 1;
@@ -145,7 +162,7 @@ export async function importFieldSeasonOperations(
       // Materjalide nimed varunimede järgi õigeks enne olemasolevate ridadega võrdlemist
       for (const l of lines) await articleFor(tx, l, articles);
       const have = new Set(w.lines.map((l) => `${l.kind}:${nameKey(l.label)}`));
-      const add = lines.filter((l) => l.kind !== 'OBSERVATION' && !have.has(`${l.kind}:${nameKey(l.label)}`));
+      const add = lines.filter((l) => l.kind === 'MATERIAL' && !have.has(`${l.kind}:${nameKey(l.label)}`));
       for (const [i, l] of add.entries()) {
         await tx.fieldWorkLine.create({ data: { ...planLine(l, await articleFor(tx, l, articles), w.lines.length + i), fieldWorkId: w.id } });
       }
@@ -167,7 +184,7 @@ export async function importFieldSeasonOperations(
     const withArticles = [];
     for (const l of lines) {
       const articleId = await articleFor(tx, l, articles);
-      if (l.kind !== 'OBSERVATION') planLines.push(planLine(l, articleId, planLines.length));
+      if (l.kind === 'MATERIAL') planLines.push(planLine(l, articleId, planLines.length));
       withArticles.push({ line: l, articleId });
     }
     const work = await tx.fieldWork.create({
