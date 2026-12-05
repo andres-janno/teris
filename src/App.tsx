@@ -2258,6 +2258,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             implementsList={implementsList.map((i) => ({ id: i.id, name: i.name }))}
             articles={workRefs.articles}
             telemetryEnabled={modules.telemetry}
+            canManageFinance={user.isAdmin || user.isFinanceManager}
+            onArticlesChanged={() => { void api.getArticles().then((articles) => setWorkRefs((r) => (r ? { ...r, articles } : r))).catch(() => {}); }}
             onClose={closeEntryDialog}
             onSaved={() => {
               setEntryDialog(null);

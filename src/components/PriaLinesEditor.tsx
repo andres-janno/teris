@@ -4,11 +4,12 @@ import React from 'react';
 import { Plus, Trash2, AlertTriangle } from 'lucide-react';
 import type { FieldWorkPlanLine, Article, WorkEntryArticle, WorkEntryObservation } from '../types/fieldWork';
 import {
-  PRIA_ACTIVITY, SEED_REGISTERS, SEED_CATEGORIES, FERTILIZER_REGISTERS, LIMING_REGISTERS, PLANT_PROTECTION_REGISTERS,
+  PRIA_ACTIVITY, SEED_CATEGORIES,
   CROP_TYPES, YIELD_TYPES, OBSERVATION_UNITS, totalFromRate, rateFromTotal, priaArticleKindFor
 } from '../services/pria';
 import { convertQty } from '../services/units';
 import { matchesPriaKind } from '../services/articleRules';
+import { articlePriaGaps } from '../services/priaArticleCheck';
 import { seedCropMismatches, type SeedCheck } from '../services/seedCropCheck';
 import { Alert, Button, CheckboxField, FilterClear, FilterSelect, Input, NumberInput, cn, type FilterSelectOption } from './ui';
 import { usePriaClassifier } from './pria/usePriaClassifier';
@@ -89,7 +90,7 @@ export const rowToPlanLine = (r: PriaRow): FieldWorkPlanLine | null =>
   } : null;
 
 // Materjali N/P/K sisalduse (%) järgi rea N/P/K kg/ha; ainult massiühikus materjalil, mille sisaldus on teada
-const npkFor = (m: Article | undefined, ratePerHa: string): Partial<PriaRow> => {
+export const npkFor = (m: Article | undefined, ratePerHa: string): Partial<PriaRow> => {
   if (!m || (m.nPct == null && m.pPct == null && m.kPct == null)) return {};
   const rate = parseNum(ratePerHa);
   const kgHa = rate == null ? null : convertQty(rate, m.unit, 'kg');
@@ -97,12 +98,15 @@ const npkFor = (m: Article | undefined, ratePerHa: string): Partial<PriaRow> => 
   return { nKgHa: part(m.nPct), pKgHa: part(m.pPct), kKgHa: part(m.kPct) };
 };
 
-const registersFor = (activity: string): readonly string[] =>
-  activity === PRIA_ACTIVITY.SOWING ? SEED_REGISTERS
-    : activity === PRIA_ACTIVITY.FERTILIZING ? FERTILIZER_REGISTERS
-    : activity === PRIA_ACTIVITY.LIMING ? LIMING_REGISTERS
-    : activity === PRIA_ACTIVITY.PLANT_PROTECTION ? PLANT_PROTECTION_REGISTERS
-    : [];
+// Uue seemnerea sertifikaadi algväärtus: artikli priaSpec, kui see on sertifikaadi loendis
+export const defaultCertificate = (spec: string | null | undefined, codes: readonly string[]): string =>
+  spec && codes.includes(spec) ? spec : '';
+
+// N/P/K kg/ha lugemiseks ('–' kui artiklil sisaldust pole)
+export const npkText = (m: Article | undefined, ratePerHa: string): { n: string; p: string; k: string } => {
+  const v = npkFor(m, ratePerHa);
+  return { n: v.nKgHa || '–', p: v.pKgHa || '–', k: v.kKgHa || '–' };
+};
 
 interface PriaLinesEditorProps {
   activity: string;
@@ -112,7 +116,7 @@ interface PriaLinesEditorProps {
   areaHa: number;
   showTotals: boolean; // „Kokku“ veerg (kandel kogus kokku, plaanil ainult norm)
   mode: 'plan' | 'entry'; // plaan: ainult toode ja kogus; kanne: PRIA väljad, külvirea sertifikaat jm
-  onOpenArticle?: (articleId: string) => void; // reserv (kande vorm avab artikli)
+  onOpenArticle?: (articleId: string) => void; // kandel: „Ava artikkel“ PRIA puuduste hoiatusel
   seedCheck?: SeedCheck; // külvil: hoiatus, kui seemne sort on teise kultuuri oma
   // Kandel: laod rea laovalikuks (veerg ainult siis, kui ladu on rohkem kui üks) ja uue rea vaikimisi ladu
   warehouses?: { id: string; name: string; isActive: boolean }[];
@@ -126,11 +130,12 @@ const optionsOf = (empty: string, values: readonly string[], current: string): F
   ...(current && !values.includes(current) ? [{ value: current, label: current }] : [])
 ];
 
-export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows, onChange, articles, areaHa, showTotals, mode, seedCheck, warehouses, defaultWarehouseId }) => {
+export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows, onChange, articles, areaHa, showTotals, mode, seedCheck, warehouses, defaultWarehouseId, onOpenArticle }) => {
   const isEntry = mode === 'entry';
   const showWarehouse = isEntry && !!warehouses && warehouses.length > 1;
   const seedFields = activity === PRIA_ACTIVITY.SOWING && isEntry; // seemne sertifikaat jm ainult kandel
   const certificates = usePriaClassifier(seedFields ? 'SERTIFIKAAT' : '');
+  const certificateCodes = certificates.length > 0 ? certificates.map((c) => c.code) : SEED_CATEGORIES;
   const certificateOptions = (current: string): FilterSelectOption[] => {
     const base = certificates.length > 0 ? certificates.map((c) => ({ value: c.code, label: c.name })) : SEED_CATEGORIES.map((c) => ({ value: c, label: c }));
     return [{ value: '', label: '–' }, ...base, ...(current && !base.some((o) => o.value === current) ? [{ value: current, label: current }] : [])];
@@ -141,30 +146,21 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
   const options = articles.filter((m) => (matchesPriaKind(m.category, kind) && m.isActive) || rows.some((r) => r.articleId === m.id));
   const isSeed = activity === PRIA_ACTIVITY.SOWING;
   const isFert = isEntry && (activity === PRIA_ACTIVITY.FERTILIZING || activity === PRIA_ACTIVITY.LIMING);
-  const isTkv = activity === PRIA_ACTIVITY.PLANT_PROTECTION;
   const set = (i: number, patch: Partial<PriaRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const articleOf = (r: PriaRow) => articles.find((m) => m.id === r.articleId);
-  const npk = (m: Article | undefined, rate: string) => (isEntry ? npkFor(m, rate) : {});
-  const setRate = (i: number, v: string) => set(i, { ratePerHa: v, total: fmt(totalFromRate(parseNum(v), areaHa)), ...npk(articleOf(rows[i]), v) });
+  const setRate = (i: number, v: string) => set(i, { ratePerHa: v, total: fmt(totalFromRate(parseNum(v), areaHa)) });
   const setTotal = (i: number, v: string) => {
-    const ratePerHa = fmt(rateFromTotal(parseNum(v), areaHa));
-    set(i, { total: v, ratePerHa, ...npk(articleOf(rows[i]), ratePerHa) });
+    set(i, { total: v, ratePerHa: fmt(rateFromTotal(parseNum(v), areaHa)) });
   };
   // Materjali valimisel tulevad PRIA väljad kulumaterjalide registrist; registris täitmata väli jääb reale alles
   const pickArticle = (i: number, id: string) => {
     const m = articles.find((x) => x.id === id);
     if (!m) return set(i, { articleId: '', label: '' });
     const r = rows[i];
-    // Plaanis PRIA välju ei kopeerita (server tuletab need artiklist)
+    // PRIA andmed tulevad artiklilt (server tuletab need); reale jääb ainult sertifikaadi algväärtus
     set(i, {
       articleId: m.id, label: m.name, unit: m.unit,
-      ...(isEntry ? {
-        priaRegister: m.priaRegister || r.priaRegister,
-        priaKind: m.priaKind || r.priaKind,
-        priaSpec: m.priaSpec || r.priaSpec,
-        activeIngredient: m.activeIngredient || r.activeIngredient,
-        ...npkFor(m, r.ratePerHa)
-      } : {}),
+      ...(seedFields && !r.seedCertificate ? { seedCertificate: defaultCertificate(m.priaSpec, certificateCodes) } : {}),
       // Materjali vaikimisi ladu (kui see on valitav), muidu rea senine ladu
       ...(showWarehouse && m.defaultWarehouseId && warehouses!.some((w) => w.id === m.defaultWarehouseId && w.isActive)
         ? { warehouseId: m.defaultWarehouseId } : {})
@@ -173,12 +169,8 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
 
   // Veerud tegevuse järgi; päis ja read kasutavad sama ruudustikku, et kõik oleks ühel real
   const columns: { label: string; width: string; num?: boolean }[] = [
-    ...(isEntry ? [{ label: 'Register/materjal', width: 'minmax(130px, 1.2fr)' }] : []),
     { label: isSeed ? 'Sort' : 'Toode', width: 'minmax(130px, 1.4fr)' },
-    ...(isEntry ? [{ label: isSeed ? 'Liik' : isTkv ? 'Liik' : 'Väetise liik', width: 'minmax(110px, 1fr)' }] : []),
-    ...(isEntry && isSeed ? [{ label: 'Kategooria', width: '90px' }] : []),
     ...(seedFields ? [{ label: 'Sertifikaat', width: 'minmax(100px, 0.8fr)' }] : []),
-    ...(isEntry && isTkv ? [{ label: 'Toimeaine', width: 'minmax(110px, 1fr)' }] : []),
     ...(showWarehouse ? [{ label: 'Ladu', width: 'minmax(100px, 0.9fr)' }] : []),
     { label: 'Kogus/ha', width: '84px', num: true },
     ...(showTotals ? [{ label: 'Kokku', width: '92px', num: true }] : []),
@@ -208,43 +200,49 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
       {rows.map((r, i) => (
         <React.Fragment key={i}>
         <div className={PRIA_GRID} style={grid}>
-          {isEntry && (
-            <FilterSelect fill size="sm" ariaLabel="Register/materjal" value={r.priaRegister} onChange={(v) => set(i, { priaRegister: v })}
-              options={optionsOf('– vali –', registersFor(activity), r.priaRegister)} />
-          )}
           <div className="flex min-w-0 flex-col">
             <FilterSelect fill size="sm" ariaLabel={isSeed ? 'Sort' : 'Toode'} value={r.articleId} onChange={(v) => pickArticle(i, v)}
               options={[{ value: '', label: r.label && !r.articleId ? r.label : '– Kulumaterjalidest –' }, ...options.map((m) => ({ value: m.id, label: m.name }))]} />
           </div>
-          {isEntry && <Input size="sm" aria-label="Liik" placeholder={isSeed ? 'nt Suvinisu' : isTkv ? 'nt Herbitsiid' : 'nt NPK väetis'} value={r.priaKind} onChange={(e) => set(i, { priaKind: e.target.value })} />}
-          {isEntry && isSeed && (
-            <FilterSelect fill size="sm" ariaLabel="Seemne kategooria" value={r.priaSpec} onChange={(v) => set(i, { priaSpec: v })}
-              options={optionsOf('–', SEED_CATEGORIES, r.priaSpec)} />
-          )}
           {seedFields && (
             <FilterClear fill active={!!r.seedCertificate} onClear={() => set(i, { seedCertificate: '' })}>
               <FilterSelect fill size="sm" ariaLabel="Seemne sertifikaat" value={r.seedCertificate} onChange={(v) => set(i, { seedCertificate: v })}
                 options={certificateOptions(r.seedCertificate)} />
             </FilterClear>
           )}
-          {isEntry && isTkv && <Input size="sm" aria-label="Toimeaine" value={r.activeIngredient} onChange={(e) => set(i, { activeIngredient: e.target.value })} />}
           {showWarehouse && (
             <FilterSelect fill size="sm" ariaLabel="Ladu" value={r.warehouseId} defaultValue={defaultWarehouseId} onChange={(v) => set(i, { warehouseId: v })}
               options={warehouseOptions(r.warehouseId)} />
           )}
           <NumberInput size="sm" decimals={3} aria-label="Kogus ha kohta" placeholder={`${r.unit}/ha`} value={numValue(r.ratePerHa)} onChange={(n) => setRate(i, numText(n))} />
           {showTotals && <NumberInput size="sm" decimals={3} aria-label="Kogus kokku" placeholder={r.unit} value={numValue(r.total)} onChange={(n) => setTotal(i, numText(n))} />}
-          {isFert && (
-            <>
-              <NumberInput size="sm" decimals={3} aria-label="N kg/ha" value={numValue(r.nKgHa)} onChange={(n) => set(i, { nKgHa: numText(n) })} />
-              <NumberInput size="sm" decimals={3} aria-label="P kg/ha" value={numValue(r.pKgHa)} onChange={(n) => set(i, { pKgHa: numText(n) })} />
-              <NumberInput size="sm" decimals={3} aria-label="K kg/ha" value={numValue(r.kKgHa)} onChange={(n) => set(i, { kKgHa: numText(n) })} />
-            </>
-          )}
+          {isFert && (() => {
+            const t = npkText(articleOf(r), r.ratePerHa);
+            return (
+              <>
+                <span className="num text-sm leading-natural" aria-label="N kg/ha">{t.n}</span>
+                <span className="num text-sm leading-natural" aria-label="P kg/ha">{t.p}</span>
+                <span className="num text-sm leading-natural" aria-label="K kg/ha">{t.k}</span>
+              </>
+            );
+          })()}
           <Button type="button" variant="danger-ghost" size="icon-sm" title="Eemalda rida" aria-label="Eemalda rida" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             <Trash2 size={14} />
           </Button>
         </div>
+        {isEntry && r.articleId && (() => {
+          const art = articleOf(r);
+          const gaps = art ? articlePriaGaps(activity, art) : [];
+          return gaps.length > 0 ? (
+            <Alert tone="warning" role="alert">
+              <AlertTriangle size={14} />
+              <span className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                <span>{gaps.join('. ')}</span>
+                {onOpenArticle && <Button type="button" variant="ghost" size="sm" onClick={() => onOpenArticle(r.articleId)}>Ava artikkel</Button>}
+              </span>
+            </Alert>
+          ) : null;
+        })()}
         {seedFields && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 pl-0.5">
             <CheckboxField checked={r.treated} onCheckedChange={(v) => set(i, { treated: v === true })} label="Puhitud" />

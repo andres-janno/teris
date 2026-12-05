@@ -1410,6 +1410,8 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
             articles={articles}
             telemetryEnabled={telemetryEnabled}
             seedCheck={seedCheck}
+            canManageFinance={canManageFinance}
+            onArticlesChanged={() => { void api.getArticles().then(setArticles).catch((err) => alertDialog(errorText(err))); }}
             onClose={() => setEntryDialog(null)}
             onSaved={() => {
               setEntryDialog(null);

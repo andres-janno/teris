@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TooltipProvider } from './ui';
 import { PRIA_ACTIVITY } from '../services/pria';
-import { emptyPriaRow, recomputeTotals, recomputeHarvestTotal, PriaLinesEditor } from './PriaLinesEditor';
+import { emptyPriaRow, recomputeTotals, recomputeHarvestTotal, PriaLinesEditor, defaultCertificate, npkText } from './PriaLinesEditor';
 
 describe('recomputeTotals', () => {
   it('arvutab koguse kokku normist uue pindala järgi', () => {
@@ -51,5 +51,18 @@ describe('külvirea PRIA väljad', () => {
     expect(html).toContain('Puhitud');
     expect(html).toContain('Allakülv');
     expect(html).toContain('Seemne sertifikaat');
+  });
+});
+
+describe('defaultCertificate ja npkText', () => {
+  it('sertifikaadi algväärtus on artikli priaSpec ainult loendis olles', () => {
+    expect(defaultCertificate('A', ['A', 'B'])).toBe('A');
+    expect(defaultCertificate('Põhikultuur', ['A', 'B'])).toBe('');
+    expect(defaultCertificate(null, ['A'])).toBe('');
+  });
+  it('N/P/K loetav tekst artikli sisaldusest ja normist', () => {
+    const art = { unit: 'kg', nPct: 20, pPct: null, kPct: 10 } as never;
+    expect(npkText(art, '200')).toEqual({ n: '40', p: '–', k: '20' });
+    expect(npkText(undefined, '200')).toEqual({ n: '–', p: '–', k: '–' });
   });
 });

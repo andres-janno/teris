@@ -13,6 +13,8 @@ import { PRIA_ACTIVITY, FERTILIZING_METHODS } from '../services/pria';
 import { usePriaClassifier } from './pria/usePriaClassifier';
 import { PriaEntryPanel } from './pria/PriaEntryPanel';
 import type { SeedCheck } from '../services/seedCropCheck';
+import { formatDate } from '../services/dateFormat';
+import { ArticleFormDialog } from './ArticleFormDialog';
 
 const timeOptions = (empty: string, times: string[]): FilterSelectOption[] => [{ value: '', label: empty }, ...times.map((t) => ({ value: t, label: t }))];
 import { PriaLinesEditor, HarvestEditor, ObservationsEditor, planLineToRow, rowPria, rowSeed, recomputeTotals, recomputeHarvestTotal, type PriaRow, type HarvestRow } from './PriaLinesEditor';
@@ -42,6 +44,8 @@ interface FieldWorkEntryDialogProps {
   articles: Article[];
   onClose: () => void;
   onSaved: () => void;
+  canManageFinance: boolean; // artikli vorm (hinnaväljad)
+  onArticlesChanged: () => void; // artikli parandamise järel laeb vanem artiklid uuesti
   telemetryEnabled?: boolean; // false: telemeetria moodul pole litsentsis → soovitusi ei küsita
   seedCheck?: SeedCheck; // seemne ja põllu kultuuri võrdlus
 }
@@ -88,6 +92,8 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   articles,
   onClose,
   onSaved,
+  canManageFinance,
+  onArticlesChanged,
   telemetryEnabled = true,
   seedCheck
 }) => {
@@ -182,12 +188,10 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
       const tonnes = entry.harvest?.tonnes ?? entry.harvestTonnes;
       return { ratePerHa: fmt(entry.harvest?.ratePerHa, 3), total: fmt(tonnes, 3), priaKind: entry.harvest?.priaKind ?? '', priaSpec: entry.harvest?.priaSpec ?? '', bunkers: fmt(entry.harvestBunkers) };
     }
-    const plan = work.lines.find((l) => l.kind === 'HARVEST');
-    return recomputeHarvestTotal(
-      { ratePerHa: fmt(plan?.ratePerHa, 3), total: '', priaKind: plan?.priaKind ?? '', priaSpec: plan?.priaSpec ?? '' },
-      0
-    );
+    // Saagi tüübid täidab uuel kandel harvest-defaults (allpool)
+    return { ratePerHa: '', total: '', priaKind: '', priaSpec: '' };
   });
+  const [editArticle, setEditArticle] = useState<Article | null>(null);
   // Koristuskande partii ja tonnide käsitsi sisestus (imporditud kanne on alati käsitsi)
   const [manual, setManual] = useState(imported || (entry?.harvestTonnesManual ?? false));
   const [lotId, setLotId] = useState(entry?.harvestLotId ?? '');
@@ -196,6 +200,16 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
     if (!isHarvest) return;
     api.getOpenHarvestLots(work.fieldSeasonId).then(setOpenLots).catch(() => setOpenLots([]));
   }, [isHarvest, work.fieldSeasonId]);
+  // Uue koristuskande saagi tüübid hooaja vaikeväärtustest (tühja välja täidab, kasutaja muudab vabalt)
+  useEffect(() => {
+    if (!isHarvest || entry) return;
+    let cancelled = false;
+    api.getHarvestDefaults(work.fieldSeasonId).then((d) => {
+      if (cancelled) return;
+      setHarvest((h) => ({ ...h, priaSpec: h.priaSpec || d.priaSpec || '', priaKind: h.priaKind || d.priaKind || '' }));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [isHarvest, entry, work.fieldSeasonId]);
   const [observations, setObservations] = useState<WorkEntryObservation[]>(entry?.observations ?? []);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [warehouseId, setWarehouseId] = useState<string>(entry?.warehouseId ?? '');
@@ -449,6 +463,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   };
 
   return (
+    <>
     <Dialog open onOpenChange={(open) => { if (!open) void requestClose(); }}>
       <DialogContent size="xl" dismissible={!busy}>
         <DialogForm onSubmit={save}>
@@ -550,9 +565,15 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
             )}
 
             <div className={cn(workFormGridClass, GRID_TOP)}>
-              <Field label="Kuupäev *" htmlFor="we-date">
-                <DateInput id="we-date" value={date} onChange={setDate} />
-              </Field>
+              {entry?.dateTo && entry.dateTo !== entry.date ? (
+                <Field label="Kuupäev">
+                  <span className="text-sm leading-natural">{formatDate(entry.date)} – {formatDate(entry.dateTo)} (PRIA-st)</span>
+                </Field>
+              ) : (
+                <Field label="Kuupäev *" htmlFor="we-date">
+                  <DateInput id="we-date" value={date} onChange={setDate} />
+                </Field>
+              )}
               {activity === PRIA_ACTIVITY.FERTILIZING && (
                 <Field label="Väetamisviis" htmlFor="we-method">
                   <FilterClear fill active={!!method} onClear={() => setMethod('')}>
@@ -745,6 +766,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               <section className={workFormSectionClass}>
                 <h4>Materjalid</h4>
                 <PriaLinesEditor activity={activity} rows={rows} onChange={setRows} articles={articles} areaHa={areaNum} showTotals mode="entry" seedCheck={seedCheck}
+                  onOpenArticle={(id) => setEditArticle(articles.find((a) => a.id === id) ?? null)}
                   warehouses={warehouses} defaultWarehouseId={defaultWarehouseId} />
               </section>
             )}
@@ -818,5 +840,10 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
         </DialogForm>
       </DialogContent>
     </Dialog>
+    {editArticle && (
+      <ArticleFormDialog initial={editArticle} canManageFinance={canManageFinance} onClose={() => setEditArticle(null)}
+        onSaved={() => { setEditArticle(null); onArticlesChanged(); }} />
+    )}
+    </>
   );
 };
