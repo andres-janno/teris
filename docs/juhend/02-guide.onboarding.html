@@ -85,7 +85,8 @@
 
 <h3>5. Impordi mullaproovid (valikuline)</h3>
 <p><strong>Miks nüüd:</strong> mullaproovid on lisainfo ja teised sammud neist ei sõltu. Proove näeb põldude juures, nii et põllud peavad olemas olema (samm 2).</p>
-<p><strong>Valmista ette:</strong> laadi Mullaportaalist alla mullaproovide fail.</p>
+<p><strong>Valmista ette:</strong> Teris loeb kahte liiki faile. PMK proovid (riiklik mullaseire) tood Mullaportaalist ZIP-failina. Yara (Kevili kaudu tellitud) analüüsid tood labori CSV-failina, mille saad laborilt koos PDF-aruandega.</p>
+<p>PMK fail Mullaportaalist:</p>
 <ol>
 <li>Logi sisse aadressil https://portaal.agri.ee/ ja vali esindatav ettevõte.</li>
 <li>Vali vasakult <strong>Maaelu Teadmuskeskus → Mullaportaal</strong>.</li>
@@ -97,15 +98,21 @@
 <ol>
 <li>Ava menüüst <strong>Põllud</strong>.</li>
 <li>Vajuta <strong>Impordi mullaproovid</strong>.</li>
-<li>Lohista ZIP aknasse või vali fail.</li>
-<li>Vaata eelvaadet: proovide arv ja mitu erinevat massiivi.</li>
+<li>Lohista ZIP- või CSV-fail aknasse või vali see arvutist.</li>
+<li>Vaata eelvaadet: mitu proovi leiti ja millise põllu juurde need lähevad. Kui failis on põllu number, mida Terises pole, näitab aken hoiatust. Need proovid imporditakse ikkagi, aga põllu aknas näed neid alles siis, kui selline põld on olemas.</li>
 <li>Vajuta <strong>Lisa N mullaproovi</strong>.</li>
 </ol>
-<p><strong>Hea teada:</strong> proovi number on kordumatu. Sama numbriga proovi uuesti importides see uuendatakse, mitte ei lisata topelt. Teris näitab proove kahel viisil:</p>
+<p><strong>Hea teada:</strong> proovi number on kordumatu. Sama numbriga proovi uuesti importides see uuendatakse, mitte ei lisata topelt. Kui oled proovi asukoha vahepeal ise joonistanud, kordusimport seda üle ei kirjuta. Teris näitab proove kahel viisil:</p>
 <ul>
 <li><strong>Kaardil</strong> värvitakse põllud massiivi järgi: iga massiivi viimase proovivõtu aasta keskmine. Kui ühes massiivis on mitu põldu, saavad need sama värvi.</li>
-<li><strong>Põllu aknas</strong> näidatakse ainult neid proove, mille punkt jääb selle põllu piiresse. Arvesse lähevad valitud aasta ja sellele eelnenud 6 aasta proovid.</li>
+<li><strong>Põllu aknas</strong> näidatakse neid proove, mille asukoht jääb selle põllu piiresse. Proov, millel asukohta pole, näidatakse failis oleva põllu numbri järgi. Arvesse lähevad valitud aasta ja sellele eelnenud 6 aasta proovid.</li>
 </ul>
+<p><strong>Yara proovid:</strong> CSV-failis pole proovi asukohta, labori hinnangut ega proovivõtu kuupäeva. Need lisad nii:</p>
+<ol>
+<li>Ava põld (<strong>Põllud</strong> vaates muutmise nupp) ja jaotises <strong>Mullaproovid</strong> klõpsa aasta real, et näha üksikuid proove. Ava proov.</li>
+<li>Lisa proovi aknas jaotisesse <strong>Manused (labori PDF, pildid)</strong> labori PDF-aruanne. Teris loeb PDF-ist labori hinnangud (näiteks madal, optimaalne või kõrge) ja proovivõtu kuupäeva. Kui ühes PDF-is on mitu proovi, täidetakse need kõik, ükskõik millise proovi juurde PDF lisati.</li>
+<li>Asukoha lisamiseks vajuta <strong>Joonista asukoht</strong>. Kaardil klõpsa üks kord, kui proov võeti ühest punktist, või mitu korda järjest, kui proov võeti mööda põldu kõndides (joon). Vigase punkti eemaldab <strong>Võta tagasi</strong>. Lõpuks vajuta <strong>Valmis</strong>. Teris hoiatab, kui joon läheb põllust välja.</li>
+</ol>
 <p><strong>Kontrolli:</strong> lülita kaardil sisse mullaproovide kiht ja vali näitaja (pH, fosfor, kaalium jne). Ava mõni põld ja vaata mullaproovide jaotist. Rohkem: <a href="#guide.fields">Põllud</a>.</p>
 
 <h3>6. Vaata üle kultuurid ja sordid</h3>

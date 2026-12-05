@@ -128,9 +128,9 @@ export async function restoreHelpVersion(key: string, id: number, pu: { id: stri
 }
 
 /** Kas juhend on tühi (puudub või pole nähtavat teksti). Mustandite laadimine kontrollib seda enne kirjutamist. */
-export async function isHelpEmpty(key: string): Promise<boolean> {
-  const row = await authDb().helpArticle.findUnique({ where: { key }, select: { html: true } });
-  return !row || isBlankHelp(row.html);
+export async function isHelpEmpty(key: string, draftAuthor: string | null = null, html?: string): Promise<boolean> {
+  const row = await authDb().helpArticle.findUnique({ where: { key }, select: { html: true, updatedBy: true } });
+  return !row || isBlankHelp(row.html) || (!!draftAuthor && row.updatedBy === draftAuthor && row.html !== html);
 }
 
 /** Seotud peatüki viide mustandi laadijale: peab olema kehtiv ja ainult kohtjuhendil (viga on koodiviga, seega viskab). */
@@ -140,13 +140,14 @@ function assertDraftLink(key: string, link: string): void {
 
 /**
  * Kirjutab ainult siis, kui juhend on tühi; olemasolevat teksti ei puudutata. Tagastab, kas kirjutas.
- * `guideLink` (kohtjuhendile) pannakse ainult siis, kui tühjal real pole oma linki (olemasolev link jääb).
+ * `draftAuthor` antud: kirjutab ka teksti peale, mille viimane muutja on see autor (mustand, mida keegi pole adminis
+ * muutnud); sama tekst jäetakse kirjutamata. `guideLink` (kohtjuhendile) pannakse ainult siis, kui real pole oma linki.
  */
-export async function writeHelpIfEmpty(key: string, html: string, author: string, guideLink: string | null = null): Promise<boolean> {
+export async function writeHelpIfEmpty(key: string, html: string, author: string, guideLink: string | null = null, draftAuthor: string | null = null): Promise<boolean> {
   if (guideLink) assertDraftLink(key, guideLink);
   return authDb().$transaction(async (tx) => {
     const row = await lockRow(tx, key);
-    if (row && !isBlankHelp(row.html)) return false;
+    if (row && !isBlankHelp(row.html) && !(draftAuthor && row.updatedBy === draftAuthor && row.html !== html)) return false;
     const link = row?.guide_link ?? guideLink;
     if (row) {
       // rida on lukus: samaaegne salvestus ootab ja näeb meie tulemust, meie ei kirjuta kellegi teksti peale
@@ -162,8 +163,8 @@ export async function writeHelpIfEmpty(key: string, html: string, author: string
 }
 
 /** Loeb rea ja lukustab selle tehingu lõpuni (SELECT … FOR UPDATE); puuduva rea korral null. */
-async function lockRow(tx: Tx, key: string): Promise<{ html: string; guide_link: string | null } | null> {
-  const rows = await tx.$queryRaw<{ html: string; guide_link: string | null }[]>`SELECT html, guide_link FROM help_articles WHERE key = ${key} FOR UPDATE`;
+async function lockRow(tx: Tx, key: string): Promise<{ html: string; guide_link: string | null; updatedBy: string | null } | null> {
+  const rows = await tx.$queryRaw<{ html: string; guide_link: string | null; updatedBy: string | null }[]>`SELECT html, guide_link, "updatedBy" FROM help_articles WHERE key = ${key} FOR UPDATE`;
   return rows[0] ?? null;
 }
 

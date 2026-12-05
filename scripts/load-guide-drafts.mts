@@ -4,6 +4,7 @@
 // autoriga „mustand“. Live'is käivitatakse alles kasutaja „jah“ järel. Kasutus (serveris):
 //   npx tsx scripts/load-guide-drafts.mts --dry-run          # ainult näitab, mida kirjutaks
 //   npx tsx scripts/load-guide-drafts.mts [kaust]            # kirjutab (vaikimisi docs/juhend)
+//   … --update-drafts   # kirjutab üle ka teksti, mille viimane muutja on „mustand“ (adminis muutmata); käsitsi muudetu jääb
 import 'dotenv/config';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ import { authDb } from '../src/server/db.ts';
 const AUTHOR = 'mustand';
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
+const draftAuthor = args.includes('--update-drafts') ? AUTHOR : null;
 const dir = args.find((a) => !a.startsWith('--')) ?? 'docs/juhend';
 
 const read = (d: string) =>
@@ -25,8 +27,8 @@ const read = (d: string) =>
     : [];
 
 const store: DraftStore = {
-  isEmpty: isHelpEmpty,
-  writeIfEmpty: (key, html, guideLink) => writeHelpIfEmpty(key, html, AUTHOR, guideLink ?? null),
+  isEmpty: (key, html) => isHelpEmpty(key, draftAuthor, html),
+  writeIfEmpty: (key, html, guideLink) => writeHelpIfEmpty(key, html, AUTHOR, guideLink ?? null, draftAuthor),
   canSetLink: canSetGuideLink,
   setLinkIfEmpty: (key, link) => setGuideLinkIfEmpty(key, link, AUTHOR)
 };

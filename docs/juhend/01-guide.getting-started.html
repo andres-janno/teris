@@ -30,8 +30,7 @@
 <p><strong>Hea teada:</strong> pärast muutmist tuleb teistes seadmetes uuesti sisse logida. Kui admin on sulle andnud ajutise parooli, avab Teris pärast sisselogimist akna <strong>Määra uus parool</strong>. Sellest ei pääse mööda, enne kui oled uue parooli pannud (või vajutanud <strong>Logi välja</strong>).</p>
 
 <h3>Kuidas ekraan on üles ehitatud</h3>
-<p>Päis on ekraani ülaservas, ja see on igas vaates sama. Vasakul on logo, keskel peamenüü, paremal operaatori valik, kasutajamenüü ja väljalogimise nupp. Logole klõpsates jõuad tagasi kaardile.</p>
-<!-- KONTROLLI: Juhend-nuppu päises praegu ei ole (src/components/Header.tsx). Kirjeldatud nii, nagu spec seda plaanib. -->
+<p>Päis on ekraani ülaservas, ja see on igas vaates sama. Vasakul on logo, keskel peamenüü, paremal operaatori valik, kasutajamenüü ja väljalogimise nupp. Telefonis ja tahvlis on paremal ka kaameranupp <strong>Pildista</strong> (vaata allpool). Logole klõpsates jõuad tagasi kaardile.</p>
 <p>Peamenüü kirjed ja see, milleks need on:</p>
 <ul>
 <li><a href="#guide.map"><strong>Kaart</strong></a>: põllud kaardil, kihid, satelliit ja sõidud.</li>
@@ -62,10 +61,13 @@
 <p>Päises paremal on sinu nimi. Sellele klõpsates avaneb menüü. Üleval näed oma nime, kasutajanime ja ettevõtet. Menüüs on:</p>
 <ul>
 <li><strong>Muuda parooli</strong>.</li>
+<li><strong>PRIA isikukood</strong>: sinu isikukood PRIA-sse saatmiseks. Kirje on menüüs ainult siis, kui ettevõttel on PRIA-sse saatmine sisse lülitatud (<a href="#guide.pria">PRIA</a>).</li>
 <li><strong>AI ühendus</strong>: Terise andmete ühendamine AI-abilisega (<a href="#guide.settings">Kasutajad ja seaded</a>).</li>
 <li><strong>Kasutajad</strong>: kasutajate lisamine ja kutsumine. Näeb ainult admin.</li>
 <li><strong>Ilmaandmete ühendus</strong>: ainult admin ja ainult ilmamooduliga ettevõttel.</li>
 <li><strong>Tume režiim</strong> või <strong>Hele režiim</strong>: vahetab teemat (vaata allpool).</li>
+<li><strong>Uuendused</strong>: mis Terises on vahepeal lisandunud või parandatud. Kui on uuendusi, mida sa pole veel vaadanud, on sinu nime ikoonil ja menüükirjel väike täpp.</li>
+<li><strong>Juhend</strong>: avab selle juhendi (vaata allpool).</li>
 </ul>
 <p>Menüü all on rakenduse versioon, autoriõigus ja andmebaasiühenduse märk. Menüü kõrval on eraldi nupp <strong>Logi välja</strong>.</p>
 
@@ -103,19 +105,30 @@
 <p>Terisel on kaks välimust. Vaheta neid kasutajamenüüst: <strong>Tume režiim</strong> lülitab tumeda sisse, <strong>Hele režiim</strong> tagasi heledale. Teris jätab valiku sinu brauserisse meelde. Teises arvutis või brauseris tuleb valik uuesti teha.</p>
 
 <h3>Kitsas ekraan ja telefon</h3>
-<p>Kui ekraani laius on alla 1280 piksli, muutub Terise logo väikeseks ikooniks. Täislogo koos nimega on näha laiemal ekraanil.</p>
-<p>Kui laius on alla 1656 piksli, peidab Teris päises operaatori nupu ja kasutajamenüü nupu teksti ning näitab ainult ikooni. Nupud töötavad sama moodi: vajuta ikooni ja menüü avaneb. Vahepeal näed operaatori ikoonil väikest täppi, kui mõni operaator on valitud.</p>
-<p>Peamenüü jääb alles. Kui kõik kirjed ei mahu ära, saad menüüd külgsuunas kerida. Kirjete tekst ei kao.</p>
-<!-- KONTROLLI: Päise murdepunktid koodis: logo xl (Tailwind xl = 1280px), nupud max-[1656px]. Telefonile eraldi menüüd (hamburger) ei leidnud; kas vaated ise on telefonis kasutatavad (tabelid, kaart), vaata ekraanipiltidelt. -->
+<p>Mida kitsam on ekraan, seda kokkusurutumalt näitab Teris päist. Kõik nupud töötavad endiselt samamoodi.</p>
+<ul>
+<li>Keskmise laiusega ekraanil (näiteks sülearvutis) jääb operaatori nupust ja kasutajamenüüst alles ainult ikoon. Kui mõni operaator on valitud, on operaatori ikoonil väike täpp. Veidi kitsamal ekraanil kaovad ka peamenüü kirjete ikoonid ja jääb ainult tekst ning Terise logo muutub väikeseks ikooniks.</li>
+<li>Tahvlis ja telefonis on peamenüü asemel üks nupp, millel on avatud vaate nimi, näiteks <strong>Põllud</strong>. Vajuta sellele ja avaneb kõigi vaadete loend. Vali sealt vaade, kuhu minna.</li>
+</ul>
+
+<h3>Kuidas pildistada telefoniga</h3>
+<p>Põllul olles saad pildi teha ja selle kohe õigesse kohta panna. Nupp <strong>Pildista</strong> (kaamera ikoon) on päises ainult puuteekraaniga seadmes: telefonis ja tahvlis.</p>
+<ol>
+<li>Vajuta päises kaamera ikooni. Avaneb telefoni kaamera.</li>
+<li>Tee pilt. Teris küsib: <strong>Kuhu pilt lisada?</strong></li>
+<li>Vali <strong>Seire</strong>, kui pilt on põllu kohta, ja vali <strong>Põld</strong>. Vali <strong>Tehnika</strong>, kui pilt on masina või haakeriista kohta, ja vali see loendist.</li>
+<li>Soovi korral kirjuta <strong>Kirjeldus</strong>.</li>
+<li>Vajuta <strong>Salvesta</strong>. Kui tahad samale põllule või masinale veel pilte teha, vajuta <strong>Salvesta ja pildista veel</strong>. Kaamera avaneb uuesti ja sihtkoht jääb meelde. Kui kaamera ise ei avane, vajuta alla ilmunud ribal <strong>Pildista järgmine</strong>. Lõpetamiseks vajuta riba ristile.</li>
+</ol>
+<p><strong>Hea teada:</strong> põldude loendis on jooksva aasta põllud, olenemata sellest, mis aasta on valitud. Pildid näed hiljem põllu, masina või haakeriista juures ja kaardil kihis <strong>Pildipank</strong> (<a href="#guide.map">Kaart</a>).</p>
 
 <h3>Juhend ja „?“-ikoonid</h3>
 <p>Selles juhendis ei pea sa otsima. Terises on kaks lühiteed.</p>
 <ul>
-<li><strong>Juhend</strong>: päises, kasutajamenüü kõrval on nupp <strong>Juhend</strong> raamatu ikooniga. See avab täisekraani vaate, kus vasakul on peatükkide loend ja paremal tekst. Ülal saab otsida kõigi peatükkide seast. Kitsal ekraanil on loend rippmenüüna.</li>
+<li><strong>Juhend</strong>: ava kasutajamenüü (sinu nimi paremal ülal) ja vali <strong>Juhend</strong>. See avab täisekraani vaate, kus vasakul on peatükkide loend ja paremal tekst. Ülal saab otsida kõigi peatükkide seast. Kitsal ekraanil on loend rippmenüüna.</li>
 <li><strong>„?“-ikoon</strong>: vaate pealkirja kõrval on väike „?“. Vajuta sellele ja avaneb lühike selgitus. Seal on link <strong>Loe juhendist →</strong>, mis viib vastavasse peatükki.</li>
 </ul>
 <p><strong>Hea teada:</strong> peatükid „GPS-seadmed ja sõidud“ ja „Ilm“ on loendis ainult siis, kui ettevõttel on vastav moodul. Peatükk, mille tekst pole veel valmis, ütleb „Juhend on koostamisel“.</p>
-<!-- KONTROLLI: Juhendi nupp ja „Loe juhendist →“ link on plaanis, aga koodis veel puuduvad (Header.tsx ei sisalda Juhend-nuppu, HelpHint on praegu ainult 4 kohas Põllud ja Külvikord vaates import- ja eksportnuppude juures). Enne avaldamist kontrolli, et nupu ja lingi sõnastus ühtib rakendusega. -->
 
 <h3>Rollid: mida kes näeb</h3>
 <ul>
@@ -140,4 +153,4 @@
 </ul>
 
 <h3>Järgmised sammud</h3>
-<p>Kui hakkad Terist nullist kasutusele võtma, mine peatükki <a href="#guide.onboarding">Juurutamine</a>. Seal on sammud järjekorras: kasutajad, põllud, kultuurid, külvikord, laod ja masinad.</p>
+<p>Kui hakkad Terist nullist kasutusele võtma, mine peatükki <a href="#guide.onboarding">Juurutamine</a>. Seal on sammud õiges järjekorras: põllud ja põlluraamatud PRIA-st, laoseisu algsaldod, kultuurid, külvikord, omand ja rent, masinad ja lõpuks kasutajate kutsumine.</p>

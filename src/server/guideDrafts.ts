@@ -6,7 +6,8 @@ import { HELP_MAX_LENGTH, HELP_SPOTS, isHelpKey, type HelpKey } from '../help/he
 import { isBlankHelp } from './helpArticles.ts';
 
 export interface DraftStore {
-  isEmpty(key: string): Promise<boolean>;
+  /** Kas laadija võib kirjutada (`html` antud: sama tekst loetakse mittetühjaks) */
+  isEmpty(key: string, html?: string): Promise<boolean>;
   /** Kirjutab ainult tühja kohta (+ `guideLink` kohtjuhendile, kui real pole oma linki) ja teeb versioonirea; tagastab, kas kirjutas */
   writeIfEmpty(key: string, html: string, guideLink?: string | null): Promise<boolean>;
   /** Kas kohtjuhendil on tekst, aga link puudub */
@@ -53,7 +54,7 @@ export async function loadDrafts(files: DraftFile[], store: DraftStore, dryRun =
     const { key } = parsed;
     if (isBlankHelp(f.html)) out.push({ file: f.name, key, status: 'skipped-blank' });
     else if (f.html.length > GUIDE_MAX_LENGTH) out.push({ file: f.name, key, status: 'too-long' });
-    else if (dryRun) out.push({ file: f.name, key, status: (await store.isEmpty(key)) ? 'would-write' : 'skipped-existing' });
+    else if (dryRun) out.push({ file: f.name, key, status: (await store.isEmpty(key, f.html)) ? 'would-write' : 'skipped-existing' });
     else out.push({ file: f.name, key, status: (await store.writeIfEmpty(key, f.html)) ? 'written' : 'skipped-existing' });
   }
   return out;
@@ -71,7 +72,7 @@ export async function loadSpotDrafts(files: DraftFile[], store: DraftStore, dryR
     const { key } = parsed;
     if (isBlankHelp(f.html)) out.push({ file: f.name, key, status: 'skipped-blank' });
     else if (f.html.length > HELP_MAX_LENGTH) out.push({ file: f.name, key, status: 'too-long' });
-    else if (dryRun) out.push({ file: f.name, key, status: (await store.isEmpty(key)) ? 'would-write' : 'skipped-existing' });
+    else if (dryRun) out.push({ file: f.name, key, status: (await store.isEmpty(key, f.html)) ? 'would-write' : 'skipped-existing' });
     else out.push({ file: f.name, key, status: (await store.writeIfEmpty(key, f.html, spots[key]?.guideLink ?? null)) ? 'written' : 'skipped-existing' });
   }
   return out;

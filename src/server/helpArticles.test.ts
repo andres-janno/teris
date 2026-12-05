@@ -314,6 +314,23 @@ describe('writeHelpIfEmpty (mustandite laadimise alus)', () => {
     expect((await authDb().helpArticle.findUnique({ where: { key: LOADER_KEY } }))?.html).toBe('<p>uus</p>');
   });
 
+  it('draftAuthor: kirjutab üle ainult mustandi autori teksti, mitte käsitsi muudetut ega sama teksti', async () => {
+    const key = `${LOADER_KEY}-upd`;
+    try {
+      expect(await writeHelpIfEmpty(key, '<p>v1</p>', LOADER_AUTHOR)).toBe(true);
+      expect(await writeHelpIfEmpty(key, '<p>v2</p>', LOADER_AUTHOR)).toBe(false); // ilma lipuita ei puuduta
+      expect(await writeHelpIfEmpty(key, '<p>v2</p>', LOADER_AUTHOR, null, LOADER_AUTHOR)).toBe(true);
+      expect(await writeHelpIfEmpty(key, '<p>v2</p>', LOADER_AUTHOR, null, LOADER_AUTHOR)).toBe(false); // sama tekst
+      expect(await authDb().helpArticleVersion.count({ where: { key } })).toBe(2);
+      await authDb().helpArticle.update({ where: { key }, data: { html: '<p>käsitsi</p>', updatedBy: 'admin' } });
+      expect(await writeHelpIfEmpty(key, '<p>v3</p>', LOADER_AUTHOR, null, LOADER_AUTHOR)).toBe(false);
+      expect((await authDb().helpArticle.findUnique({ where: { key } }))?.html).toBe('<p>käsitsi</p>');
+    } finally {
+      await authDb().helpArticle.deleteMany({ where: { key } });
+      await authDb().helpArticleVersion.deleteMany({ where: { key } });
+    }
+  });
+
   it('seab vaikimisi seotud peatüki ainult tühjale reale; vigane link või peatüki võti viskab', async () => {
     const key = `${LOADER_KEY}-link`;
     try {
