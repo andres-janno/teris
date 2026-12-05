@@ -937,6 +937,9 @@ export const api = {
   async getHarvestDefaults(fieldSeasonId: number | string): Promise<{ priaSpec: string | null; priaKind: string | null }> {
     return jsonOrThrow(await apiFetch(`/api/field-seasons/${encodeURIComponent(String(fieldSeasonId))}/harvest-defaults`), 'Saagi vaikeväärtuste laadimine ebaõnnestus');
   },
+  async getSoilPhosphorus(fieldSeasonId: number | string): Promise<{ phosphorus: number | null; year: number | null }> {
+    return jsonOrThrow(await apiFetch(`/api/field-seasons/${encodeURIComponent(String(fieldSeasonId))}/soil-phosphorus`), 'Mullaproovi fosfori laadimine ebaõnnestus');
+  },
   async getOpenHarvestLots(fieldSeasonId: number | string): Promise<{ id: string; name: string }[]> {
     return jsonOrThrow(await apiFetch(`/api/harvest-lots/open?fieldSeasonId=${encodeURIComponent(String(fieldSeasonId))}`), 'Lahtiste partiide laadimine ebaõnnestus');
   },

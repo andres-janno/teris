@@ -22,6 +22,7 @@ import { articleStockFields } from './stockRules.ts';
 import { convertQty } from '../services/units.ts';
 import { finishFieldWork, reopenFieldWork, npkKgHa } from './fieldWorkPlan.ts';
 import { harvestTypeDefaults } from './harvestDefaults.ts';
+import { soilPhosphorusDefault } from './soilPhosphorus.ts';
 import { lotCostShares } from '../services/harvestLotRules.ts';
 import { applyEntryHarvest, assertEntryLotOpen, lotBunkerArticleIds, HarvestLotError } from './harvestLots.ts';
 import { syncFieldWorkStatus } from './fieldWorkStatus.ts';
@@ -1147,6 +1148,13 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
   const harvestDefaultsMatch = pathname.match(/^\/api\/field-seasons\/(\d+)\/harvest-defaults$/);
   if (harvestDefaultsMatch && method === 'GET') {
     json(res, await harvestTypeDefaults(Number(harvestDefaultsMatch[1])));
+    return true;
+  }
+
+  // Väetamiskande mulla fosfor: põllu viimase mullaproovi keskmine ja aasta
+  const soilPMatch = pathname.match(/^\/api\/field-seasons\/(\d+)\/soil-phosphorus$/);
+  if (soilPMatch && method === 'GET') {
+    json(res, await soilPhosphorusDefault(Number(soilPMatch[1])));
     return true;
   }
 

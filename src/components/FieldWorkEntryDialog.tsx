@@ -114,6 +114,17 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   const [priaHighPhosphorus, setPriaHighPhosphorus] = useState<boolean | null>(entry?.priaHighPhosphorus ?? null);
   const [priaPhosphorusContent, setPriaPhosphorusContent] = useState<number | null>(entry?.priaPhosphorusContent ?? null);
   const [priaSoilSampleYear, setPriaSoilSampleYear] = useState<number | null>(entry?.priaSoilSampleYear ?? null);
+  // „Jah“ valimisel täidetakse tühjad mulla P ja proovi aasta põllu viimasest mullaproovist
+  const changeHighPhosphorus = (yes: boolean) => {
+    setPriaHighPhosphorus(yes);
+    if (!yes || (priaPhosphorusContent != null && priaSoilSampleYear != null)) return;
+    api.getSoilPhosphorus(work.fieldSeasonId)
+      .then((d) => {
+        if (d.phosphorus != null) setPriaPhosphorusContent((v) => v ?? d.phosphorus);
+        if (d.year != null) setPriaSoilSampleYear((v) => v ?? d.year);
+      })
+      .catch(() => undefined);
+  };
   const isSoilSampling = activity === PRIA_ACTIVITY.SOIL_SAMPLING;
   const growthStages = usePriaClassifier(activity === PRIA_ACTIVITY.PLANT_PROTECTION ? 'KASVUFAAS' : '');
   const labs = usePriaClassifier(isSoilSampling ? 'LABOR' : '');
@@ -682,7 +693,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                         <div className="flex h-8 items-center">
                           <FilterClear inline active={priaHighPhosphorus != null} onClear={() => setPriaHighPhosphorus(null)}>
                             <RadioGroup value={priaHighPhosphorus == null ? '' : priaHighPhosphorus ? 'yes' : 'no'}
-                              onValueChange={(v) => setPriaHighPhosphorus(v === 'yes')} aria-label="Suur fosfori kogus">
+                              onValueChange={(v) => changeHighPhosphorus(v === 'yes')} aria-label="Suur fosfori kogus">
                               <RadioField value="yes" label="Jah" />
                               <RadioField value="no" label="Ei" />
                             </RadioGroup>
@@ -695,7 +706,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                         <Field label="Mulla P, mg/kg *" htmlFor="we-p-content" className="w-[110px]">
                           <NumberInput id="we-p-content" decimals={2} value={priaPhosphorusContent} onChange={setPriaPhosphorusContent} />
                         </Field>
-                        <Field label="Mullaproovi aasta *" htmlFor="we-soil-year" className="w-[110px]">
+                        <Field label="Proovi aasta *" htmlFor="we-soil-year" className="w-[110px]">
                           <NumberInput id="we-soil-year" integer value={priaSoilSampleYear} onChange={setPriaSoilSampleYear} />
                         </Field>
                       </>
@@ -839,24 +850,23 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               </section>
             )}
 
-            <AttachmentsPanel controller={attachments} title="Pildid ja failid" />
-
             <Field label="Märkus" htmlFor="we-notes">
               <Textarea id="we-notes" rows={2} placeholder="nt mullaniiskus, katkestused, tähelepanekud" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
 
-            <div className="flex flex-wrap items-start gap-2.5">
+            <div className="flex flex-wrap items-stretch gap-2.5">
               <div className={cn('flex flex-1 items-start gap-2.5 rounded-md border border-border px-3 py-2.5', finish && 'border-primary-strong bg-primary-strong/8')}>
                 <CheckboxField checked={finish} onCheckedChange={setFinish} label={<strong>Töö on sellega lõpetatud</strong>}
-                  hint="Märgi ainult siis, kui rohkem kandeid ei tule. 100% puhul lõpetatakse automaatselt." />
+                  hint="Kui rohkem kandeid ei tule; 100% korral lõpetatakse ise" />
               </div>
               {activity && (
                 <div className="flex flex-1 items-start gap-2.5 rounded-md border border-border px-3 py-2.5">
-                  <CheckboxField checked={priaExcluded} onCheckedChange={setPriaExcluded} label="Ära saada PRIA-sse"
-                    hint="Saadetud kanne kustutatakse PRIA-st järgmisel saatmisel" />
+                  <CheckboxField checked={priaExcluded} onCheckedChange={setPriaExcluded} label={<strong>Ära saada PRIA-sse</strong>}
+                    hint="Saadetud kanne kustutatakse PRIA-st" />
                 </div>
               )}
             </div>
+            <AttachmentsPanel controller={attachments} title="Pildid ja failid" />
             {error && <Alert tone="error">{error}</Alert>}
           </DialogBody>
 
