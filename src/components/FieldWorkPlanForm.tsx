@@ -173,12 +173,15 @@ const FieldWorkPlanEditor: React.FC<FieldWorkPlanFormProps> = ({ fieldSeasonId, 
     <Form onSubmit={save}>
       <Body className={dialogStackBodyClass}>
         <div className={cn(workFormGridClass, 'grid-flow-col auto-cols-fr max-[681px]:grid-cols-2 max-[681px]:grid-flow-row')}>
-          <Field label="Tegevus *" htmlFor="wp-type">
-            <FilterSelect fill id="wp-type" value={workTypeId} disabled={!!work} onChange={setWorkTypeId} options={[
-              { value: '', label: '– vali –' },
-              ...ordered.map((w) => ({ value: w.id, label: w.shortName?.trim() ? `${w.shortName.trim()} (${w.name})` : w.name }))
-            ]} />
-          </Field>
+          {/* Olemasoleva töö tegevust muuta ei saa; see on akna päises */}
+          {!work && (
+            <Field label="Tegevus *" htmlFor="wp-type">
+              <FilterSelect fill id="wp-type" value={workTypeId} onChange={setWorkTypeId} options={[
+                { value: '', label: '– vali –' },
+                ...ordered.map((w) => ({ value: w.id, label: w.shortName?.trim() ? `${w.shortName.trim()} (${w.name})` : w.name }))
+              ]} />
+            </Field>
+          )}
           <Field label="Töötaja" htmlFor="wp-worker">
             <FilterClear fill active={!!workerId} onClear={() => setWorkerId('')}>
               <FilterSelect fill id="wp-worker" value={workerId} onChange={setWorkerId}
