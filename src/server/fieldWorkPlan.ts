@@ -21,7 +21,7 @@ export function npkKgHa(art: Pick<PlanArticle, 'nPct' | 'pPct' | 'kPct'>, ratePe
   return { nKgHa: of(art.nPct), pKgHa: of(art.pPct), kKgHa: of(art.kPct) };
 }
 
-/** Plaani materjalirea väljad artiklist (ilma fieldWorkId ja sortOrder-ita). */
+/** Plaani materjalirea väljad artiklist (ilma fieldWorkId ja sortOrder-ita); PRIA tekstid tulevad artiklilt, mitte reale. */
 export function materialPlanLine(art: PlanArticle, ratePerHa: number | null, unit: string) {
   return {
     kind: 'MATERIAL' as const,
@@ -29,10 +29,10 @@ export function materialPlanLine(art: PlanArticle, ratePerHa: number | null, uni
     label: art.name,
     unit,
     ratePerHa,
-    priaRegister: art.priaRegister,
-    priaKind: art.priaKind,
-    priaSpec: art.priaSpec,
-    activeIngredient: art.activeIngredient,
+    priaRegister: null,
+    priaKind: null,
+    priaSpec: null,
+    activeIngredient: null,
     ...npkKgHa(art, ratePerHa, unit)
   };
 }

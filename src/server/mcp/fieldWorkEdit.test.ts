@@ -64,7 +64,7 @@ describe('update_field_work', () => {
   });
 
   it('materjalid ükshaaval: norm, asendus, lisamine, eemaldamine; NPK arvutatakse uuesti', async () => {
-    const w = await create({ plannedArticles: [{ article: 'Ammooniumnitraat', ratePerHa: 200 }], plannedHarvest: undefined });
+    const w = await create({ plannedArticles: [{ article: 'Ammooniumnitraat', ratePerHa: 200 }] });
     const rate = (await call(A.plainKey, 'update_field_work', { id: w.id, articles: [{ article: 'ammooniumnitraat', ratePerHa: 300 }] })).data;
     expect(rate.plannedArticles).toEqual([expect.objectContaining({ name: 'Ammooniumnitraat', ratePerHa: 300, unit: 'kg', nKgHa: 102 })]);
 
@@ -81,15 +81,6 @@ describe('update_field_work', () => {
     const removed = (await call(A.plainKey, 'update_field_work', { id: w.id, articles: [{ article: 'Kaaliumkloriid', remove: true }] })).data;
     expect(removed.plannedArticles).toHaveLength(1);
     expect((await call(A.plainKey, 'update_field_work', { id: w.id, articles: [{ article: 'Ammooniumnitraat', remove: true }] })).text).toContain('selle töö plaanis pole');
-  });
-
-  it('plaanitud saak: lisamine, osaline muutmine, eemaldamine', async () => {
-    const w = await create();
-    const set = (await call(A.plainKey, 'update_field_work', { id: w.id, plannedHarvest: { ratePerHa: 7, priaKind: 'Terad' } })).data;
-    expect(set.plannedHarvest).toEqual([expect.objectContaining({ ratePerHa: 7, unit: 't', priaKind: 'Terad' })]);
-    const upd = (await call(A.plainKey, 'update_field_work', { id: w.id, plannedHarvest: { ratePerHa: 8 } })).data;
-    expect(upd.plannedHarvest[0]).toMatchObject({ ratePerHa: 8, priaKind: 'Terad' });
-    expect((await call(A.plainKey, 'update_field_work', { id: w.id, plannedHarvest: null })).data.plannedHarvest).toEqual([]);
   });
 
   it('lõpetamine ja avamine; lõpetatud tööd ei muudeta enne avamist', async () => {

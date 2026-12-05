@@ -2,3 +2,4 @@
 {"commit":"cf6266b","date":"2026-12-05","type":"IMPROVEMENT","area":"Juhend","text":"Juhendi peatükid Alustamine, Juurutamine ja Kaart on uuendatud: telefoniga pildistamine, Uuendused, Yara mullaproovid ja kaardi Pildipank."}
 {"commit":"95d518e","date":"2026-12-05","type":"IMPROVEMENT","area":"Põllutööd","text":"Töö plaan on lihtsam: materjali juures ainult toode ja kogus, töötaja saab määrata igale tööle."}
 {"commit":"67863c8","date":"2026-12-05","type":"IMPROVEMENT","area":"Põllutööd","text":"Kande aknas näed kohe, kui materjalil on PRIA jaoks midagi puudu, ja saad artikli sealt parandada; materjali PRIA andmed tulevad artiklilt."}
+{"commit":"db8840d","date":"2026-12-05","type":"IMPROVEMENT","area":"AI ühendus","text":"AI ühendus järgib lihtsustatud tööplaani: töötaja igale tööle, koristuskandel saagi tüüp vaikimisi."}

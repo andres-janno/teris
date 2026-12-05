@@ -11,6 +11,7 @@ import { recomputeArticleStock, resolveEntryWarehouseId, validateLineWarehouses,
 import { applyEntryHarvest, lotBunkerArticleIds, HarvestLotError } from '../../harvestLots.ts';
 import { syncFieldWorkStatus } from '../../fieldWorkStatus.ts';
 import { PLAN_ARTICLE_SELECT, materialPlanLine } from '../../fieldWorkPlan.ts';
+import { harvestTypeDefaults } from '../../harvestDefaults.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { parseDateInput, dayAfter, pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, tallinnYear, ToolInputError } from '../format.ts';
 import { resolveFieldSeason, articleLineOut, ARTICLE_ATTACHMENT_COUNT } from './fields.ts';
@@ -118,8 +119,7 @@ export const workTools = [
           plannedAreaHa: round2(w.plannedAreaHa), method: w.method, plannedWorker: w.plannedWorker?.name ?? null,
           finishedAt: fmtDateTime(w.finishedAt), finishedBy: w.finishedBy ? (w.finishedBy.displayName || w.finishedBy.username) : null,
           notes: w.notes, entries: w._count.entries,
-          plannedArticles: w.lines.filter((l) => l.kind === 'MATERIAL').map((l) => ({ name: l.label, ratePerHa: round2(l.ratePerHa), unit: l.unit, activeIngredient: l.activeIngredient ?? undefined })),
-          plannedHarvest: w.lines.filter((l) => l.kind === 'HARVEST').map((l) => ({ name: l.label, ratePerHa: round2(l.ratePerHa), unit: l.unit }))
+          plannedArticles: w.lines.filter((l) => l.kind === 'MATERIAL').map((l) => ({ name: l.label, ratePerHa: round2(l.ratePerHa), unit: l.unit }))
         }))
       };
     }
@@ -127,7 +127,7 @@ export const workTools = [
   defineTool({
     name: 'create_field_work',
     title: 'Loo põllutöö plaan',
-    description: 'Loob põllule hooaja põllutöö plaani (tööliik, plaanitud aeg, pindala, viis, teostaja, märkused ning plaanitud materjalid või saak). Põld, tööliik, teostaja ja artiklid antakse nime (või põllu numbri) järgi. Nõuab kehtivat (mitte-read-only) litsentsi ja avatud hooaega.',
+    description: 'Loob põllule hooaja põllutöö plaani (tööliik, plaanitud aeg, pindala, viis, teostaja, märkused ning plaanitud materjalid). Põld, tööliik, teostaja ja artiklid antakse nime (või põllu numbri) järgi. Nõuab kehtivat (mitte-read-only) litsentsi ja avatud hooaega.',
     readOnly: false,
     when: canWrite,
     input: {
@@ -139,18 +139,13 @@ export const workTools = [
       plannedText: z.string().max(80).optional().describe('Ligikaudne plaanitud aeg tekstina, nt "okt 2026" või "Sügis 2026"'),
       plannedAreaHa: z.number().positive().optional().describe('Plaanitud pindala ha (tühi = kogu põllu pindala)'),
       method: z.string().max(80).optional().describe('Tööviis, nt väetamisviis "Paisklaotamine" või "Pritsimine"'),
-      plannedWorker: z.string().optional().describe('Plaanitud teostaja nimi (seotud isik)'),
+      plannedWorker: z.string().optional().describe('Töötaja (seotud isik), kellele töö on suunatud; kõik tegevused'),
       notes: z.string().max(2000).optional().describe('Märkused'),
       plannedArticles: z.array(z.object({
         article: z.string().min(1).describe('Artikli nimi (kulumaterjal, vt list_articles)'),
         ratePerHa: z.number().positive().optional().describe('Plaanitud norm ha kohta'),
         unit: z.string().min(1).max(20).optional().describe('Ühik (tühi = artikli vaikeühik)')
-      })).max(50).optional().describe('Plaanitud materjalid normiga ha kohta'),
-      plannedHarvest: z.object({
-        ratePerHa: z.number().positive().optional().describe('Plaanitud saak t/ha'),
-        priaKind: z.string().max(120).optional().describe('Saagi tüüp, nt "Terad"'),
-        priaSpec: z.string().max(120).optional().describe('Kultuuri tüüp, nt "Põhikultuur"')
-      }).optional().describe('Plaanitud saak (koristustööle)')
+      })).max(50).optional().describe('Plaanitud materjalid normiga ha kohta')
     },
     run: async (a) => {
       const y = a.year ?? tallinnYear();
@@ -203,17 +198,6 @@ export const workTools = [
           lines.push({ ...line, article: { connect: { id: articleId } }, sortOrder: lines.length });
         }
       }
-      if (a.plannedHarvest && (a.plannedHarvest.ratePerHa !== undefined || a.plannedHarvest.priaKind?.trim() || a.plannedHarvest.priaSpec?.trim())) {
-        lines.push({
-          kind: 'HARVEST',
-          label: 'Saak',
-          unit: 't',
-          ratePerHa: a.plannedHarvest.ratePerHa ?? null,
-          priaKind: a.plannedHarvest.priaKind?.trim() || null,
-          priaSpec: a.plannedHarvest.priaSpec?.trim() || null,
-          sortOrder: lines.length
-        });
-      }
 
       const last = await prisma.fieldWork.findFirst({
         where: { fieldSeasonId: fs.id },
@@ -261,17 +245,9 @@ export const workTools = [
           name: l.label,
           ratePerHa: round2(l.ratePerHa),
           unit: l.unit,
-          activeIngredient: l.activeIngredient ?? undefined,
           nKgHa: round2(l.nKgHa) ?? undefined,
           pKgHa: round2(l.pKgHa) ?? undefined,
           kKgHa: round2(l.kKgHa) ?? undefined
-        })),
-        plannedHarvest: saved.lines.filter((l) => l.kind === 'HARVEST').map((l) => ({
-          name: l.label,
-          ratePerHa: round2(l.ratePerHa),
-          unit: l.unit,
-          priaKind: l.priaKind ?? undefined,
-          priaSpec: l.priaSpec ?? undefined
         }))
       };
     }
@@ -394,8 +370,7 @@ export const workTools = [
       if (a.articles?.length) {
         const allArticles = await prisma.article.findMany({
           select: {
-            id: true, name: true, unit: true, priaRegister: true, priaKind: true, priaSpec: true,
-            activeIngredient: true, nPct: true, pPct: true, kPct: true,
+            id: true, name: true, unit: true, nPct: true, pPct: true, kPct: true,
             category: { select: { group: true, systemKind: true } }
           }
         });
@@ -417,10 +392,11 @@ export const workTools = [
             quantity: item.quantity,
             ratePerHa,
             pria: {
-              priaRegister: art.priaRegister,
-              priaKind: art.priaKind,
-              priaSpec: art.priaSpec,
-              activeIngredient: art.activeIngredient,
+              // PRIA tekstid tulevad artiklilt, mitte reale; reale jääb ainult NPK kg/ha
+              priaRegister: null,
+              priaKind: null,
+              priaSpec: null,
+              activeIngredient: null,
               nKgHa: npk(art.nPct),
               pKgHa: npk(art.pPct),
               kKgHa: npk(art.kPct)
@@ -430,8 +406,9 @@ export const workTools = [
         }
       }
 
-      const harvest = a.harvestTonnes !== undefined || a.harvestBunkers !== undefined
-        ? { tonnes: a.harvestTonnes ?? null, ratePerHa: a.harvestTonnes && a.areaHa ? a.harvestTonnes / a.areaHa : null, priaKind: null, priaSpec: null, withBunkers: a.harvestBunkers !== undefined }
+      const harvestDefaults = a.harvestTonnes !== undefined || a.harvestBunkers !== undefined ? await harvestTypeDefaults(work!.fieldSeasonId) : null;
+      const harvest = harvestDefaults
+        ? { tonnes: a.harvestTonnes ?? null, ratePerHa: a.harvestTonnes && a.areaHa ? a.harvestTonnes / a.areaHa : null, priaKind: harvestDefaults.priaKind, priaSpec: harvestDefaults.priaSpec, withBunkers: a.harvestBunkers !== undefined }
         : null;
       const observations = (a.observations ?? []).map((o) => ({
         label: o.label.trim(),

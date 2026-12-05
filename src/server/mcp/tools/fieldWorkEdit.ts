@@ -62,11 +62,8 @@ function workOut(w: Work) {
     finishedAt: fmtDateTime(w.finishedAt), finishedBy: w.finishedBy ? (w.finishedBy.displayName || w.finishedBy.username) : null,
     notes: w.notes, entries: w._count.entries,
     plannedArticles: w.lines.filter((l) => l.kind === 'MATERIAL').map((l) => ({
-      name: l.label, ratePerHa: round2(l.ratePerHa), unit: l.unit, activeIngredient: l.activeIngredient ?? undefined,
+      name: l.label, ratePerHa: round2(l.ratePerHa), unit: l.unit,
       nKgHa: round2(l.nKgHa) ?? undefined, pKgHa: round2(l.pKgHa) ?? undefined, kKgHa: round2(l.kKgHa) ?? undefined
-    })),
-    plannedHarvest: w.lines.filter((l) => l.kind === 'HARVEST').map((l) => ({
-      name: l.label, ratePerHa: round2(l.ratePerHa), unit: l.unit, priaKind: l.priaKind ?? undefined, priaSpec: l.priaSpec ?? undefined
     }))
   };
 }
@@ -104,7 +101,7 @@ export const fieldWorkEditTools = [
       plannedText: nullableText(80, 'Ligikaudne aeg tekstina, nt "okt 2026"'),
       plannedAreaHa: z.number().positive().nullable().optional().describe('Plaanitud pindala ha (null = kogu põllu pindala)'),
       method: nullableText(80, 'Tööviis, nt "Paisklaotamine"'),
-      plannedWorker: z.string().nullable().optional().describe('Plaanitud teostaja nimi (seotud isik; null = eemalda)'),
+      plannedWorker: z.string().nullable().optional().describe('Töötaja (seotud isik), kellele töö on suunatud; kõik tegevused (null = eemalda)'),
       notes: nullableText(2000, 'Märkused'),
       articles: z.array(z.object({
         article: z.string().min(1).describe('Materjali nimi (plaanis olev või lisatav artikkel)'),
@@ -113,11 +110,6 @@ export const fieldWorkEditTools = [
         replaceWith: z.string().min(1).optional().describe('Asenda see materjal selle artikliga'),
         remove: z.boolean().optional().describe('Eemalda materjal plaanist')
       })).max(50).optional().describe('Plaanitud materjalide muudatused'),
-      plannedHarvest: z.object({
-        ratePerHa: z.number().positive().nullable().optional().describe('Plaanitud saak t/ha'),
-        priaKind: z.string().max(120).nullable().optional().describe('Saagi tüüp, nt "Terad"'),
-        priaSpec: z.string().max(120).nullable().optional().describe('Kultuuri tüüp, nt "Põhikultuur"')
-      }).nullable().optional().describe('Plaanitud saak (null = eemalda)'),
       status: z.enum(['DONE', 'REOPEN']).optional().describe('DONE = lõpeta töö, REOPEN = ava lõpetatud töö')
     },
     run: async (a, ctx) => {
@@ -150,7 +142,7 @@ export const fieldWorkEditTools = [
 
       // Plaaniread: muudetakse koopiat; salvestatakse kõik korraga (nagu rakenduses)
       let lines: LineDraft[] | null = null;
-      if (a.articles?.length || a.plannedHarvest !== undefined) {
+      if (a.articles?.length) {
         lines = work.lines.map(draftOf);
         if (a.articles?.length) {
           const all = await prisma.article.findMany({ select: PLAN_ARTICLE_SELECT });
@@ -182,18 +174,6 @@ export const fieldWorkEditTools = [
               const art = cur.articleId ? byId.get(cur.articleId) : undefined;
               lines[idx] = { ...cur, ratePerHa: rate, unit, ...(art ? npkKgHa(art, rate, unit) : { nKgHa: null, pKgHa: null, kKgHa: null }) };
             }
-          }
-        }
-        if (a.plannedHarvest !== undefined) {
-          const old = lines.find((l) => l.kind === 'HARVEST');
-          lines = lines.filter((l) => l.kind !== 'HARVEST');
-          const h = a.plannedHarvest;
-          if (h !== null) {
-            const pick = <K extends 'ratePerHa' | 'priaKind' | 'priaSpec'>(k: K) => (h[k] !== undefined ? (typeof h[k] === 'string' ? (h[k] as string).trim() || null : h[k]) : old?.[k] ?? null);
-            lines.push({
-              ...(old ?? { kind: 'HARVEST', articleId: null, label: 'Saak', unit: 't', priaRegister: null, activeIngredient: null, nKgHa: null, pKgHa: null, kKgHa: null }),
-              ratePerHa: pick('ratePerHa') as number | null, priaKind: pick('priaKind') as string | null, priaSpec: pick('priaSpec') as string | null
-            } as LineDraft);
           }
         }
       }

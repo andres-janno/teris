@@ -794,6 +794,41 @@ describe('põllutööde plaanide ja kannete loomine (MCP)', () => {
     expect(works.rows.some((w: { id: string }) => w.id === created.id)).toBe(true);
   });
 
+  it('plaani skeemis pole plannedHarvest ega harvest; plaani rida ei kopeeri PRIA tekste artiklilt', async () => {
+    const client = await connect(A.plainKey);
+    const { tools } = await client.listTools();
+    await client.close();
+    const props = (n: string) => Object.keys((tools.find((t) => t.name === n)!.inputSchema as { properties: object }).properties);
+    expect(props('create_field_work')).not.toContain('plannedHarvest');
+    expect(props('update_field_work')).not.toContain('plannedHarvest');
+    expect(props('create_field_work')).toContain('plannedWorker');
+    const plan = (await call(A.plainKey, 'create_field_work', {
+      field: 'Toosi', workType: 'Väetamine', year: 2026, plannedAreaHa: 12.4, plannedArticles: [{ article: 'Ammooniumnitraat', ratePerHa: 100 }]
+    })).data;
+    expect(plan.plannedHarvest).toBeUndefined();
+    expect(plan.plannedArticles[0].activeIngredient).toBeUndefined();
+    await runAsTenant(A.tenantId, async () => {
+      const lines = await prisma.fieldWorkLine.findMany({ where: { fieldWorkId: plan.id } });
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null, nKgHa: 34 });
+    });
+    const listed = (await call(A.plainKey, 'list_field_works', { year: 2026, field: 'Toosi' })).data.rows.find((w: { id: string }) => w.id === plan.id);
+    expect(listed.plannedHarvest).toBeUndefined();
+  });
+
+  it('create_work_entry: materjali PRIA tekstid jäävad tühjaks, koristusel saagi tüüp vaikeväärtusest', async () => {
+    const plan = (await call(A.plainKey, 'create_field_work', { field: 'Toosi', workType: 'Väetamine', year: 2026, plannedAreaHa: 12.4 })).data;
+    await call(A.plainKey, 'create_work_entry', { fieldWorkId: plan.id, date: '16.06.2026', areaHa: 10, articles: [{ article: 'Ammooniumnitraat', quantity: 1000 }] });
+    await call(A.plainKey, 'create_work_entry', { fieldWorkId: plan.id, date: '17.06.2026', areaHa: 2, harvestTonnes: 8 });
+    await runAsTenant(A.tenantId, async () => {
+      const lines = await prisma.workEntryLine.findMany({ where: { entry: { fieldWorkId: plan.id } } });
+      const mat = lines.find((l) => l.kind === 'MATERIAL')!;
+      expect(mat).toMatchObject({ priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null, nKgHa: 34 });
+      const harv = lines.find((l) => l.kind === 'HARVEST')!;
+      expect(harv).toMatchObject({ priaKind: 'Terad', priaSpec: 'Põhikultuur' });
+    });
+  });
+
   it('create_work_entry: lisab kande planeeritud tööle, uuendab laoseisu ja staatust ning keelab DONE tööle lisamise', async () => {
     const plan = (await call(A.plainKey, 'create_field_work', {
       field: 'Toosi',
