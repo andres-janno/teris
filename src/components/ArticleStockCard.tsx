@@ -12,6 +12,7 @@ import { Alert, Badge, Dialog, DialogBody, DialogContent, DialogHeader, Table, T
 import { dialogActionsBarClass, tableMutedClass, overuseClass, stockQtyClass, cellBadgeLeadClass, hintTextClass } from './ui/variants';
 
 const fmtQty = formatQty;
+const fmtRate = (n: number) => n.toLocaleString('et-EE', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const fmtEur = (n: number) => n.toLocaleString('et-EE', { style: 'currency', currency: 'EUR' });
 
 const describe = (m: StockMovement) => {
@@ -55,7 +56,7 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent size="lg">
+      <DialogContent size="xl">
         <DialogHeader icon={<Package size={20} />} title={`Laokaart: ${article.name}`} />
         <DialogBody>
           <div className={dialogActionsBarClass}>
@@ -79,6 +80,9 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                 <TableHead>Kuupäev</TableHead>
                 <TableHead>Liikumine</TableHead>
                 {!warehouseId && <TableHead>Ladu</TableHead>}
+                <TableHead numeric title="Töödeldud pindala (ha)">Ha</TableHead>
+                <TableHead numeric title="Kogus hektari kohta">Ühikukogus</TableHead>
+                <TableHead title="Kande ühik">Ühik</TableHead>
                 <TableHead numeric>Muutus ({data?.unit ?? article.unit})</TableHead>
                 {warehouseId && <TableHead numeric>Seis</TableHead>}
                 {canSeeMoney && <TableHead numeric>Maksumus</TableHead>}
@@ -86,7 +90,7 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
             </TableHeader>
             <TableBody>
               {data && data.movements.length === 0 && data.planned.length === 0 && (
-                <TableEmpty colSpan={4 + (canSeeMoney ? 1 : 0)}>Liikumisi pole.</TableEmpty>
+                <TableEmpty colSpan={7 + (canSeeMoney ? 1 : 0)}>Liikumisi pole.</TableEmpty>
               )}
               {/* Plaanitud kulu: lõpetamata tööd, laoseisu ei muuda */}
               {data?.planned.map((p) => (
@@ -97,6 +101,9 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                     {p.workTypeName} · {p.fieldName}
                   </TableCell>
                   {!warehouseId && <TableCell><span className={tableMutedClass} title="Plaanil ladu pole; kanne võtab artikli vaikimisi laost">–</span></TableCell>}
+                  <TableCell numeric>{p.areaHa != null ? fmtQty(p.areaHa) : ''}</TableCell>
+                  <TableCell numeric>{p.ratePerHa != null ? fmtRate(p.ratePerHa) : ''}</TableCell>
+                  <TableCell>{p.planUnit}</TableCell>
                   <TableCell numeric className={p.quantity === null ? tableMutedClass : stockQtyClass({ sign: 'out' })}
                     title={p.quantity === null && p.planQty !== null ? 'Plaani ühikut ei saa laoühikusse teisendada: prognoosi ei arvestata' : undefined}>
                     {plannedQtyText(p)}
@@ -113,6 +120,9 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                     {!!m.shortageQty && <span className={overuseClass}> · puudu {fmtQty(m.shortageQty)}</span>}
                   </TableCell>
                   {!warehouseId && <TableCell wrap>{m.kind === 'TRANSFER' ? `${m.warehouseName} → ${m.toWarehouseName}` : m.warehouseName}</TableCell>}
+                  <TableCell numeric>{m.areaHa != null ? fmtQty(m.areaHa) : ''}</TableCell>
+                  <TableCell numeric>{m.ratePerHa != null ? fmtRate(m.ratePerHa) : ''}</TableCell>
+                  <TableCell>{m.entryUnit ?? ''}</TableCell>
                   <TableCell numeric className={stockQtyClass({ sign: m.kind === 'TRANSFER' && !warehouseId ? undefined : m.delta < 0 ? 'out' : m.delta > 0 ? 'in' : undefined })}>
                     {m.kind === 'TRANSFER' && !warehouseId ? fmtQty(m.quantity) : `${m.delta > 0 ? '+' : ''}${fmtQty(m.delta)}`}
                   </TableCell>

@@ -72,8 +72,9 @@ async function loadPlannedUse(tx: TxClient, articleId: string, stockUnit: string
   });
   const out = lines.flatMap((l) => {
     const w = l.fieldWork;
+    const areaHa = w.plannedAreaHa ?? w.fieldSeason.areaHa;
     const use = plannedRemaining({
-      status: w.status, ratePerHa: l.ratePerHa, unit: l.unit, areaHa: w.plannedAreaHa ?? w.fieldSeason.areaHa,
+      status: w.status, ratePerHa: l.ratePerHa, unit: l.unit, areaHa,
       usedOnWork: w.entries.flatMap((e) => e.lines)
     }, stockUnit, convertQty);
     if (!use) return [];
@@ -81,7 +82,7 @@ async function loadPlannedUse(tx: TxClient, articleId: string, stockUnit: string
       ref: `plan:${l.id}`, fieldWorkId: w.id, status: w.status, year: w.fieldSeason.year,
       date: isoDate(w.plannedDateFrom), plannedText: w.plannedText,
       fieldName: `${w.fieldSeason.field.num} ${w.fieldSeason.field.name}`.trim(), workTypeName: workTypeDisplayName(w.workType),
-      ratePerHa: l.ratePerHa, planUnit: l.unit, planQty: use.planQty, quantity: use.quantity
+      areaHa, ratePerHa: l.ratePerHa, planUnit: l.unit, planQty: use.planQty, quantity: use.quantity
     }];
   });
   // Uuemad eespool nagu liikumistel; kuupäevata plaan aasta järgi (aasta lõpus)
@@ -211,7 +212,7 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
         tx.stockDocumentLine.findMany({ where: { id: { in: docIds } }, include: { document: { include: { supplier: { select: { name: true } } } } } }),
         tx.workEntryLine.findMany({
           where: { id: { in: entryIds } },
-          include: { entry: { select: { id: true, date: true, warehouseId: true, fieldWork: { select: { workType: { select: { name: true, shortName: true } }, fieldSeason: { select: { field: { select: { num: true, name: true } } } } } } } } }
+          include: { entry: { select: { id: true, date: true, areaHa: true, warehouseId: true, fieldWork: { select: { workType: { select: { name: true, shortName: true } }, fieldSeason: { select: { field: { select: { num: true, name: true } } } } } } } } }
         }),
         tx.warehouse.findMany({ select: { id: true, name: true } }),
         tx.harvestLotWeighing.findMany({ where: { id: { in: weighIds } }, select: { id: true, lot: { select: { id: true, name: true } } } }),
@@ -252,9 +253,12 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
           rows.push({ ...base, ...stockCardFinanceFields(finance, { cost }), source: 'HARVEST_LOT', lotId: l.lot.id, lotName: l.lot.name, lotMovement: type === 'weigh' ? 'WEIGHING' : 'COST' });
         } else {
           const l = entryById.get(lineId)!;
+          const areaHa = l.entry.areaHa ?? null;
+          const ratePerHa = l.ratePerHa ?? (areaHa && areaHa > 0 ? Math.round((l.quantity / areaHa) * 1000) / 1000 : null);
           rows.push({ ...base, ...stockCardFinanceFields(finance, { cost }), source: 'FIELD_WORK', entryId: l.entry.id,
             fieldName: `${l.entry.fieldWork.fieldSeason.field.num} ${l.entry.fieldWork.fieldSeason.field.name}`.trim(),
-            workTypeName: workTypeDisplayName(l.entry.fieldWork.workType) });
+            workTypeName: workTypeDisplayName(l.entry.fieldWork.workType),
+            entryUnit: l.unit, ratePerHa, areaHa });
         }
       }
       // Teisendamatud kanderead (arvestusest väljas) näidatakse eraldi

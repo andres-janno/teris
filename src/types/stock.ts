@@ -101,6 +101,9 @@ export interface StockMovement {
   entryId?: string;
   fieldName?: string;
   workTypeName?: string;
+  entryUnit?: string;
+  ratePerHa?: number | null;
+  areaHa?: number | null;
   lotId?: string;
   lotName?: string;
   lotMovement?: 'WEIGHING' | 'COST'; // kaalumine (hinnata) või kuivatuskulu
@@ -116,6 +119,7 @@ export interface PlannedStockUse {
   plannedText: string | null; // ligikaudne aeg, kui kuupäeva pole
   fieldName: string;
   workTypeName: string;
+  areaHa: number | null;
   ratePerHa: number | null;
   planUnit: string;
   planQty: number | null; // allesjäänud kogus plaani ühikus; null = norm määramata
