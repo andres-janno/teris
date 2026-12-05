@@ -63,9 +63,9 @@ export const WarehousesPanel: React.FC<Props> = ({ warehouses, onChanged }) => {
   const editingField = !!form?.id && !!warehouses.find((w) => w.id === form.id)?.fieldId;
 
   const row = (w: Warehouse) => (
-    <TableRow key={w.id} tone={w.isActive ? undefined : 'muted'}>
+    <TableRow key={w.id} tone={w.isActive ? undefined : 'muted'} onClick={() => setForm(w)}>
       <TableCell actions pin="start">
-        <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setForm(w)}><Edit2 size={15} /></Button>
+        <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm(w); }}><Edit2 size={15} /></Button>
       </TableCell>
       <TableCell wrap>
         <span className={tableNameClass}>{w.name}</span>
@@ -75,7 +75,7 @@ export const WarehousesPanel: React.FC<Props> = ({ warehouses, onChanged }) => {
       <TableCell>{w.poiName ? <><MapPin size={13} /> {w.poiName}</> : <span className={tableMutedClass}>–</span>}</TableCell>
       <TableCell wrap className={tableMutedClass}>{w.notes ?? ''}</TableCell>
       <TableCell actions>
-        {!w.isDefault && !w.fieldId && <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={() => remove(w)}><Trash2 size={15} /></Button>}
+        {!w.isDefault && !w.fieldId && <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(w); }}><Trash2 size={15} /></Button>}
       </TableCell>
     </TableRow>
   );
