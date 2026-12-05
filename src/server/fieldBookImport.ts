@@ -93,10 +93,10 @@ function entryData(op: FieldBookImportOperation, lines: { line: OperationLine; a
         kind: l.kind, articleId, label: l.label, unit: l.unit,
         quantity: (l.perHa ? totalFromRate(l.amount, area) : l.amount) ?? 0,
         ratePerHa: l.perHa ? l.amount : null,
-        // Materjali PRIA andmed on artiklil; kande reale jäävad ainult saagi tüübid (HARVEST)
-        ...(l.kind === 'HARVEST'
-          ? { priaRegister: l.priaRegister, priaKind: l.priaKind, priaSpec: l.priaSpec, activeIngredient: l.activeIngredient }
-          : { priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null }),
+        // Materjali PRIA andmed on artiklil; saagi tüübid (HARVEST) ja seire liik (OBSERVATION) jäävad kande reale
+        ...(l.kind === 'MATERIAL'
+          ? { priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null }
+          : { priaRegister: l.priaRegister, priaKind: l.priaKind, priaSpec: l.priaSpec, activeIngredient: l.activeIngredient }),
         nKgHa: l.nKgHa, pKgHa: l.pKgHa, kKgHa: l.kKgHa,
         sortOrder: i
       }))

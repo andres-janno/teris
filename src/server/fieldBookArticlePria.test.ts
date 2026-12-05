@@ -82,4 +82,12 @@ describe('PRIA import: materjali PRIA andmed artiklile', () => {
       expect(arts[0]).toMatchObject({ priaKind: 'Esimene', priaRegister: 'Väetis registrist' });
     });
   });
+
+  it('seire (OBSERVATION) rea PRIA liik jääb kande reale alles', async () => {
+    await doImport([op('Seire', '2026-07-01', [product('Kahjurid', { category: 'Kahjurid', kind: null, activeIngredient: null })])]);
+    await run(async () => {
+      const line = await prisma.workEntryLine.findFirst({ where: { kind: 'OBSERVATION', label: 'Kahjurid' } });
+      expect(line).toMatchObject({ priaRegister: 'Kahjurid' });
+    });
+  });
 });
