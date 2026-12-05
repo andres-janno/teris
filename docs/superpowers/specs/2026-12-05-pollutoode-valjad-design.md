@@ -46,7 +46,7 @@ Materjali rida:
 
 ## 3. Mõju mujal
 
-- **PRIA ehitaja** (`src/server/pria/buildActivity.ts`, `context.ts`): materjali register = artikli `priaRegister` (mitte rea oma); registrinumbrid ja sort nagu praegu artiklilt. Seemne sertifikaat rea `priaSeedCertificate`; rea `priaSpec` varuväärtus kaob.
+- **PRIA ehitaja** (`src/server/pria/buildActivity.ts`, `context.ts`): materjali register = artikli `priaRegister`; rea vana väärtus ainult varuna, kui artiklil puudub (vanad imporditud read). Registrinumbrid ja sort nagu praegu artiklilt. Seemne sertifikaat: rea `priaSeedCertificate`, selle puudumisel rea vana kategooria, siis artikli kategooria.
 - **Põlluraamatu import**: ei kirjuta reale registrit/liiki; kui artiklil on tühi, täidab artikli; kui artiklil on teine väärtus, artikkel jääb. Mitmepäevased tegevused tulevad vahemikuga nagu praegu.
 - **Saagikoristuse plaanirida**: kande vaikeväärtused tulevad punktis 2 kirjeldatud reeglist, mitte plaanist.
 - **AI ühendus** (`create_field_work`, `update_field_work`, `create_work_entry` jt): töötaja igale plaanile; plaani materjalirida = toode + kogus; kandel üks kuupäev; eemaldatud väljad sisendist välja; juhis kooskõlla.
