@@ -22,7 +22,7 @@ import { FieldShapeModal } from './FieldShapeModal';
 import { FieldIdentityCell } from './FieldIdentityCell';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { AttachmentCount } from './attachments/AttachmentCount';
-import { PRIA_ACTIVITIES } from '../services/pria';
+import { PRIA_ACTIVITIES, PRIA_ACTIVITY } from '../services/pria';
 import { autumnColumns, boardColumns, compareBoardWorks, type AutumnColumn, type BoardColumn } from '../services/fieldWorksBoardColumns';
 import { Alert, Badge, Button, Card, CardButton, Dialog, DialogContent, DialogHeader, DialogBody, ToggleGroup, ToggleGroupItem, type BadgeTone, type BadgeVariant, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, ProgressBar, cn, emptyBoxClass, subheadingClass } from './ui';
 import { boardViewClass, boardMainClass, registerActionsBarClass, registerIoButtonsClass, yearSelectorGroupClass, yearLabelClass, phaseLabelClass } from './ui/variants';
@@ -1287,15 +1287,18 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
                         {e.workerName ?? <span className="text-muted-foreground">Töötaja määramata</span>}
                         {(e.vehicleName || e.implementName) && ` · ${[e.vehicleName, e.implementName].filter(Boolean).join(' + ')}`}
                       </div>
-                      <div className="text-xs leading-natural text-muted-foreground">
-                        {[
+                      {(() => {
+                        const summary = [
                           fmtNum(e.laborHours, 'h tööaeg'),
                           fmtNum(e.equipmentHours, 'h masin'),
                           fmtNum(e.fuelLiters, 'l kütust'),
                           ...e.articles.map((m) => `${m.name} ${formatQty(m.quantity)} ${m.unit}`),
                           fmtQtyUnit(e.harvestTonnes, 't saaki')
-                        ].filter(Boolean).join(' · ') || 'kogused sisestamata'}
-                      </div>
+                        ].filter(Boolean).join(' · ');
+                        // Tühja kokkuvõtte puhul meeldetuletus ainult siis, kui tööl on midagi sisestada (materjalid või saak)
+                        const missing = selected.priaName === PRIA_ACTIVITY.HARVEST ? 'saak sisestamata' : selected.usesMaterials ? 'kogused sisestamata' : '';
+                        return summary || missing ? <div className="text-xs leading-natural text-muted-foreground">{summary || missing}</div> : null;
+                      })()}
                       {!!e.attachmentCount && <div><AttachmentCount count={e.attachmentCount} /></div>}
                     </div>
                     <div className={cn(ENTRY_WHEN, 'num tabular-nums items-end @max-[561px]:col-start-2 @max-[561px]:-col-end-1 @max-[561px]:row-start-1')}>
