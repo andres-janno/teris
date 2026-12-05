@@ -664,6 +664,14 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       </Field>
                     )}
                     {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
+                      // Abivalik: põllu kultuuri arengujärgud kirjeldusega; valik kirjutab numbri kasvufaasi lahtrisse
+                      <Field label={`Arengujärk${seedCheck?.seasonCrop ? ` (${seedCheck.seasonCrop.name})` : ''}`} htmlFor="we-bbch-help" className="w-[300px]">
+                        <FilterSelect fill id="we-bbch-help" value={bbchOptions.some((o) => o.code === priaGrowthStage) ? priaGrowthStage : ''}
+                          onChange={(v) => { if (v) setPriaGrowthStage(v); }}
+                          options={[{ value: '', label: '– vali arengujärk –' }, ...bbchOptions.map((o) => ({ value: o.code, label: `${o.code} – ${o.label}` }))]} />
+                      </Field>
+                    )}
+                    {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
                       <Field label="Kasvufaas (BBCH) *" htmlFor="we-growth-stage" className="w-[200px]">
                         {growthStages.length > 0 ? (
                           <FilterClear fill active={!!priaGrowthStage} onClear={() => setPriaGrowthStage('')}>
@@ -676,14 +684,6 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                         ) : (
                           <Input id="we-growth-stage" value={priaGrowthStage} onChange={(e) => setPriaGrowthStage(e.target.value)} />
                         )}
-                      </Field>
-                    )}
-                    {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
-                      // Abivalik: põllu kultuuri arengujärgud kirjeldusega; valik kirjutab numbri kasvufaasi lahtrisse
-                      <Field label={`Arengujärk${seedCheck?.seasonCrop ? ` (${seedCheck.seasonCrop.name})` : ''}`} htmlFor="we-bbch-help" className="w-[300px]">
-                        <FilterSelect fill id="we-bbch-help" value={bbchOptions.some((o) => o.code === priaGrowthStage) ? priaGrowthStage : ''}
-                          onChange={(v) => { if (v) setPriaGrowthStage(v); }}
-                          options={[{ value: '', label: '– vali arengujärk –' }, ...bbchOptions.map((o) => ({ value: o.code, label: `${o.code} – ${o.label}` }))]} />
                       </Field>
                     )}
                     {isSoilSampling && (
