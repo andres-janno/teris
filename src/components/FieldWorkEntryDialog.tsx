@@ -24,7 +24,7 @@ import { Alert, Badge, Button, CardButton, Dialog, DialogContent, DialogHeader, 
 const GRID_TOP = 'grid-cols-none grid-flow-col auto-cols-[minmax(0,1fr)] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
 const GRID_AREA = 'grid-cols-[auto_140px_155px] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
 // Tegevuse lisaväljad (väetamisviis, fosfor, kasvufaas, labor) teisel real pindala kõrval
-const ACTIVITY_FIELDS = 'grid grid-flow-col auto-cols-[210px] items-start gap-2.5 max-[681px]:grid-flow-row max-[681px]:grid-cols-2';
+const ACTIVITY_FIELDS = 'grid grid-flow-col auto-cols-[180px] items-start gap-2.5 max-[681px]:grid-flow-row max-[681px]:grid-cols-2';
 const GRID_FOUR = 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px_110px]';
 // Telemeetria soovitus: roheline identiteet (primary); valitud olek = töö valiku roheline (primary-strong)
 const PILL = 'flex flex-wrap items-center justify-between gap-2.5 border-primary/35 px-3 py-2 hover:-translate-y-px hover:border-primary hover:bg-primary/12 hover:shadow-sm';
