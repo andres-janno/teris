@@ -73,11 +73,11 @@ const FieldWorkPlanView: React.FC<FieldWorkPlanFormProps & { work: FieldWork }> 
   return (
     <div className="flex flex-col gap-2.5">
       <dl className="m-0 flex flex-wrap gap-x-8 gap-y-1.5 text-sm leading-natural">
-        <div className={PLAN_ROW}><dt className={PLAN_DT}>Tegevus</dt><dd className={PLAN_DD} title={work.priaName}>{work.workTypeName}</dd></div>
+        {/* Tegevus on akna päises; esimesena töötaja */}
+        <div className={PLAN_ROW}><dt className={PLAN_DT}>Töötaja</dt><dd className={cn(PLAN_DD, !workerName && 'text-muted-foreground')}>{workerName || 'määramata'}</dd></div>
         <div className={PLAN_ROW}><dt className={PLAN_DT}>Planeeritud</dt><dd className={PLAN_DD}>{planned}</dd></div>
         <div className={PLAN_ROW}><dt className={PLAN_DT}>Pindala</dt><dd className="m-0 tabular-nums text-foreground">{fmtNum(work.plannedAreaHa ?? fieldAreaHa)} ha</dd></div>
         {method && <div className={PLAN_ROW}><dt className={PLAN_DT}>Väetamisviis</dt><dd className={PLAN_DD}>{method}</dd></div>}
-        <div className={PLAN_ROW}><dt className={PLAN_DT}>Töötaja</dt><dd className={cn(PLAN_DD, !workerName && 'text-muted-foreground')}>{workerName || 'määramata'}</dd></div>
       </dl>
       {articleLines.length > 0 && (
         <div className="flex flex-col gap-1">
