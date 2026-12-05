@@ -344,7 +344,15 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
       </main>
 
       {stockCard && (
-        <ArticleStockCard article={stockCard} warehouseId={warehouseId} warehouses={warehouses} canSeeMoney={canManageFinance} onClose={() => setStockCard(null)} />
+        <ArticleStockCard
+          article={stockCard}
+          warehouseId={warehouseId}
+          warehouses={warehouses}
+          articles={articles}
+          canSeeMoney={canManageFinance}
+          onClose={() => setStockCard(null)}
+          onChanged={() => void reload()}
+        />
       )}
 
       {merge && (

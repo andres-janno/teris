@@ -1,12 +1,17 @@
 // src/components/ArticleStockCard.tsx — materjali laokaart: liikumised kuupäeva järjekorras, jooksev seis, maksumus
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Package, AlertTriangle } from 'lucide-react';
 import { formatQty } from '../services/units';
 import { api } from '../services/api';
 import { formatDate } from '../services/dateFormat';
+import { alertDialog } from './ConfirmDialog';
 import { warehouseFilterOptions } from './WarehouseOptions';
+import { StockDocumentDialog } from './StockDocumentDialog';
+import { InventoryDialog } from './InventoryDialog';
+import { HarvestLotDialog } from './HarvestLotDialog';
 import type { Article } from '../types/fieldWork';
-import type { ArticleMovements, PlannedStockUse, StockMovement, Warehouse } from '../types/stock';
+import type { RelatedParty } from '../types/party';
+import type { ArticleMovements, PlannedStockUse, StockDocument, StockMovement, Warehouse } from '../types/stock';
 import { STOCK_DOC_KIND_LABEL, WRITE_OFF_REASON_LABEL } from '../types/stock';
 import { Alert, Badge, Dialog, DialogBody, DialogContent, DialogHeader, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, FilterClear, FilterSelect } from './ui';
 import { dialogActionsBarClass, tableMutedClass, overuseClass, stockQtyClass, cellBadgeLeadClass, hintTextClass } from './ui/variants';
@@ -36,14 +41,28 @@ interface Props {
   article: Article;
   warehouseId: string;
   warehouses: Warehouse[];
+  articles: Article[];
   canSeeMoney: boolean;
   onClose: () => void;
+  onChanged?: () => void;
 }
 
-export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initialWh, warehouses, canSeeMoney, onClose }) => {
+export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initialWh, warehouses, articles, canSeeMoney, onClose, onChanged }) => {
   const [warehouseId, setWarehouseId] = useState(initialWh);
   const [data, setData] = useState<ArticleMovements | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [suppliers, setSuppliers] = useState<RelatedParty[]>([]);
+  const [editingDoc, setEditingDoc] = useState<StockDocument | null>(null);
+  const [editingLotId, setEditingLotId] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setError(null);
+    try {
+      setData(await api.getArticleMovements(article.id, warehouseId || undefined));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Laokaardi laadimine ebaõnnestus');
+    }
+  }, [article.id, warehouseId]);
 
   useEffect(() => {
     let alive = true;
@@ -54,8 +73,22 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
     return () => { alive = false; };
   }, [article.id, warehouseId]);
 
+  useEffect(() => {
+    if (!canSeeMoney) return;
+    api.getParties().then((ps) => setSuppliers(ps.filter((p) => p.roles.includes('SUPPLIER')))).catch(() => setSuppliers([]));
+  }, [canSeeMoney]);
+
+  const openDocument = async (id: string) => {
+    try {
+      setEditingDoc(await api.getStockDocument(id));
+    } catch (err) {
+      alertDialog(err instanceof Error ? err.message : 'Laokande laadimine ebaõnnestus');
+    }
+  };
+
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <>
+    <Dialog open onOpenChange={(open) => { if (!open && !editingDoc && !editingLotId) onClose(); }}>
       <DialogContent size="xl">
         <DialogHeader icon={<Package size={20} />} title={`Laokaart: ${article.name}`} />
         <DialogBody>
@@ -114,8 +147,14 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                   {canSeeMoney && <TableCell />}
                 </TableRow>
               ))}
-              {data?.movements.map((m) => (
-                <TableRow key={m.ref}>
+              {data?.movements.map((m) => {
+                const onRowClick = canSeeMoney && m.source === 'DOCUMENT' && m.documentId
+                  ? () => void openDocument(m.documentId!)
+                  : canSeeMoney && m.source === 'HARVEST_LOT' && m.lotId
+                    ? () => setEditingLotId(m.lotId!)
+                    : undefined;
+                return (
+                <TableRow key={m.ref} onClick={onRowClick}>
                   <TableCell>{formatDate(m.date)}</TableCell>
                   <TableCell wrap>
                     {describe(m)}
@@ -136,7 +175,8 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                     <TableCell numeric>{m.cost == null ? <span className={tableMutedClass} title="Ootab arvele võtmist">hindamata</span> : fmtEur(m.cost)}</TableCell>
                   )}
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
           {data && data.planned.length > 0 && (() => {
@@ -154,5 +194,37 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
         </DialogBody>
       </DialogContent>
     </Dialog>
+
+    {editingDoc && editingDoc.kind === 'INVENTORY' && (
+      <InventoryDialog
+        initial={editingDoc}
+        warehouses={warehouses}
+        articles={articles}
+        onClose={() => setEditingDoc(null)}
+        onSaved={() => { setEditingDoc(null); void reload(); onChanged?.(); }}
+      />
+    )}
+    {editingDoc && editingDoc.kind !== 'INVENTORY' && (
+      <StockDocumentDialog
+        kind={editingDoc.kind}
+        initial={editingDoc}
+        warehouses={warehouses}
+        articles={articles}
+        suppliers={suppliers}
+        onClose={() => setEditingDoc(null)}
+        onSaved={() => { setEditingDoc(null); void reload(); onChanged?.(); }}
+      />
+    )}
+    {editingLotId && (
+      <HarvestLotDialog
+        lotId={editingLotId}
+        defaultYear={new Date().getFullYear()}
+        warehouses={warehouses}
+        articles={articles}
+        onClose={() => setEditingLotId(null)}
+        onSaved={(closeDialog) => { if (closeDialog) setEditingLotId(null); void reload(); onChanged?.(); }}
+      />
+    )}
+    </>
   );
 };

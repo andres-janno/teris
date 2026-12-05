@@ -916,6 +916,9 @@ export const api = {
     const q = new URLSearchParams(Object.entries(f).filter(([, v]) => !!v) as [string, string][]);
     return jsonOrThrow(await apiFetch(`/api/stock/documents?${q}`), 'Laokannete laadimine ebaõnnestus');
   },
+  async getStockDocument(id: string): Promise<StockDocument> {
+    return jsonOrThrow(await apiFetch(`/api/stock/documents/${encodeURIComponent(id)}`), 'Laokande laadimine ebaõnnestus');
+  },
   async saveStockDocument(input: StockDocumentInput, id?: string): Promise<StockDocument> {
     return jsonOrThrow(
       await apiFetch(id ? `/api/stock/documents/${encodeURIComponent(id)}` : '/api/stock/documents', jsonInit(id ? 'PUT' : 'POST', input)),
