@@ -661,13 +661,16 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                     )}
                     {activity === PRIA_ACTIVITY.FERTILIZING && (
                       <Field label="Suur fosfori kogus">
-                        <FilterClear inline active={priaHighPhosphorus != null} onClear={() => setPriaHighPhosphorus(null)}>
-                          <RadioGroup value={priaHighPhosphorus == null ? '' : priaHighPhosphorus ? 'yes' : 'no'}
-                            onValueChange={(v) => setPriaHighPhosphorus(v === 'yes')} aria-label="Suur fosfori kogus">
-                            <RadioField value="yes" label="Jah" />
-                            <RadioField value="no" label="Ei" />
-                          </RadioGroup>
-                        </FilterClear>
+                        {/* Sisestusvälja kõrgune rida, et raadionupud oleksid naaberväljadega ühel joonel */}
+                        <div className="flex h-8 items-center">
+                          <FilterClear inline active={priaHighPhosphorus != null} onClear={() => setPriaHighPhosphorus(null)}>
+                            <RadioGroup value={priaHighPhosphorus == null ? '' : priaHighPhosphorus ? 'yes' : 'no'}
+                              onValueChange={(v) => setPriaHighPhosphorus(v === 'yes')} aria-label="Suur fosfori kogus">
+                              <RadioField value="yes" label="Jah" />
+                              <RadioField value="no" label="Ei" />
+                            </RadioGroup>
+                          </FilterClear>
+                        </div>
                       </Field>
                     )}
                     {activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus && (

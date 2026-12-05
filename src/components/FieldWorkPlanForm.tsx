@@ -179,17 +179,6 @@ const FieldWorkPlanEditor: React.FC<FieldWorkPlanFormProps> = ({ fieldSeasonId, 
               ...ordered.map((w) => ({ value: w.id, label: w.shortName?.trim() ? `${w.shortName.trim()} (${w.name})` : w.name }))
             ]} />
           </Field>
-          {activity === PRIA_ACTIVITY.FERTILIZING && (
-            <Field label="Väetamisviis" htmlFor="wp-method">
-              <FilterClear fill active={!!method} onClear={() => setMethod('')}>
-                <FilterSelect fill id="wp-method" value={method} onChange={setMethod} options={[
-                  { value: '', label: '– vali –' },
-                  ...FERTILIZING_METHODS.map((m) => ({ value: m, label: m })),
-                  ...(method && !(FERTILIZING_METHODS as readonly string[]).includes(method) ? [{ value: method, label: method }] : [])
-                ]} />
-              </FilterClear>
-            </Field>
-          )}
           <Field label="Töötaja" htmlFor="wp-worker">
             <FilterClear fill active={!!workerId} onClear={() => setWorkerId('')}>
               <FilterSelect fill id="wp-worker" value={workerId} onChange={setWorkerId}
@@ -203,6 +192,20 @@ const FieldWorkPlanEditor: React.FC<FieldWorkPlanFormProps> = ({ fieldSeasonId, 
             <NumberInput id="wp-area" value={areaHa} onChange={changeArea} />
           </Field>
         </div>
+        {/* Tegevuse lisaväljad teisel real */}
+        {activity === PRIA_ACTIVITY.FERTILIZING && (
+          <div className="grid grid-flow-col auto-cols-[210px] items-start gap-2.5 max-[681px]:grid-flow-row max-[681px]:grid-cols-2">
+            <Field label="Väetamisviis" htmlFor="wp-method">
+              <FilterClear fill active={!!method} onClear={() => setMethod('')}>
+                <FilterSelect fill id="wp-method" value={method} onChange={setMethod} options={[
+                  { value: '', label: '– vali –' },
+                  ...FERTILIZING_METHODS.map((m) => ({ value: m, label: m })),
+                  ...(method && !(FERTILIZING_METHODS as readonly string[]).includes(method) ? [{ value: method, label: method }] : [])
+                ]} />
+              </FilterClear>
+            </Field>
+          </div>
+        )}
         {usesMaterials && (
           <section className={workFormSectionClass}>
             <h4>Planeeritud materjalid</h4>
