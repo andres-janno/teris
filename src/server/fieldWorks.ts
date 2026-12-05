@@ -20,7 +20,8 @@ import { articleSeasonTotals } from './articleUsage.ts';
 import { getDefaultWarehouseId, inventoryNotice, entryStockTouches, recomputeArticleStock, articleStockSummary, resolveEntryWarehouseId, validateLineWarehouses, StockValidationError } from './stock.ts';
 import { articleStockFields } from './stockRules.ts';
 import { convertQty } from '../services/units.ts';
-import { finishFieldWork, reopenFieldWork } from './fieldWorkPlan.ts';
+import { finishFieldWork, reopenFieldWork, npkKgHa } from './fieldWorkPlan.ts';
+import { harvestTypeDefaults } from './harvestDefaults.ts';
 import { lotCostShares } from '../services/harvestLotRules.ts';
 import { applyEntryHarvest, assertEntryLotOpen, lotBunkerArticleIds, HarvestLotError } from './harvestLots.ts';
 import { syncFieldWorkStatus } from './fieldWorkStatus.ts';
@@ -56,10 +57,6 @@ const dateOnly = (v: unknown): Date | null => {
 };
 const isoDate = (d: Date | null | undefined) => (d ? d.toISOString().split('T')[0] : null);
 const decimalToNumber = (d: unknown): number | null => (d === null || d === undefined ? null : Number(d));
-const priaAttrsIn = (p: any): PriaAttrs => ({
-  priaRegister: text(p?.priaRegister, 120), priaKind: text(p?.priaKind, 120), priaSpec: text(p?.priaSpec, 120),
-  activeIngredient: text(p?.activeIngredient, 200), nKgHa: num(p?.nKgHa), pKgHa: num(p?.pKgHa), kKgHa: num(p?.kKgHa)
-});
 
 const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
 /** Artikli PRIA registri viited sisendist. Võtmed puuduvad (AI ühendus jt) → jäävad muutmata; liigiga sobimatu → tühjendatud.
@@ -125,7 +122,7 @@ const FINANCE_FORBIDDEN = 'Finantsandmed on nähtavad ainult finantsjuhile ja ad
 // Kanded
 // ---------------------------------------------------------------------------
 
-async function resolveEntryInput(body: any) {
+async function resolveEntryInput(body: any, fieldSeasonId: number | null) {
   const workerId = text(body?.workerId, 64);
   const vehicleId = text(body?.vehicleId, 64);
   const implementId = text(body?.implementId, 64);
@@ -137,7 +134,7 @@ async function resolveEntryInput(body: any) {
   const articlesIn: { articleId?: unknown; quantity?: unknown; ratePerHa?: unknown; pria?: any; warehouseId?: unknown }[] = Array.isArray(body?.articles) ? body.articles : [];
   const articleIds = articlesIn.map((m) => String(m.articleId ?? '')).filter(Boolean);
   const articleRows = articleIds.length
-    ? await prisma.article.findMany({ where: { id: { in: articleIds } }, select: { id: true, name: true, unit: true } })
+    ? await prisma.article.findMany({ where: { id: { in: articleIds } }, select: { id: true, name: true, unit: true, nPct: true, pPct: true, kPct: true } })
     : [];
   const byId = new Map(articleRows.map((m) => [m.id, m]));
   const articleError = await articleLineError(articleRows.map((m) => ({ kind: 'MATERIAL' as const, articleId: m.id })));
@@ -145,8 +142,11 @@ async function resolveEntryInput(body: any) {
     .map((m) => {
       const row = byId.get(String(m.articleId ?? ''));
       const quantity = num(m.quantity);
+      const ratePerHa = num(m.ratePerHa);
+      // Materjalirea PRIA tekstiväljad tulevad artiklilt (ei salvestata reale); NPK kg/ha arvutatakse artikli sisaldusest
+      const pria: PriaAttrs = { priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null, ...npkKgHa(row ?? { nPct: null, pPct: null, kPct: null }, ratePerHa, row?.unit ?? '') };
       return row && quantity !== null
-        ? { ...row, quantity, ratePerHa: num(m.ratePerHa), pria: priaAttrsIn(m.pria), seed: seedAttrsIn(m.pria), warehouseId: text(m.warehouseId, 64) }
+        ? { id: row.id, name: row.name, unit: row.unit, quantity, ratePerHa, pria, seed: seedAttrsIn(m.pria), warehouseId: text(m.warehouseId, 64) }
         : null;
     })
     .filter((m): m is { id: string; name: string; unit: string; quantity: number; ratePerHa: number | null; pria: PriaAttrs; seed: SeedAttrs; warehouseId: string | null } => m !== null);
@@ -159,9 +159,14 @@ async function resolveEntryInput(body: any) {
   const harvestTonnes = num(body?.harvestTonnes);
   const h = body?.harvest;
   const harvestBunkers = num(body?.harvestBunkers);
-  const harvest = h || harvestBunkers !== null
+  let harvest = h || harvestBunkers !== null
     ? { tonnes: num(h?.tonnes), ratePerHa: num(h?.ratePerHa), priaKind: text(h?.priaKind, 80), priaSpec: text(h?.priaSpec, 80), withBunkers: harvestBunkers !== null }
     : null;
+  // Tühi saagi või kultuuri tüüp täidetakse hooaja vaikeväärtusega; täidetud jääb
+  if (harvest && fieldSeasonId !== null && (!harvest.priaKind || !harvest.priaSpec)) {
+    const def = await harvestTypeDefaults(fieldSeasonId);
+    harvest = { ...harvest, priaKind: harvest.priaKind || def.priaKind, priaSpec: harvest.priaSpec || def.priaSpec };
+  }
   const observations = (Array.isArray(body?.observations) ? body.observations : [])
     .map((o: any) => ({ label: text(o?.label, 200) ?? '', quantity: num(o?.quantity) ?? 0, unit: text(o?.unit, 40) ?? '', priaRegister: text(o?.priaRegister, 80) }))
     .filter((o: { label: string }) => o.label);
@@ -306,16 +311,28 @@ async function planInput(b: any) {
   if ('method' in b) data.method = text(b.method, 80);
   if ('plannedWorkerId' in b) data.plannedWorkerId = text(b.plannedWorkerId, 64);
   if ('notes' in b) data.notes = text(b.notes, 2000);
-  const lines = Array.isArray(b?.lines)
-    ? b.lines.map((l: any, i: number) => ({
-        kind: l?.kind === 'HARVEST' ? 'HARVEST' : 'MATERIAL',
-        articleId: text(l?.articleId, 64),
-        label: text(l?.label, 200) ?? '',
-        unit: text(l?.unit, 20) ?? '',
-        ratePerHa: num(l?.ratePerHa),
-        ...priaAttrsIn(l),
-        sortOrder: i
-      })).filter((l: { label: string }) => l.label)
+  // Plaanis on ainult materjaliread (koristuse tüübid on kandel); PRIA tekstid tulevad artiklilt, salvestatakse ainult NPK kg/ha
+  const linesIn: any[] | null = Array.isArray(b?.lines) ? b.lines.filter((l: any) => l?.kind !== 'HARVEST') : null;
+  const articleIds = [...new Set((linesIn ?? []).map((l) => text(l?.articleId, 64)).filter((x): x is string => !!x))];
+  const articleRows = articleIds.length ? await prisma.article.findMany({ where: { id: { in: articleIds } }, select: { id: true, nPct: true, pPct: true, kPct: true } }) : [];
+  const articleById = new Map(articleRows.map((a) => [a.id, a]));
+  const lines = linesIn
+    ? linesIn.map((l: any, i: number) => {
+        const articleId = text(l?.articleId, 64);
+        const art = articleId ? articleById.get(articleId) : undefined;
+        const unit = text(l?.unit, 20) ?? '';
+        const ratePerHa = num(l?.ratePerHa);
+        return {
+          kind: 'MATERIAL' as const,
+          articleId,
+          label: text(l?.label, 200) ?? '',
+          unit,
+          ratePerHa,
+          priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null,
+          ...(art ? npkKgHa(art, ratePerHa, unit) : { nKgHa: null, pKgHa: null, kKgHa: null }),
+          sortOrder: i
+        };
+      }).filter((l: { label: string }) => l.label)
     : null;
   const articleError = lines ? await articleLineError(lines) : null;
   return { data, lines, articleError };
@@ -1069,7 +1086,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
     await tenantTransaction(async (tx) => {
       if (lines) {
         await tx.fieldWorkLine.deleteMany({ where: { fieldWorkId: id } });
-        if (lines.length) await tx.fieldWorkLine.createMany({ data: lines.map((l: object) => ({ ...l, fieldWorkId: id })) });
+        if (lines.length) await tx.fieldWorkLine.createMany({ data: lines.map((l) => ({ ...l, fieldWorkId: id })) });
       }
       await tx.fieldWork.update({ where: { id }, data });
       if (b?.status === 'DONE') await finishFieldWork(tx, id, userId);
@@ -1126,12 +1143,19 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
     return true;
   }
 
+  // Koristuskande saagi ja kultuuri tüübi vaikeväärtused hooajale
+  const harvestDefaultsMatch = pathname.match(/^\/api\/field-seasons\/(\d+)\/harvest-defaults$/);
+  if (harvestDefaultsMatch && method === 'GET') {
+    json(res, await harvestTypeDefaults(Number(harvestDefaultsMatch[1])));
+    return true;
+  }
+
   // --- Kanded (töötaja: ainult kogused) ---
   if (pathname === '/api/work-entries' && method === 'POST') {
     const b = await parseBody(req, MAX_BODY_BYTES);
     const fieldWorkId = text(b?.fieldWorkId, 64);
     const work = fieldWorkId ? await prisma.fieldWork.findUnique({ where: { id: fieldWorkId } }) : null;
-    const { data, drafts, warehouseId, articleError, harvestLotId: harvestLotIdIn, harvestTonnesManualIn, tripId } = await resolveEntryInput(b);
+    const { data, drafts, warehouseId, articleError, harvestLotId: harvestLotIdIn, harvestTonnesManualIn, tripId } = await resolveEntryInput(b, work?.fieldSeasonId ?? null);
     if (articleError) {
       json(res, { error: articleError }, 400);
       return true;
@@ -1193,7 +1217,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
     const id = idOf('/api/work-entries/');
     const b = await parseBody(req, MAX_BODY_BYTES);
     const old = await prisma.workEntry.findUnique({ where: { id }, include: { lines: true, fieldWork: { select: { status: true, fieldSeasonId: true } } } });
-    const { data, drafts, warehouseId, articleError, harvestLotId: harvestLotIdIn, harvestTonnesManualIn, tripId } = await resolveEntryInput(b);
+    const { data, drafts, warehouseId, articleError, harvestLotId: harvestLotIdIn, harvestTonnesManualIn, tripId } = await resolveEntryInput(b, old?.fieldWork?.fieldSeasonId ?? null);
     if (articleError) {
       json(res, { error: articleError }, 400);
       return true;
