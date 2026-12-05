@@ -77,7 +77,7 @@ const FieldWorkPlanView: React.FC<FieldWorkPlanFormProps & { work: FieldWork }> 
         <div className={PLAN_ROW}><dt className={PLAN_DT}>Planeeritud</dt><dd className={PLAN_DD}>{planned}</dd></div>
         <div className={PLAN_ROW}><dt className={PLAN_DT}>Pindala</dt><dd className="m-0 tabular-nums text-foreground">{fmtNum(work.plannedAreaHa ?? fieldAreaHa)} ha</dd></div>
         {method && <div className={PLAN_ROW}><dt className={PLAN_DT}>Väetamisviis</dt><dd className={PLAN_DD}>{method}</dd></div>}
-        {workerName && <div className={PLAN_ROW}><dt className={PLAN_DT}>Töötaja</dt><dd className={PLAN_DD}>{workerName}</dd></div>}
+        <div className={PLAN_ROW}><dt className={PLAN_DT}>Töötaja</dt><dd className={cn(PLAN_DD, !workerName && 'text-muted-foreground')}>{workerName || 'määramata'}</dd></div>
       </dl>
       {articleLines.length > 0 && (
         <div className="flex flex-col gap-1">

@@ -1283,7 +1283,10 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
                       {e.startTime && e.endTime && <span className="text-xs leading-natural text-muted-foreground">{e.startTime}–{e.endTime}</span>}
                     </div>
                     <div className="flex min-w-0 flex-col gap-0.5 @max-[561px]:col-span-full @max-[561px]:row-start-2">
-                      <div className="text-xs leading-natural text-foreground">{[e.workerName, [e.vehicleName, e.implementName].filter(Boolean).join(' + ')].filter(Boolean).join(' · ') || '–'}</div>
+                      <div className="text-xs leading-natural text-foreground">
+                        {e.workerName ?? <span className="text-muted-foreground">Töötaja määramata</span>}
+                        {(e.vehicleName || e.implementName) && ` · ${[e.vehicleName, e.implementName].filter(Boolean).join(' + ')}`}
+                      </div>
                       <div className="text-xs leading-natural text-muted-foreground">
                         {[
                           fmtNum(e.laborHours, 'h tööaeg'),
