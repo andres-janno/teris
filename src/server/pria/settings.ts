@@ -23,10 +23,11 @@ export function settingsProblem(s: PriaSettings): string | null {
   if (s.xroadClient.split('/').length !== 4) return 'X-tee klient peab olema kujul INSTANCE/CLASS/MEMBER/SUBSYSTEM';
   if (!s.serviceId) return 'PRIA teenuse ID puudub';
   // ee-test ja päris X-tee (EE) on eraldi keskkonnad: klient ja teenus peavad olema režiimi keskkonnas
-  const instance = s.mode === 'xroadTest' ? 'ee-test' : 'EE';
-  const env = s.mode === 'xroadTest' ? 'testkeskkonnas (ee-test)' : 'päris X-tees (EE)';
-  if (s.xroadClient.split('/')[0] !== instance) return `X-tee klient peab ${env} algama „${instance}/“`;
-  if (s.serviceId.split('/')[0] !== instance) return `PRIA teenuse ID peab ${env} algama „${instance}/“`;
+  // Testrežiimis sobivad ee-test ja ee-dev, päris režiimis ainult EE (keskkondi ei saa kogemata segi ajada)
+  const allowed = s.mode === 'xroadTest' ? ['ee-test', 'ee-dev'] : ['EE'];
+  const env = s.mode === 'xroadTest' ? 'testrežiimis algama „ee-test/“ või „ee-dev/“' : 'päris X-tees algama „EE/“';
+  if (!allowed.includes(s.xroadClient.split('/')[0])) return `X-tee klient peab ${env}`;
+  if (!allowed.includes(s.serviceId.split('/')[0])) return `PRIA teenuse ID peab ${env}`;
   return null;
 }
 

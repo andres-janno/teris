@@ -17,6 +17,8 @@ describe('PRIA seadete keskkond', () => {
   it('testrežiim nõuab ee-test, päris režiim EE instantsi', () => {
     expect(settingsProblem({ ...testCfg, mode: 'xroadTest' })).toBeNull();
     expect(settingsProblem({ ...testCfg, mode: 'xroad' })).toMatch(/EE\//);
+    expect(settingsProblem({ ...testCfg, xroadClient: 'ee-dev/COM/12850488/TERIS' })).toBeNull();
+    expect(settingsProblem({ ...testCfg, xroadClient: 'EE/COM/12850488/TERIS' })).toMatch(/ee-dev/);
     expect(settingsProblem({ ...testCfg, mode: 'xroad', xroadClient: 'EE/COM/1/teris', serviceId: 'EE/GOV/70000536/toetusteRegister' })).toBeNull();
   });
 });
@@ -40,6 +42,13 @@ describe('testPriaConnection', () => {
     expect(steps[1].detail).toContain('pollud, tegevus');
     expect(steps[2].detail).toContain('Test OÜ');
     expect(JSON.stringify(steps)).not.toContain('38001010000');
+  });
+
+  it('teenuse koodiga ID: metateenus küsitakse alamsüsteemilt', async () => {
+    const seen: string[] = [];
+    await testPriaConnection({ ...testCfg, serviceId: 'ee-test/GOV/70005967/toetusteRegister/poldudeKlassifikaatorid' }, '',
+      fakeFetch({ allowedMethods: { status: 200, body: { service: [{ service_code: 'x' }] } } }, seen));
+    expect(seen[0]).toBe('https://ss.example/r1/ee-test/GOV/70005967/toetusteRegister/allowedMethods');
   });
 
   it('võrguviga ja HTTP viga on loetavad, järgmisi samme ei tehta', async () => {

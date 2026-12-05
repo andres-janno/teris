@@ -142,7 +142,7 @@ export function PriaAdminView() {
           </Alert>
         )}
         <p className={adminHintClass}>
-          „X-tee test“ kasutab PRIA testkeskkonda (ee-test): klient ja teenus algavad „ee-test/“. „X-tee“ on päris PRIA (EE). Ühenduse test kasutab vormil olevaid väärtusi ka enne salvestamist; isikukoodiga tehakse lisaks üks päris PRIA päring (esindatavad).
+          „X-tee test“ kasutab PRIA testkeskkonda (ee-test): klient ja teenus algavad „ee-test/“ või „ee-dev/“. „X-tee“ on päris PRIA (EE). Ühenduse test kasutab vormil olevaid väärtusi ka enne salvestamist; isikukoodiga tehakse lisaks üks päris PRIA päring (esindatavad).
         </p>
       </Card>
       <Card className={adminCardClass}>

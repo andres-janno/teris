@@ -24,10 +24,12 @@ export async function testPriaConnection(input: unknown, personalCode: string, f
   if (!isXroadMode(s.mode)) return [{ name: 'Seaded', ok: false, detail: 'Ühendust saab testida ainult X-tee režiimides' }];
   const problem = settingsProblem(s);
   if (problem) return [{ name: 'Seaded', ok: false, detail: problem }];
-  steps.push({ name: 'Seaded', ok: true, detail: s.mode === 'xroadTest' ? 'Testkeskkond (ee-test)' : 'Päris X-tee (EE)' });
+  steps.push({ name: 'Seaded', ok: true, detail: s.mode === 'xroadTest' ? `Testkeskkond (${s.xroadClient.split('/')[0]})` : 'Päris X-tee (EE)' });
 
   // X-tee REST metateenus: millised PRIA teenuse meetodid on meie kliendile lubatud
-  const url = `${s.securityServerUrl.replace(/\/+$/, '')}/r1/${s.serviceId}/allowedMethods`;
+  // Metateenus käib alamsüsteemi kohta (4 esimest osa), teenuse ID võib sisaldada ka teenuse koodi
+  const subsystem = s.serviceId.split('/').slice(0, 4).join('/');
+  const url = `${s.securityServerUrl.replace(/\/+$/, '')}/r1/${subsystem}/allowedMethods`;
   try {
     const res = await fetchImpl(url, { headers: { 'X-Road-Client': s.xroadClient, accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     const data = (await res.json().catch(() => null)) as { service?: { service_code?: string }[]; message?: string; type?: string } | null;
