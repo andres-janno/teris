@@ -1,2 +1,3 @@
 {"date":"2026-12-05","type":"IMPROVEMENT","area":"Laoarvestus","text":"Artikli laokaardil avab laokande või saagipartii rea peale klõpsamine nüüd otse vastava muutmisakna."}
 {"commit":"cf6266b","date":"2026-12-05","type":"IMPROVEMENT","area":"Juhend","text":"Juhendi peatükid Alustamine, Juurutamine ja Kaart on uuendatud: telefoniga pildistamine, Uuendused, Yara mullaproovid ja kaardi Pildipank."}
+{"commit":"95d518e","date":"2026-12-05","type":"IMPROVEMENT","area":"Põllutööd","text":"Töö plaan on lihtsam: materjali juures ainult toode ja kogus, töötaja saab määrata igale tööle."}

@@ -35,17 +35,19 @@ describe('recomputeHarvestTotal', () => {
 });
 
 describe('külvirea PRIA väljad', () => {
-  const render = (entryFields?: boolean) => renderToStaticMarkup(createElement(TooltipProvider, null, createElement(PriaLinesEditor, {
-    activity: PRIA_ACTIVITY.SOWING, rows: [{ ...emptyPriaRow(), label: 'Nisu' }], onChange: () => {}, articles: [], areaHa: 1, showTotals: true, entryFields
+  const render = (mode: 'plan' | 'entry') => renderToStaticMarkup(createElement(TooltipProvider, null, createElement(PriaLinesEditor, {
+    activity: PRIA_ACTIVITY.SOWING, rows: [{ ...emptyPriaRow(), label: 'Nisu' }], onChange: () => {}, articles: [], areaHa: 1, showTotals: true, mode
   })));
-  it('plaani redaktoris (entryFields puudub) ei näita sertifikaati ega märkeruute', () => {
-    const html = render();
+  it('plaani redaktoris ei näita sertifikaati, märkeruute ega PRIA välju', () => {
+    const html = render('plan');
     expect(html).not.toContain('Puhitud');
+    expect(html).not.toContain('Register/materjal');
+    expect(html).not.toContain('Kategooria');
     expect(html).not.toContain('Seemne sertifikaat');
     expect(html).toContain('Kogus kokku');
   });
-  it('kandel (entryFields) näitab need', () => {
-    const html = render(true);
+  it('kandel näitab need', () => {
+    const html = render('entry');
     expect(html).toContain('Puhitud');
     expect(html).toContain('Allakülv');
     expect(html).toContain('Seemne sertifikaat');

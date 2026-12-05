@@ -744,7 +744,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
             {(work.usesMaterials || rows.length > 0) && (
               <section className={workFormSectionClass}>
                 <h4>Materjalid</h4>
-                <PriaLinesEditor activity={activity} rows={rows} onChange={setRows} articles={articles} areaHa={areaNum} showTotals entryFields seedCheck={seedCheck}
+                <PriaLinesEditor activity={activity} rows={rows} onChange={setRows} articles={articles} areaHa={areaNum} showTotals mode="entry" seedCheck={seedCheck}
                   warehouses={warehouses} defaultWarehouseId={defaultWarehouseId} />
               </section>
             )}
