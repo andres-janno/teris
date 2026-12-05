@@ -22,7 +22,9 @@ import { Alert, Badge, Button, CardButton, Dialog, DialogContent, DialogHeader, 
 
 // Kande vormi ruudustike veerud (ruudustiku enda kest: workFormGridClass); kitsal ekraanil kaks veergu
 const GRID_TOP = 'grid-cols-none grid-flow-col auto-cols-[minmax(0,1fr)] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
-const GRID_AREA = 'grid-cols-[140px_155px_auto_minmax(0,1fr)] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
+const GRID_AREA = 'grid-cols-[auto_140px_155px] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
+// Tegevuse lisaväljad (väetamisviis, fosfor, kasvufaas, labor) teisel real pindala kõrval
+const ACTIVITY_FIELDS = 'grid grid-flow-col auto-cols-[210px] items-start gap-2.5 max-[681px]:grid-flow-row max-[681px]:grid-cols-2';
 const GRID_FOUR = 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px_110px]';
 // Telemeetria soovitus: roheline identiteet (primary); valitud olek = töö valiku roheline (primary-strong)
 const PILL = 'flex flex-wrap items-center justify-between gap-2.5 border-primary/35 px-3 py-2 hover:-translate-y-px hover:border-primary hover:bg-primary/12 hover:shadow-sm';
@@ -582,69 +584,6 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                   <DateInput id="we-date" value={date} onChange={setDate} />
                 </Field>
               )}
-              {activity === PRIA_ACTIVITY.FERTILIZING && (
-                <Field label="Väetamisviis" htmlFor="we-method">
-                  <FilterClear fill active={!!method} onClear={() => setMethod('')}>
-                    <FilterSelect fill id="we-method" value={method} onChange={setMethod} options={[
-                      { value: '', label: '– vali –' },
-                      ...FERTILIZING_METHODS.map((m) => ({ value: m, label: m })),
-                      ...(method && !(FERTILIZING_METHODS as readonly string[]).includes(method) ? [{ value: method, label: method }] : [])
-                    ]} />
-                  </FilterClear>
-                </Field>
-              )}
-              {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
-                <Field label="Kasvufaas (BBCH)" htmlFor="we-growth-stage"
-                  hint={growthStages.length > 0 ? 'Kohustuslik alates hooajast 2027' : 'Kohustuslik alates hooajast 2027. PRIA kasvufaaside loend tuleb esimesel PRIA andmete toomisel'}>
-                  {growthStages.length > 0 ? (
-                    <FilterClear fill active={!!priaGrowthStage} onClear={() => setPriaGrowthStage('')}>
-                      <FilterSelect fill id="we-growth-stage" value={priaGrowthStage} onChange={setPriaGrowthStage} options={[
-                        { value: '', label: '– vali –' },
-                        ...growthStages.map((g) => ({ value: g.code, label: g.name })),
-                        ...(priaGrowthStage && !growthStages.some((g) => g.code === priaGrowthStage) ? [{ value: priaGrowthStage, label: priaGrowthStage }] : [])
-                      ]} />
-                    </FilterClear>
-                  ) : (
-                    <Input id="we-growth-stage" value={priaGrowthStage} onChange={(e) => setPriaGrowthStage(e.target.value)} />
-                  )}
-                </Field>
-              )}
-              {isSoilSampling && (
-                <Field label="Labor" htmlFor="we-lab">
-                  {labs.length > 0 ? (
-                    <FilterClear fill active={!!method} onClear={() => setMethod('')}>
-                      <FilterSelect fill id="we-lab" value={method} onChange={setMethod} options={[
-                        { value: '', label: '– vali –' },
-                        ...labs.map((l) => ({ value: l.name, label: l.name })),
-                        ...(method && !labs.some((l) => l.name === method) ? [{ value: method, label: method }] : [])
-                      ]} />
-                    </FilterClear>
-                  ) : (
-                    <Input id="we-lab" value={method} onChange={(e) => setMethod(e.target.value)} />
-                  )}
-                </Field>
-              )}
-              {activity === PRIA_ACTIVITY.FERTILIZING && (
-                <Field label="Suur fosfori kogus">
-                  <FilterClear inline active={priaHighPhosphorus != null} onClear={() => setPriaHighPhosphorus(null)}>
-                    <RadioGroup value={priaHighPhosphorus == null ? '' : priaHighPhosphorus ? 'yes' : 'no'}
-                      onValueChange={(v) => setPriaHighPhosphorus(v === 'yes')} aria-label="Suur fosfori kogus">
-                      <RadioField value="yes" label="Jah" />
-                      <RadioField value="no" label="Ei" />
-                    </RadioGroup>
-                  </FilterClear>
-                </Field>
-              )}
-              {activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus && (
-                <>
-                  <Field label="Mulla fosforisisaldus (mg/kg)" htmlFor="we-p-content">
-                    <NumberInput id="we-p-content" decimals={2} value={priaPhosphorusContent} onChange={setPriaPhosphorusContent} />
-                  </Field>
-                  <Field label="Mullaproovi aasta" htmlFor="we-soil-year">
-                    <NumberInput id="we-soil-year" integer value={priaSoilSampleYear} onChange={setPriaSoilSampleYear} />
-                  </Field>
-                </>
-              )}
               <Field label={`Töötaja${imported ? '' : ' *'}`} htmlFor="we-worker">
                 <FilterClear fill active={!!workerId} onClear={() => setWorkerId('')}>
                   <FilterSelect fill id="we-worker" value={workerId} onChange={setWorkerId}
@@ -674,37 +613,105 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
 
             {/* Tehtud pindala enne masinat ja materjale: materjalide kogused arvutatakse selle pealt */}
             <div className={workFormSectionClass}>
-              <div className={cn(workFormGridClass, GRID_AREA)}>
-                <Field label="Tehtud pindala, ha" htmlFor="we-area">
-                  <NumberInput
-                    id="we-area"
-                    value={areaHa}
-                    onChange={changeArea}
-                    placeholder="0,00"
-                    title="Sisesta pindala või vali allolevatest kiirvalikutest (10% – 100%)"
-                  />
-                </Field>
-                <Field label="Telemeetria pindala, ha" htmlFor="we-telemetry-area">
-                  <Input
-                    id="we-telemetry-area"
-                    numeric
-                    readOnly
-                    tabIndex={-1}
-                    value={telemetryAreaHa}
-                    placeholder="–"
-                    aria-invalid={(telemetryAreaHa.trim() === '' && hasSelectedSuggestion) || undefined}
-                    title={
-                      (telemetryAreaHa.trim() === '' && hasSelectedSuggestion)
-                        ? 'Haakeriista või selle töölaiust pole seoste registris'
-                        : (parseNum(telemetryAreaHa) === 0 && hasSelectedSuggestion)
-                          ? 'GPS järgi kaetud pindala ~0 ha'
-                          : 'Telemeetriast (GPS) arvutatud tehtud pindala põllu piirides (mittemuudetav)'
-                    }
-                  />
-                </Field>
-                {fieldAreaHa > 0 && (
-                  <p className={cn(workFormHintClass, 'pb-2')}>Kokku pärast kannet {fmtHa(totalAfter)} / {fmtHa(fieldAreaHa)} ha</p>
+              <div className="flex flex-wrap items-start gap-2.5">
+                {/* Tegevuse lisaväljad vasakul, pindala väljad paremal */}
+                {(activity === PRIA_ACTIVITY.FERTILIZING || activity === PRIA_ACTIVITY.PLANT_PROTECTION || isSoilSampling) && (
+                  <div className={ACTIVITY_FIELDS}>
+                    {activity === PRIA_ACTIVITY.FERTILIZING && (
+                      <Field label="Väetamisviis" htmlFor="we-method">
+                        <FilterClear fill active={!!method} onClear={() => setMethod('')}>
+                          <FilterSelect fill id="we-method" value={method} onChange={setMethod} options={[
+                            { value: '', label: '– vali –' },
+                            ...FERTILIZING_METHODS.map((m) => ({ value: m, label: m })),
+                            ...(method && !(FERTILIZING_METHODS as readonly string[]).includes(method) ? [{ value: method, label: method }] : [])
+                          ]} />
+                        </FilterClear>
+                      </Field>
+                    )}
+                    {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
+                      <Field label="Kasvufaas (BBCH)" htmlFor="we-growth-stage"
+                        hint={growthStages.length > 0 ? 'Kohustuslik alates hooajast 2027' : 'Kohustuslik alates hooajast 2027. PRIA kasvufaaside loend tuleb esimesel PRIA andmete toomisel'}>
+                        {growthStages.length > 0 ? (
+                          <FilterClear fill active={!!priaGrowthStage} onClear={() => setPriaGrowthStage('')}>
+                            <FilterSelect fill id="we-growth-stage" value={priaGrowthStage} onChange={setPriaGrowthStage} options={[
+                              { value: '', label: '– vali –' },
+                              ...growthStages.map((g) => ({ value: g.code, label: g.name })),
+                              ...(priaGrowthStage && !growthStages.some((g) => g.code === priaGrowthStage) ? [{ value: priaGrowthStage, label: priaGrowthStage }] : [])
+                            ]} />
+                          </FilterClear>
+                        ) : (
+                          <Input id="we-growth-stage" value={priaGrowthStage} onChange={(e) => setPriaGrowthStage(e.target.value)} />
+                        )}
+                      </Field>
+                    )}
+                    {isSoilSampling && (
+                      <Field label="Labor" htmlFor="we-lab">
+                        {labs.length > 0 ? (
+                          <FilterClear fill active={!!method} onClear={() => setMethod('')}>
+                            <FilterSelect fill id="we-lab" value={method} onChange={setMethod} options={[
+                              { value: '', label: '– vali –' },
+                              ...labs.map((l) => ({ value: l.name, label: l.name })),
+                              ...(method && !labs.some((l) => l.name === method) ? [{ value: method, label: method }] : [])
+                            ]} />
+                          </FilterClear>
+                        ) : (
+                          <Input id="we-lab" value={method} onChange={(e) => setMethod(e.target.value)} />
+                        )}
+                      </Field>
+                    )}
+                    {activity === PRIA_ACTIVITY.FERTILIZING && (
+                      <Field label="Suur fosfori kogus">
+                        <FilterClear inline active={priaHighPhosphorus != null} onClear={() => setPriaHighPhosphorus(null)}>
+                          <RadioGroup value={priaHighPhosphorus == null ? '' : priaHighPhosphorus ? 'yes' : 'no'}
+                            onValueChange={(v) => setPriaHighPhosphorus(v === 'yes')} aria-label="Suur fosfori kogus">
+                            <RadioField value="yes" label="Jah" />
+                            <RadioField value="no" label="Ei" />
+                          </RadioGroup>
+                        </FilterClear>
+                      </Field>
+                    )}
+                    {activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus && (
+                      <>
+                        <Field label="Mulla fosforisisaldus (mg/kg)" htmlFor="we-p-content">
+                          <NumberInput id="we-p-content" decimals={2} value={priaPhosphorusContent} onChange={setPriaPhosphorusContent} />
+                        </Field>
+                        <Field label="Mullaproovi aasta" htmlFor="we-soil-year">
+                          <NumberInput id="we-soil-year" integer value={priaSoilSampleYear} onChange={setPriaSoilSampleYear} />
+                        </Field>
+                      </>
+                    )}
+                  </div>
                 )}
+                <div className={cn(workFormGridClass, GRID_AREA, 'ml-auto')}>
+                  <p className={cn(workFormHintClass, 'pb-2 text-right')}>{fieldAreaHa > 0 && `Kokku pärast kannet ${fmtHa(totalAfter)} / ${fmtHa(fieldAreaHa)} ha`}</p>
+                  <Field label="Tehtud pindala, ha" htmlFor="we-area">
+                    <NumberInput
+                      id="we-area"
+                      value={areaHa}
+                      onChange={changeArea}
+                      placeholder="0,00"
+                      title="Sisesta pindala või vali allolevatest kiirvalikutest (10% – 100%)"
+                    />
+                  </Field>
+                  <Field label="Telemeetria pindala, ha" htmlFor="we-telemetry-area">
+                    <Input
+                      id="we-telemetry-area"
+                      numeric
+                      readOnly
+                      tabIndex={-1}
+                      value={telemetryAreaHa}
+                      placeholder="–"
+                      aria-invalid={(telemetryAreaHa.trim() === '' && hasSelectedSuggestion) || undefined}
+                      title={
+                        (telemetryAreaHa.trim() === '' && hasSelectedSuggestion)
+                          ? 'Haakeriista või selle töölaiust pole seoste registris'
+                          : (parseNum(telemetryAreaHa) === 0 && hasSelectedSuggestion)
+                            ? 'GPS järgi kaetud pindala ~0 ha'
+                            : 'Telemeetriast (GPS) arvutatud tehtud pindala põllu piirides (mittemuudetav)'
+                      }
+                    />
+                  </Field>
+                </div>
               </div>
 
               {fieldAreaHa > 0 && (() => {
