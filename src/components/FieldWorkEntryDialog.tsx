@@ -17,7 +17,7 @@ import { formatDate } from '../services/dateFormat';
 import { ArticleFormDialog } from './ArticleFormDialog';
 
 const timeOptions = (empty: string, times: string[]): FilterSelectOption[] => [{ value: '', label: empty }, ...times.map((t) => ({ value: t, label: t }))];
-import { PriaLinesEditor, HarvestEditor, ObservationsEditor, planLineToRow, rowPria, rowSeed, recomputeTotals, recomputeHarvestTotal, type PriaRow, type HarvestRow } from './PriaLinesEditor';
+import { PriaLinesEditor, HarvestEditor, ObservationsEditor, planLineToRow, fillDefaultCertificates, rowPria, rowSeed, recomputeTotals, recomputeHarvestTotal, type PriaRow, type HarvestRow } from './PriaLinesEditor';
 import { Alert, Badge, Button, CardButton, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, ToggleGroup, ToggleGroupItem, DateInput, FilterSelect, type FilterSelectOption, FilterClear, Field, Input, NumberInput, Textarea, CheckboxField, RadioGroup, RadioField, ProgressBar, cn, dialogStackBodyClass, workFormGridClass, workFormSectionClass, workFormHintClass } from './ui';
 
 // Kande vormi ruudustike veerud (ruudustiku enda kest: workFormGridClass); kitsal ekraanil kaks veergu
@@ -183,6 +183,14 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
       ? entry.articles.map((m) => ({ ...planLineToRow(m, entry.areaHa ?? fieldAreaHa), warehouseId: m.warehouseId ?? entry.warehouseId ?? '' }))
       : work.lines.filter((l) => l.kind === 'MATERIAL').map((l) => planLineToRow(l, 0))
   );
+  // Uue külvikande plaanist tulnud read: sertifikaadi algväärtus, kui päris sertifikaadiloend on laaditud (üks kord)
+  const certificates = usePriaClassifier(!entry && activity === PRIA_ACTIVITY.SOWING ? 'SERTIFIKAAT' : '');
+  const certificatesApplied = useRef(false);
+  useEffect(() => {
+    if (certificatesApplied.current || certificates.length === 0) return;
+    certificatesApplied.current = true;
+    setRows((rs) => fillDefaultCertificates(rs, articles, certificates.map((c) => c.code)));
+  }, [certificates, articles]);
   const [harvest, setHarvest] = useState<HarvestRow>(() => {
     if (entry) {
       const tonnes = entry.harvest?.tonnes ?? entry.harvestTonnes;

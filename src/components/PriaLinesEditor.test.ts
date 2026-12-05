@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TooltipProvider } from './ui';
 import { PRIA_ACTIVITY } from '../services/pria';
-import { emptyPriaRow, recomputeTotals, recomputeHarvestTotal, PriaLinesEditor, defaultCertificate, npkText } from './PriaLinesEditor';
+import { emptyPriaRow, recomputeTotals, recomputeHarvestTotal, PriaLinesEditor, defaultCertificate, npkText, fillDefaultCertificates } from './PriaLinesEditor';
 
 describe('recomputeTotals', () => {
   it('arvutab koguse kokku normist uue pindala järgi', () => {
@@ -64,5 +64,18 @@ describe('defaultCertificate ja npkText', () => {
     const art = { unit: 'kg', nPct: 20, pPct: null, kPct: 10 } as never;
     expect(npkText(art, '200')).toEqual({ n: '40', p: '–', k: '20' });
     expect(npkText(undefined, '200')).toEqual({ n: '–', p: '–', k: '–' });
+  });
+});
+
+describe('fillDefaultCertificates', () => {
+  const arts = [{ id: 'a', priaSpec: 'C1' }, { id: 'b', priaSpec: 'Põhikultuur' }] as never;
+  it('täidab ainult tühjad sertifikaadid loendis oleva priaSpec-iga', () => {
+    const rows = [
+      { ...emptyPriaRow(), articleId: 'a' },
+      { ...emptyPriaRow(), articleId: 'a', seedCertificate: 'X' },
+      { ...emptyPriaRow(), articleId: 'b' }
+    ];
+    const out = fillDefaultCertificates(rows, arts, ['C1']);
+    expect(out.map((r) => r.seedCertificate)).toEqual(['C1', 'X', '']);
   });
 });

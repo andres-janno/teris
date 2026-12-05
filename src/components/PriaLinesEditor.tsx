@@ -102,6 +102,14 @@ export const npkFor = (m: Article | undefined, ratePerHa: string): Partial<PriaR
 export const defaultCertificate = (spec: string | null | undefined, codes: readonly string[]): string =>
   spec && codes.includes(spec) ? spec : '';
 
+// Plaanist tulnud uue külvikande ridadele: tühja sertifikaadi täidab artikli priaSpec (kui loendis)
+export const fillDefaultCertificates = (rows: PriaRow[], articles: Article[], codes: readonly string[]): PriaRow[] =>
+  rows.map((r) => {
+    if (r.seedCertificate || !r.articleId) return r;
+    const c = defaultCertificate(articles.find((a) => a.id === r.articleId)?.priaSpec, codes);
+    return c ? { ...r, seedCertificate: c } : r;
+  });
+
 // N/P/K kg/ha lugemiseks ('–' kui artiklil sisaldust pole)
 export const npkText = (m: Article | undefined, ratePerHa: string): { n: string; p: string; k: string } => {
   const v = npkFor(m, ratePerHa);
