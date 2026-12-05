@@ -664,15 +664,15 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       </Field>
                     )}
                     {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
-                      // Abivalik: põllu kultuuri arengujärgud kirjeldusega; valik kirjutab numbri kasvufaasi lahtrisse
-                      <Field label={`Arengujärk${seedCheck?.seasonCrop ? ` (${seedCheck.seasonCrop.name})` : ''}`} htmlFor="we-bbch-help" className="w-[300px]">
+                      // Kasvufaasi valik põllu kultuuri järgi kirjeldusega; valik kirjutab BBCH koodi kõrvallahtrisse
+                      <Field label={`Kasvufaas${seedCheck?.seasonCrop ? ` (${seedCheck.seasonCrop.name})` : ''}`} htmlFor="we-bbch-help" className="w-[300px]">
                         <FilterSelect fill id="we-bbch-help" value={bbchOptions.some((o) => o.code === priaGrowthStage) ? priaGrowthStage : ''}
                           onChange={(v) => { if (v) setPriaGrowthStage(v); }}
-                          options={[{ value: '', label: '– vali arengujärk –' }, ...bbchOptions.map((o) => ({ value: o.code, label: `${o.code} – ${o.label}` }))]} />
+                          options={[{ value: '', label: '– vali, täidab BBCH koodi –' }, ...bbchOptions.map((o) => ({ value: o.code, label: `${o.code} – ${o.label}` }))]} />
                       </Field>
                     )}
                     {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
-                      <Field label="Kasvufaas (BBCH) *" htmlFor="we-growth-stage" className="w-[200px]">
+                      <Field label="BBCH kood *" htmlFor="we-growth-stage" className="w-[200px]">
                         {growthStages.length > 0 ? (
                           <FilterClear fill active={!!priaGrowthStage} onClear={() => setPriaGrowthStage('')}>
                             <FilterSelect fill id="we-growth-stage" value={priaGrowthStage} onChange={setPriaGrowthStage} options={[
@@ -876,7 +876,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               {activity && (
                 <div className="flex flex-1 items-start gap-2.5 rounded-md border border-border px-3 py-2.5">
                   <CheckboxField checked={priaExcluded} onCheckedChange={setPriaExcluded} label={<strong>Ära saada PRIA-sse</strong>}
-                    hint="Saadetud kanne kustutatakse PRIA-st" />
+                    hint="Kannet ei saadeta; varem saadetud kanne kustutatakse PRIA-st" />
                 </div>
               )}
             </div>
