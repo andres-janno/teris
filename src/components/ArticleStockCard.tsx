@@ -85,12 +85,13 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                 <TableHead title="Kande ühik">Ühik</TableHead>
                 <TableHead numeric>Muutus ({data?.unit ?? article.unit})</TableHead>
                 {warehouseId && <TableHead numeric>Seis</TableHead>}
+                {canSeeMoney && <TableHead numeric title={`Ühikuhind (€ / ${data?.unit ?? article.unit})`}>Ühikuhind</TableHead>}
                 {canSeeMoney && <TableHead numeric>Maksumus</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {data && data.movements.length === 0 && data.planned.length === 0 && (
-                <TableEmpty colSpan={7 + (canSeeMoney ? 1 : 0)}>Liikumisi pole.</TableEmpty>
+                <TableEmpty colSpan={7 + (canSeeMoney ? 2 : 0)}>Liikumisi pole.</TableEmpty>
               )}
               {/* Plaanitud kulu: lõpetamata tööd, laoseisu ei muuda */}
               {data?.planned.map((p) => (
@@ -110,6 +111,7 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                   </TableCell>
                   {warehouseId && <TableCell />}
                   {canSeeMoney && <TableCell />}
+                  {canSeeMoney && <TableCell />}
                 </TableRow>
               ))}
               {data?.movements.map((m) => (
@@ -122,11 +124,14 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                   {!warehouseId && <TableCell wrap>{m.kind === 'TRANSFER' ? `${m.warehouseName} → ${m.toWarehouseName}` : m.warehouseName}</TableCell>}
                   <TableCell numeric>{m.areaHa != null ? fmtQty(m.areaHa) : ''}</TableCell>
                   <TableCell numeric>{m.ratePerHa != null ? fmtRate(m.ratePerHa) : ''}</TableCell>
-                  <TableCell>{m.entryUnit ?? ''}</TableCell>
+                  <TableCell>{m.entryUnit ?? data.unit}</TableCell>
                   <TableCell numeric className={stockQtyClass({ sign: m.kind === 'TRANSFER' && !warehouseId ? undefined : m.delta < 0 ? 'out' : m.delta > 0 ? 'in' : undefined })}>
                     {m.kind === 'TRANSFER' && !warehouseId ? fmtQty(m.quantity) : `${m.delta > 0 ? '+' : ''}${fmtQty(m.delta)}`}
                   </TableCell>
                   {warehouseId && <TableCell numeric className={m.balance < 0 ? overuseClass : undefined}>{fmtQty(m.balance)}</TableCell>}
+                  {canSeeMoney && (
+                    <TableCell numeric>{m.cost != null && m.quantity > 0 ? fmtEur(m.cost / m.quantity) : ''}</TableCell>
+                  )}
                   {canSeeMoney && (
                     <TableCell numeric>{m.cost == null ? <span className={tableMutedClass} title="Ootab arvele võtmist">hindamata</span> : fmtEur(m.cost)}</TableCell>
                   )}
