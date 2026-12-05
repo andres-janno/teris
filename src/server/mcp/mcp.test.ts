@@ -812,6 +812,12 @@ describe('põllutööde plaanide ja kannete loomine (MCP)', () => {
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatchObject({ priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null, nKgHa: 34 });
     });
+    await runAsTenant(A.tenantId, async () => {
+      await prisma.fieldWorkLine.create({ data: { fieldWorkId: plan.id, kind: 'HARVEST', label: 'Saak', unit: 't', ratePerHa: 5, sortOrder: 9 } });
+    });
+    const gf = (await call(A.plainKey, 'get_field', { field: 'Toosi', year: 2026 })).data;
+    expect(gf.works.length).toBeGreaterThan(0);
+    for (const w of gf.works) expect(w.plannedHarvest).toBeUndefined();
     const listed = (await call(A.plainKey, 'list_field_works', { year: 2026, field: 'Toosi' })).data.rows.find((w: { id: string }) => w.id === plan.id);
     expect(listed.plannedHarvest).toBeUndefined();
   });
