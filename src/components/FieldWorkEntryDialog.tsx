@@ -22,9 +22,9 @@ import { Alert, Badge, Button, CardButton, Dialog, DialogContent, DialogHeader, 
 
 // Kande vormi ruudustike veerud (ruudustiku enda kest: workFormGridClass); kitsal ekraanil kaks veergu
 const GRID_TOP = 'grid-cols-none grid-flow-col auto-cols-[minmax(0,1fr)] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
-const GRID_AREA = 'grid-cols-[auto_140px_155px] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
+const GRID_AREA = 'grid-cols-[130px_150px] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
 // Tegevuse lisaväljad (väetamisviis, fosfor, kasvufaas, labor) teisel real pindala kõrval
-const ACTIVITY_FIELDS = 'grid grid-flow-col auto-cols-[180px] items-start gap-2.5 max-[681px]:grid-flow-row max-[681px]:grid-cols-2';
+const ACTIVITY_FIELDS = 'flex flex-wrap items-start gap-2.5';
 const GRID_FOUR = 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px_110px]';
 // Telemeetria soovitus: roheline identiteet (primary); valitud olek = töö valiku roheline (primary-strong)
 const PILL = 'flex flex-wrap items-center justify-between gap-2.5 border-primary/35 px-3 py-2 hover:-translate-y-px hover:border-primary hover:bg-primary/12 hover:shadow-sm';
@@ -484,7 +484,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted px-3 py-2.5">
                 <div className="flex justify-between text-sm leading-natural text-muted-foreground [&_strong]:text-foreground">
                   <strong>Varasemad kanded: {others.length}</strong>
-                  {fieldAreaHa > 0 && <span>{fmtHa(doneBefore)} / {fmtHa(fieldAreaHa)} ha tehtud</span>}
+                  {fieldAreaHa > 0 && <span>{fmtHa(doneBefore)} / {fmtHa(fieldAreaHa)} ha tehtud · pärast kannet {fmtHa(totalAfter)} ha</span>}
                 </div>
                 {fieldAreaHa > 0 && (
                   <ProgressBar value={(doneBefore / fieldAreaHa) * 100} aria-label="Tehtud pindala" />
@@ -618,7 +618,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                 {(activity === PRIA_ACTIVITY.FERTILIZING || activity === PRIA_ACTIVITY.PLANT_PROTECTION || isSoilSampling) && (
                   <div className={ACTIVITY_FIELDS}>
                     {activity === PRIA_ACTIVITY.FERTILIZING && (
-                      <Field label="Väetamisviis" htmlFor="we-method">
+                      <Field label="Väetamisviis" htmlFor="we-method" className="w-[180px]">
                         <FilterClear fill active={!!method} onClear={() => setMethod('')}>
                           <FilterSelect fill id="we-method" value={method} onChange={setMethod} options={[
                             { value: '', label: '– vali –' },
@@ -629,7 +629,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       </Field>
                     )}
                     {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
-                      <Field label="Kasvufaas (BBCH)" htmlFor="we-growth-stage"
+                      <Field label="Kasvufaas (BBCH)" htmlFor="we-growth-stage" className="w-[200px]"
                         hint={growthStages.length > 0 ? 'Kohustuslik alates hooajast 2027' : 'Kohustuslik alates hooajast 2027. PRIA kasvufaaside loend tuleb esimesel PRIA andmete toomisel'}>
                         {growthStages.length > 0 ? (
                           <FilterClear fill active={!!priaGrowthStage} onClear={() => setPriaGrowthStage('')}>
@@ -645,7 +645,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       </Field>
                     )}
                     {isSoilSampling && (
-                      <Field label="Labor" htmlFor="we-lab">
+                      <Field label="Labor" htmlFor="we-lab" className="w-[200px]">
                         {labs.length > 0 ? (
                           <FilterClear fill active={!!method} onClear={() => setMethod('')}>
                             <FilterSelect fill id="we-lab" value={method} onChange={setMethod} options={[
@@ -660,7 +660,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       </Field>
                     )}
                     {activity === PRIA_ACTIVITY.FERTILIZING && (
-                      <Field label="Suur fosfori kogus">
+                      <Field label="Suur fosfori kogus" className="w-[140px]">
                         {/* Sisestusvälja kõrgune rida, et raadionupud oleksid naaberväljadega ühel joonel */}
                         <div className="flex h-8 items-center">
                           <FilterClear inline active={priaHighPhosphorus != null} onClear={() => setPriaHighPhosphorus(null)}>
@@ -675,10 +675,10 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                     )}
                     {activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus && (
                       <>
-                        <Field label="Mulla fosforisisaldus (mg/kg)" htmlFor="we-p-content">
+                        <Field label="Mulla P, mg/kg" htmlFor="we-p-content" className="w-[110px]">
                           <NumberInput id="we-p-content" decimals={2} value={priaPhosphorusContent} onChange={setPriaPhosphorusContent} />
                         </Field>
-                        <Field label="Mullaproovi aasta" htmlFor="we-soil-year">
+                        <Field label="Mullaproovi aasta" htmlFor="we-soil-year" className="w-[110px]">
                           <NumberInput id="we-soil-year" integer value={priaSoilSampleYear} onChange={setPriaSoilSampleYear} />
                         </Field>
                       </>
@@ -686,7 +686,6 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                   </div>
                 )}
                 <div className={cn(workFormGridClass, GRID_AREA, 'ml-auto')}>
-                  <p className={cn(workFormHintClass, 'pb-2 text-right')}>{fieldAreaHa > 0 && `Kokku pärast kannet ${fmtHa(totalAfter)} / ${fmtHa(fieldAreaHa)} ha`}</p>
                   <Field label="Tehtud pindala, ha" htmlFor="we-area">
                     <NumberInput
                       id="we-area"
