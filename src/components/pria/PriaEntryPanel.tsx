@@ -4,8 +4,11 @@ import { api, ApiError } from '../../services/api';
 import { formatDateTimeTallinn } from '../../services/dateFormat';
 import type { PriaEntryState } from '../../types/pria';
 import { PriaStatusBadge } from './PriaStatusBadge';
+import { AlertTriangle } from 'lucide-react';
+import { Button, Popover, PopoverContent, PopoverTrigger } from '../ui';
 
-export function PriaEntryPanel({ entryId }: { entryId: string | null }) {
+/** compact: akna päises — staatus + puuduste nupp, mis avab nimekirja. */
+export function PriaEntryPanel({ entryId, compact = false }: { entryId: string | null; compact?: boolean }) {
   const [state, setState] = useState<PriaEntryState>(null);
   const [error, setError] = useState<string[] | null>(null);
   useEffect(() => {
@@ -22,6 +25,27 @@ export function PriaEntryPanel({ entryId }: { entryId: string | null }) {
   if (error) return <p className="text-xs text-muted-foreground">{error.join(' – ')}</p>;
   if (!state) return null;
   const notes = [...state.blockers.map((b) => b.message), ...state.errors];
+  if (compact) {
+    return (
+      <div className="flex items-center gap-1.5 text-sm">
+        <span className="text-muted-foreground">PRIA:</span>
+        <PriaStatusBadge status={state.status} />
+        {notes.length > 0 && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="ghost" size="sm" className="gap-1 text-warning-text" title="PRIA puudused">
+                <AlertTriangle size={14} /> {notes.length} {notes.length === 1 ? 'puudus' : 'puudust'}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80">
+              <ul className="list-disc pl-4 text-xs leading-natural">{notes.map((n, i) => <li key={`${i}-${n}`}>{n}</li>)}</ul>
+              {state.sentAt && <p className="mt-1.5 text-xs text-muted-foreground">Saadetud {formatDateTimeTallinn(state.sentAt)}</p>}
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-1 rounded-md border border-border p-2 text-sm">
       <div className="flex items-center gap-2">

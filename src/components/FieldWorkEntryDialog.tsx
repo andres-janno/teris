@@ -18,7 +18,7 @@ import { ArticleFormDialog } from './ArticleFormDialog';
 
 const timeOptions = (empty: string, times: string[]): FilterSelectOption[] => [{ value: '', label: empty }, ...times.map((t) => ({ value: t, label: t }))];
 import { PriaLinesEditor, HarvestEditor, ObservationsEditor, planLineToRow, entryRowFromLine, fillDefaultCertificates, rowPria, rowSeed, recomputeTotals, recomputeHarvestTotal, type PriaRow, type HarvestRow } from './PriaLinesEditor';
-import { Alert, Badge, Button, CardButton, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, ToggleGroup, ToggleGroupItem, DateInput, FilterSelect, type FilterSelectOption, FilterClear, Field, Input, NumberInput, Textarea, CheckboxField, RadioGroup, RadioField, ProgressBar, cn, dialogStackBodyClass, workFormGridClass, workFormSectionClass, workFormHintClass } from './ui';
+import { Alert, Badge, Button, CardButton, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, ToggleGroup, ToggleGroupItem, DateInput, FilterSelect, type FilterSelectOption, FilterClear, Field, Input, NumberInput, Textarea, CheckboxField, RadioGroup, RadioField, cn, dialogStackBodyClass, workFormGridClass, workFormSectionClass, workFormHintClass } from './ui';
 
 // Kande vormi ruudustike veerud (ruudustiku enda kest: workFormGridClass); kitsal ekraanil kaks veergu
 const GRID_TOP = 'grid-cols-none grid-flow-col auto-cols-[minmax(0,1fr)] max-[681px]:grid-cols-2 max-[681px]:grid-flow-row';
@@ -477,17 +477,34 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
     <Dialog open onOpenChange={(open) => { if (!open) void requestClose(); }}>
       <DialogContent size="wide" dismissible={!busy}>
         <DialogForm onSubmit={save}>
-          <DialogHeader title={`${entry ? 'Muuda kannet' : 'Lisa kanne'}: ${work.workTypeName}`} description={fieldLabel} />
+          <DialogHeader title={`${entry ? 'Muuda kannet' : 'Lisa kanne'}: ${work.workTypeName}`} description={fieldLabel}>
+            {activity && <PriaEntryPanel entryId={entry?.id ?? null} compact />}
+          </DialogHeader>
 
           <DialogBody className={dialogStackBodyClass}>
             {(others.length > 0 || fieldAreaHa > 0) && (
               <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted px-3 py-2.5">
-                <div className="flex justify-between text-sm leading-natural text-muted-foreground [&_strong]:text-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm leading-natural text-muted-foreground [&_strong]:text-foreground">
                   <strong>Varasemad kanded: {others.length}</strong>
-                  {fieldAreaHa > 0 && <span>{fmtHa(doneBefore)} / {fmtHa(fieldAreaHa)} ha tehtud · pärast kannet {fmtHa(totalAfter)} ha</span>}
+                  {fieldAreaHa > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+                      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-primary" />Enne tehtud <strong>{fmtHa(doneBefore)} ha</strong></span>
+                      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-primary/40" />See kanne <strong>{fmtHa(areaNum)} ha</strong></span>
+                      {totalAfter > fieldAreaHa + 0.005
+                        ? <span className="inline-flex items-center gap-1.5 text-destructive">Üle põllu pindala <strong className="text-destructive!">{fmtHa(totalAfter - fieldAreaHa)} ha</strong></span>
+                        : <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs border border-border bg-background" />Jääb teha <strong>{fmtHa(fieldAreaHa - totalAfter)} ha</strong></span>}
+                      <span>Põld {fmtHa(fieldAreaHa)} ha</span>
+                    </div>
+                  )}
                 </div>
                 {fieldAreaHa > 0 && (
-                  <ProgressBar value={(doneBefore / fieldAreaHa) * 100} aria-label="Tehtud pindala" />
+                  // Kaheosaline riba: enne tehtud (täis) + see kanne (hele); ülejäänu on tühi
+                  <div role="progressbar" aria-label="Tehtud pindala" aria-valuemin={0} aria-valuemax={100}
+                    aria-valuenow={Math.round(Math.min(100, (totalAfter / fieldAreaHa) * 100))}
+                    className="flex h-2 overflow-hidden rounded-sm border border-border bg-background">
+                    <div className="h-full bg-primary" style={{ width: `${Math.min(100, (doneBefore / fieldAreaHa) * 100)}%` }} />
+                    <div className="h-full bg-primary/40" style={{ width: `${Math.max(0, Math.min(100, (totalAfter / fieldAreaHa) * 100) - Math.min(100, (doneBefore / fieldAreaHa) * 100))}%` }} />
+                  </div>
                 )}
               </div>
             )}
@@ -618,7 +635,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                 {(activity === PRIA_ACTIVITY.FERTILIZING || activity === PRIA_ACTIVITY.PLANT_PROTECTION || isSoilSampling) && (
                   <div className={ACTIVITY_FIELDS}>
                     {activity === PRIA_ACTIVITY.FERTILIZING && (
-                      <Field label="Väetamisviis" htmlFor="we-method" className="w-[180px]">
+                      <Field label="Väetamisviis *" htmlFor="we-method" className="w-[180px]">
                         <FilterClear fill active={!!method} onClear={() => setMethod('')}>
                           <FilterSelect fill id="we-method" value={method} onChange={setMethod} options={[
                             { value: '', label: '– vali –' },
@@ -629,7 +646,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       </Field>
                     )}
                     {activity === PRIA_ACTIVITY.PLANT_PROTECTION && (
-                      <Field label="Kasvufaas (BBCH)" htmlFor="we-growth-stage" className="w-[200px]"
+                      <Field label="Kasvufaas (BBCH) *" htmlFor="we-growth-stage" className="w-[200px]"
                         hint={growthStages.length > 0 ? 'Kohustuslik alates hooajast 2027' : 'Kohustuslik alates hooajast 2027. PRIA kasvufaaside loend tuleb esimesel PRIA andmete toomisel'}>
                         {growthStages.length > 0 ? (
                           <FilterClear fill active={!!priaGrowthStage} onClear={() => setPriaGrowthStage('')}>
@@ -645,7 +662,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       </Field>
                     )}
                     {isSoilSampling && (
-                      <Field label="Labor" htmlFor="we-lab" className="w-[200px]">
+                      <Field label="Labor *" htmlFor="we-lab" className="w-[200px]">
                         {labs.length > 0 ? (
                           <FilterClear fill active={!!method} onClear={() => setMethod('')}>
                             <FilterSelect fill id="we-lab" value={method} onChange={setMethod} options={[
@@ -660,7 +677,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       </Field>
                     )}
                     {activity === PRIA_ACTIVITY.FERTILIZING && (
-                      <Field label="Suur fosfori kogus" className="w-[140px]">
+                      <Field label="Suur fosfori kogus *" className="w-[140px]">
                         {/* Sisestusvälja kõrgune rida, et raadionupud oleksid naaberväljadega ühel joonel */}
                         <div className="flex h-8 items-center">
                           <FilterClear inline active={priaHighPhosphorus != null} onClear={() => setPriaHighPhosphorus(null)}>
@@ -675,10 +692,10 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                     )}
                     {activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus && (
                       <>
-                        <Field label="Mulla P, mg/kg" htmlFor="we-p-content" className="w-[110px]">
+                        <Field label="Mulla P, mg/kg *" htmlFor="we-p-content" className="w-[110px]">
                           <NumberInput id="we-p-content" decimals={2} value={priaPhosphorusContent} onChange={setPriaPhosphorusContent} />
                         </Field>
-                        <Field label="Mullaproovi aasta" htmlFor="we-soil-year" className="w-[110px]">
+                        <Field label="Mullaproovi aasta *" htmlFor="we-soil-year" className="w-[110px]">
                           <NumberInput id="we-soil-year" integer value={priaSoilSampleYear} onChange={setPriaSoilSampleYear} />
                         </Field>
                       </>
@@ -686,7 +703,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                   </div>
                 )}
                 <div className={cn(workFormGridClass, GRID_AREA, 'ml-auto')}>
-                  <Field label="Tehtud pindala, ha" htmlFor="we-area">
+                  <Field label="Tehtud pindala, ha *" htmlFor="we-area">
                     <NumberInput
                       id="we-area"
                       value={areaHa}
@@ -822,29 +839,24 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               </section>
             )}
 
-            {activity && (
-              <section className={workFormSectionClass}>
-                <h4>PRIA</h4>
-                <PriaEntryPanel entryId={entry?.id ?? null} />
-                <CheckboxField checked={priaExcluded} onCheckedChange={setPriaExcluded} label="Ära saada PRIA-sse"
-                  hint="Saadetud kanne kustutatakse PRIA-st järgmisel saatmisel" />
-              </section>
-            )}
-
             <AttachmentsPanel controller={attachments} title="Pildid ja failid" />
 
             <Field label="Märkus" htmlFor="we-notes">
               <Textarea id="we-notes" rows={2} placeholder="nt mullaniiskus, katkestused, tähelepanekud" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
 
-            <div className={cn('flex items-start gap-2.5 rounded-md border border-border px-3 py-2.5', finish && 'border-primary-strong bg-primary-strong/8')}>
-              <CheckboxField checked={finish} onCheckedChange={setFinish} label={<strong>Töö on sellega lõpetatud</strong>}
-                hint="Märgi ainult siis, kui rohkem kandeid ei tule. 100% puhul lõpetatakse automaatselt." />
+            <div className="flex flex-wrap items-start gap-2.5">
+              <div className={cn('flex flex-1 items-start gap-2.5 rounded-md border border-border px-3 py-2.5', finish && 'border-primary-strong bg-primary-strong/8')}>
+                <CheckboxField checked={finish} onCheckedChange={setFinish} label={<strong>Töö on sellega lõpetatud</strong>}
+                  hint="Märgi ainult siis, kui rohkem kandeid ei tule. 100% puhul lõpetatakse automaatselt." />
+              </div>
+              {activity && (
+                <div className="flex flex-1 items-start gap-2.5 rounded-md border border-border px-3 py-2.5">
+                  <CheckboxField checked={priaExcluded} onCheckedChange={setPriaExcluded} label="Ära saada PRIA-sse"
+                    hint="Saadetud kanne kustutatakse PRIA-st järgmisel saatmisel" />
+                </div>
+              )}
             </div>
-
-            <p className={workFormHintClass}>
-              <Info size={13} /> Sisesta ainult kogused. Finantskulu lisab finantsjuht selle kande juurde.
-            </p>
             {error && <Alert tone="error">{error}</Alert>}
           </DialogBody>
 

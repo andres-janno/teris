@@ -185,7 +185,7 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
   // Veerud tegevuse järgi; päis ja read kasutavad sama ruudustikku, et kõik oleks ühel real
   const columns: { label: string; width: string; num?: boolean }[] = [
     { label: isSeed ? 'Sort' : 'Toode', width: 'minmax(130px, 1.4fr)' },
-    ...(seedFields ? [{ label: 'Sertifikaat', width: 'minmax(100px, 0.8fr)' }] : []),
+    ...(seedFields ? [{ label: 'Sertifikaat *', width: 'minmax(100px, 0.8fr)' }] : []),
     ...(showWarehouse ? [{ label: 'Ladu', width: 'minmax(100px, 0.9fr)' }] : []),
     { label: 'Kogus/ha', width: '84px', num: true },
     ...(showTotals ? [{ label: 'Kokku', width: '92px', num: true }] : []),
@@ -282,8 +282,8 @@ export const HarvestEditor: React.FC<{ value: HarvestRow; onChange: (v: HarvestR
   return (
     <div className={PRIA_LINES}>
       <div className={cn(PRIA_GRID, PRIA_HEAD)} style={grid} aria-hidden="true">
-        <span>Kultuuri tüüp</span>
-        <span>Saagi tüüp</span>
+        <span>Kultuuri tüüp *</span>
+        <span>Saagi tüüp *</span>
         {showBunkers && <span className="num">Punkreid *</span>}
         {tonnesText != null
           ? <span className="num" style={{ gridColumn: `span ${showTotals ? 2 : 1}` }}>Saak, t</span>
