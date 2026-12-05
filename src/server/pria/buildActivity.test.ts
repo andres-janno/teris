@@ -8,6 +8,7 @@ const cls = buildClassifierIndex([
   { group: 'TEGEVUS', code: 'KYNDMINE', name: 'Kündmine' },
   { group: 'SAAGI_TYYP', code: 'TERAD', name: 'Terad' },
   { group: 'SERTIFIKAAT', code: 'C1', name: 'C1' },
+  { group: 'SERTIFIKAAT', code: 'C2', name: 'C2' },
   { group: 'KASVUFAAS', code: 'BBCH_31', name: 'BBCH 31' },
   { group: 'SEIRE_UMBROHUD', code: 'RUKKILILL', name: 'Rukkilill' }
 ]);
@@ -171,14 +172,28 @@ describe('buildActivity — register artiklilt', () => {
     const m = (parts(r)[0].lisaomadused as any).taimekaitsevahendiKasutamine[0].materjalid[0];
     expect(m).toMatchObject({ materjal: 'TKV_REGISTRIST', klfId: '0123' });
   });
-  it('artiklil tühi → vana rea väärtus jääb varuks', () => {
-    const r = buildActivity(tkv({ priaRegister: 'Taimekaitsevahendid registrist', article: { ...line().article!, plantProtectionRegNo: '0123' } }), cls);
+  it('artiklil register tühi → rea vana väärtus jääb varuks', () => {
+    const r = buildActivity(tkv({ priaRegister: 'Kasvuinhibiitor', article: { ...line().article!, priaRegister: null, plantProtectionRegNo: null } }), cls);
+    const m = (parts(r)[0].lisaomadused as any).taimekaitsevahendiKasutamine[0].materjalid[0];
+    expect(m).toMatchObject({ materjal: 'KASVUINH' });
     expect(blockers(r)).toEqual([]);
+  });
+  it('külv: sordiregistri register artiklilt võidab rea väärtuse', () => {
+    const seed = (l: Partial<BuildLine>) => base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', quantity: 2000, ratePerHa: 200, ...l })] });
+    const art = { ...line().article!, priaRegister: 'EL ühtne sordileht', priaSpec: 'C1', variety: { name: 'Sangaste', srid: null } };
+    const sordid = (r: ReturnType<typeof buildActivity>) => (parts(r)[0].lisaomadused as any).kulvamine[0].sordid;
+    expect(sordid(buildActivity(seed({ priaRegister: 'Eesti sordiregister', article: art }), cls))[0].sordiRegister).toBe('SORT_EL');
   });
   it('külv: sertifikaat realt, muidu rea vana kategooria, muidu artikli kategooria', () => {
     const seed = (l: Partial<BuildLine>) => base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', quantity: 2000, ratePerHa: 200, ...l })] });
     const art = { ...line().article!, priaRegister: 'Eesti sordiregister', priaSpec: 'C1' };
     const sordid = (r: ReturnType<typeof buildActivity>) => (parts(r)[0].lisaomadused as any).kulvamine[0].sordid;
-    expect(sordid(buildActivity(seed({ article: art }), cls))[0].seemneSertifikaat).toBe('C1');
+    const cert = (l: Partial<BuildLine>) => sordid(buildActivity(seed({ article: art, ...l }), cls))[0].seemneSertifikaat;
+    expect(cert({})).toBe('C1');
+    expect(cert({ priaSpec: 'C2' })).toBe('C2');
+    expect(cert({ priaSpec: 'C2', priaSeedCertificate: 'C2' })).toBe('C2');
+    expect(cert({ priaSeedCertificate: 'C2', priaSpec: 'C1' })).toBe('C2');
+    expect(cert({ priaSeedCertificate: 'C2', priaSpec: 'C1', article: { ...art, priaSpec: 'C1' } })).toBe('C2');
+    expect(cert({ priaSpec: 'C2', article: { ...art, priaSpec: 'C1' } })).toBe('C2');
   });
 });
