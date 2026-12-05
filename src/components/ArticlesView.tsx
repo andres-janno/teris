@@ -244,6 +244,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
             <Table scroll="fill" bordered className="[&>tfoot>tr>td]:border-t">
               <TableHeader>
                 <TableRow>
+                  <TableHead actions pin="start"><span className="sr-only">Muuda</span></TableHead>
                   <TableHead>Kategooria</TableHead>
                   <TableHead title="Terade kultuur, väetise ja taimekaitsevahendi täpsustus (PRIA)">Täpsustus</TableHead>
                   <TableHead>Nimetus</TableHead>
@@ -262,7 +263,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
               </TableHeader>
               <TableBody>
                 {!loading && filtered.length === 0 && (
-                  <TableEmpty colSpan={canManageFinance ? 14 : 11}>
+                  <TableEmpty colSpan={canManageFinance ? 15 : 12}>
                     {articles.length === 0
                       ? 'Artikleid pole. Lisa seemned, väetised, taimekaitsevahendid ja teenused.'
                       : 'Otsingule vastavaid artikleid ei leitud.'}
@@ -270,6 +271,11 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                 )}
                 {filtered.map((m) => (
                   <TableRow key={m.id} tone={m.isActive ? undefined : 'muted'} onClick={() => (isGoods(m.category.group) ? setStockCard(m) : setForm(m))}>
+                    <TableCell actions pin="start">
+                      <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm(m); }}>
+                        <Edit2 size={15} />
+                      </Button>
+                    </TableCell>
                     <TableCell wrap>{m.category.name}</TableCell>
                     <TableCell wrap>{refinement(m)}</TableCell>
                     <TableCell wrap title={m.notes ?? undefined}>
@@ -298,9 +304,6 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                     <TableCell numeric className={diffQty(m) < 0 ? overuseClass : undefined}>{hasQty(m) ? fmtQty(diffQty(m)) : '–'}</TableCell>
                     <TableCell numeric>{m.usageCount ?? 0}</TableCell>
                     <TableCell actions>
-                      <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm(m); }}>
-                        <Edit2 size={15} />
-                      </Button>
                       <Button variant="ghost" size="icon-sm" title="Asenda teise materjaliga (nt kirjaviga nimes)" aria-label="Asenda" onClick={(e) => { e.stopPropagation(); setMerge(m); }}>
                         <GitMerge size={15} />
                       </Button>
@@ -314,6 +317,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
               {canManageFinance && filtered.length > 0 && (
                 <TableFooter sticky>
                   <TableRow>
+                    <TableCell actions pin="start" className="z-3!" />
                     <TableCell colSpan={7}><strong>Kokku</strong></TableCell>
                     <TableCell numeric><strong>{fmtEur(totalStockValue)}</strong></TableCell>
                     <TableCell colSpan={5} />

@@ -90,32 +90,35 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
       <Table scroll="fill" bordered>
         <TableHeader>
           <TableRow>
+            <TableHead actions pin="start"><span className="sr-only">Muuda</span></TableHead>
             <TableHead>Kuupäev</TableHead>
-            <TableHead>Liik</TableHead>
-            <TableHead>Ladu</TableHead>
-            <TableHead>Tarnija / põhjus</TableHead>
             <TableHead>Dokument</TableHead>
+            <TableHead>Tarnija / põhjus</TableHead>
+            <TableHead>Liik</TableHead>
             <TableHead numeric>Ridu</TableHead>
             <TableHead numeric>Summa</TableHead>
-            <TableHead actions><span className="sr-only">Tegevused</span></TableHead>
+            <TableHead>Ladu</TableHead>
+            <TableHead actions><span className="sr-only">Kustuta</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {docs.length === 0 && <TableEmpty colSpan={8}>Laokandeid pole.</TableEmpty>}
+          {docs.length === 0 && <TableEmpty colSpan={9}>Laokandeid pole.</TableEmpty>}
           {docs.map((d) => (
             <TableRow key={d.id}>
+              <TableCell actions pin="start">
+                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setForm({ kind: d.kind, initial: d })}><Edit2 size={15} /></Button>
+              </TableCell>
               <TableCell>{formatDate(d.date)}</TableCell>
-              <TableCell>{STOCK_DOC_KIND_LABEL[d.kind]}</TableCell>
-              <TableCell wrap>{d.kind === 'TRANSFER' ? `${d.warehouseName} → ${d.toWarehouseName}` : d.warehouseName}</TableCell>
-              <TableCell wrap>{party(d)}</TableCell>
               <TableCell>{d.documentNo ?? ''}</TableCell>
+              <TableCell wrap>{party(d)}</TableCell>
+              <TableCell>{STOCK_DOC_KIND_LABEL[d.kind]}</TableCell>
               <TableCell numeric>{d.lines.length}</TableCell>
               <TableCell numeric>
                 {d.hasShortage && <Badge tone="danger" className={cellBadgeLeadClass} title="Ülekandel on puudujääk: osa kogusest polnud lähtelaos hinnaga olemas, maksumus jääb tühjaks">puudujääk</Badge>}
                 {fmtEur(d.total)}{d.hasUnpriced && <span className={tableMutedClass} title="Osa ridu on hindamata"> *</span>}
               </TableCell>
+              <TableCell wrap>{d.kind === 'TRANSFER' ? `${d.warehouseName} → ${d.toWarehouseName}` : d.warehouseName}</TableCell>
               <TableCell actions>
-                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setForm({ kind: d.kind, initial: d })}><Edit2 size={15} /></Button>
                 <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={() => remove(d)}><Trash2 size={15} /></Button>
               </TableCell>
             </TableRow>

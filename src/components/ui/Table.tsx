@@ -57,10 +57,11 @@ export const TableHead: React.FC<
   React.ComponentProps<'th'> & { numeric?: boolean; pin?: TablePin; actions?: boolean; sort?: 'asc' | 'desc' | 'none' }
 > = ({ className, numeric, pin, actions, sort, ...props }) => {
   const dense = useContext(TableDensity);
+  const resolvedPin = pin ?? (actions ? 'end' : undefined);
   return (
     <th
       aria-sort={sort ? ARIA_SORT[sort] : undefined}
-      className={cn(tableHeadClass({ numeric, pin: actions ? 'end' : pin, sortable: !!sort, dense }), className)}
+      className={cn(tableHeadClass({ numeric, pin: resolvedPin, actions, sortable: !!sort, dense }), className)}
       {...props}
     />
   );
@@ -70,8 +71,9 @@ export const TableCell: React.FC<React.ComponentProps<'td'> & { numeric?: boolea
   className, numeric, wrap, pin, actions, children, ...props
 }) => {
   const dense = useContext(TableDensity);
+  const resolvedPin = pin ?? (actions ? 'end' : undefined);
   return (
-    <td className={cn(tableCellClass({ numeric, wrap, pin: actions ? 'end' : pin, dense }), className)} {...props}>
+    <td className={cn(tableCellClass({ numeric, wrap, pin: resolvedPin, actions, dense }), className)} {...props}>
       {actions ? <div className="flex items-center justify-center gap-0.5">{children}</div> : children}
     </td>
   );

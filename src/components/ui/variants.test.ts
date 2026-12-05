@@ -220,6 +220,13 @@ describe('tabel', () => {
     expect(c).toContain('bg-popover');
     expect(v.tableCellClass({})).not.toContain('bg-popover');
   });
+  it('vasakule kinnitatud tegevuste veerg on kitsas ja vasakul', () => {
+    const c = v.tableCellClass({ pin: 'start', actions: true });
+    expect(c).toContain('left-0');
+    expect(c).toContain('w-px');
+    expect(c).toContain('text-center');
+    expect(v.tableHeadClass({ pin: 'start', actions: true })).toContain('w-px');
+  });
   it('tihe tabel väiksema polstriga', () => {
     expect(v.tableCellClass({ dense: true })).toContain('py-1');
     expect(v.tableCellClass({ dense: true })).not.toContain('py-1.5');

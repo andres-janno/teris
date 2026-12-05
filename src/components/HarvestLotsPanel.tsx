@@ -1,9 +1,9 @@
 // src/components/HarvestLotsPanel.tsx — saagipartiide register (finantsõigusega)
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Edit2, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { formatQty } from '../services/units';
-import { alertDialog } from './ConfirmDialog';
+import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { HarvestLotDialog } from './HarvestLotDialog';
 import type { Article } from '../types/fieldWork';
 import type { Warehouse } from '../types/stock';
@@ -48,6 +48,17 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
 
   const shown = lots.filter((l) => !status || l.status === status);
 
+  const remove = async (l: HarvestLotSummary) => {
+    if (!(await confirmDialog(`Kas kustutan saagipartii "${l.name}"?`))) return;
+    try {
+      await api.deleteHarvestLot(l.id);
+      await reload();
+      onChanged();
+    } catch (err) {
+      alertDialog(errorText(err));
+    }
+  };
+
   return (
     <>
       <div className={registerActionsBarClass}>
@@ -67,6 +78,7 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
       <Table scroll="fill" bordered>
         <TableHeader>
           <TableRow>
+            <TableHead actions pin="start"><span className="sr-only">Muuda</span></TableHead>
             <TableHead>Nimi</TableHead>
             <TableHead>Kultuur</TableHead>
             <TableHead>Hooaeg</TableHead>
@@ -75,12 +87,16 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
             <TableHead numeric>Punkri kaal, t</TableHead>
             <TableHead>Staatus</TableHead>
             <TableHead numeric>Kandeid</TableHead>
+            <TableHead actions><span className="sr-only">Kustuta</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {shown.length === 0 && <TableEmpty colSpan={8}>Saagipartiisid pole.</TableEmpty>}
+          {shown.length === 0 && <TableEmpty colSpan={10}>Saagipartiisid pole.</TableEmpty>}
           {shown.map((l) => (
             <TableRow key={l.id} onClick={() => setDialog({ lotId: l.id })}>
+              <TableCell actions pin="start">
+                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setDialog({ lotId: l.id }); }}><Edit2 size={15} /></Button>
+              </TableCell>
               <TableCell wrap>{l.name}</TableCell>
               <TableCell>{l.cropName}</TableCell>
               <TableCell>{l.seasonYear}</TableCell>
@@ -89,6 +105,9 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
               <TableCell numeric>{l.bunkerTonnes == null ? '–' : formatQty(l.bunkerTonnes)}</TableCell>
               <TableCell>{HARVEST_LOT_STATUS_LABEL[l.status]}</TableCell>
               <TableCell numeric>{l.entryCount}</TableCell>
+              <TableCell actions>
+                {l.entryCount === 0 && <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(l); }}><Trash2 size={15} /></Button>}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

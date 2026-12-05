@@ -64,6 +64,9 @@ export const WarehousesPanel: React.FC<Props> = ({ warehouses, onChanged }) => {
 
   const row = (w: Warehouse) => (
     <TableRow key={w.id} tone={w.isActive ? undefined : 'muted'}>
+      <TableCell actions pin="start">
+        <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setForm(w)}><Edit2 size={15} /></Button>
+      </TableCell>
       <TableCell wrap>
         <span className={tableNameClass}>{w.name}</span>
         {w.isDefault && <Badge tone="info" className={cellBadgeClass}>Põhiladu</Badge>}
@@ -72,7 +75,6 @@ export const WarehousesPanel: React.FC<Props> = ({ warehouses, onChanged }) => {
       <TableCell>{w.poiName ? <><MapPin size={13} /> {w.poiName}</> : <span className={tableMutedClass}>–</span>}</TableCell>
       <TableCell wrap className={tableMutedClass}>{w.notes ?? ''}</TableCell>
       <TableCell actions>
-        <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setForm(w)}><Edit2 size={15} /></Button>
         {!w.isDefault && !w.fieldId && <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={() => remove(w)}><Trash2 size={15} /></Button>}
       </TableCell>
     </TableRow>
@@ -88,17 +90,18 @@ export const WarehousesPanel: React.FC<Props> = ({ warehouses, onChanged }) => {
       <Table scroll="fill" bordered>
         <TableHeader>
           <TableRow>
+            <TableHead actions pin="start"><span className="sr-only">Muuda</span></TableHead>
             <TableHead>Ladu</TableHead>
             <TableHead>Asukoht</TableHead>
             <TableHead>Märkus</TableHead>
-            <TableHead actions><span className="sr-only">Tegevused</span></TableHead>
+            <TableHead actions><span className="sr-only">Kustuta</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {mainWarehouses.map(row)}
           {fieldWarehouses.length > 0 && (
             <TableRow tone="group">
-              <TableCell wrap colSpan={4}>
+              <TableCell wrap colSpan={5}>
                 <strong>Põllu laod</strong>
                 <span className={tableMutedClass}> — koristatud punkrid enne vedu; tekivad esimesel koristusel automaatselt</span>
               </TableCell>

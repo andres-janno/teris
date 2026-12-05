@@ -236,20 +236,21 @@ export const tableClass = ({ bordered = false }: { bordered?: boolean } = {}): s
 const PIN_BG = 'bg-popover group-hover:bg-table-hover group-data-[selected]:bg-table-selected';
 
 export const tableHeadClass = ({
-  numeric = false, pin, sortable = false, dense = false,
-}: { numeric?: boolean; pin?: TablePin; sortable?: boolean; dense?: boolean }): string =>
+  numeric = false, pin, actions = false, sortable = false, dense = false,
+}: { numeric?: boolean; pin?: TablePin; actions?: boolean; sortable?: boolean; dense?: boolean }): string =>
   cn(
     'sticky top-0 z-[2] whitespace-nowrap border-b border-border bg-table-head text-2xs font-semibold uppercase tracking-wide text-muted-foreground',
     dense ? 'px-1.5 py-1' : 'px-2.5 py-2',
     numeric ? 'text-right' : 'text-left',
     pin === 'start' && 'left-0 z-[3]',
-    pin === 'end' && 'right-0 z-[3] w-px px-1.5 text-center',
+    pin === 'end' && 'right-0 z-[3]',
+    (actions || pin === 'end') && 'w-px px-1.5 text-center',
     sortable && 'cursor-pointer select-none hover:text-foreground'
   );
 
 export const tableCellClass = ({
-  numeric = false, wrap = false, pin, dense = false,
-}: { numeric?: boolean; wrap?: boolean; pin?: TablePin; dense?: boolean }): string =>
+  numeric = false, wrap = false, pin, actions = false, dense = false,
+}: { numeric?: boolean; wrap?: boolean; pin?: TablePin; actions?: boolean; dense?: boolean }): string =>
   cn(
     'border-b border-border align-middle',
     dense ? 'px-1.5 py-1' : 'px-2.5 py-1.5',
@@ -257,7 +258,8 @@ export const tableCellClass = ({
     numeric && 'text-right tabular-nums',
     pin && `sticky z-[1] ${PIN_BG}`,
     pin === 'start' && 'left-0',
-    pin === 'end' && 'right-0 w-px px-1.5 text-center'
+    pin === 'end' && 'right-0',
+    (actions || pin === 'end') && 'w-px px-1.5 text-center'
   );
 
 const ROW_TONES: Record<TableRowTone, string> = {
