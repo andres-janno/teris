@@ -1231,7 +1231,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
                 {/* Plaani muutmine eraldi aknas (nagu kande lisamine); Esc sulgeb ainult selle akna */}
                 {editingPlan && !workLocked && (
                   <Dialog open onOpenChange={(open) => { if (!open) setEditingPlan(false); }}>
-                    <DialogContent size="xl" dismissible={!planBusy}>
+                    <DialogContent size="lg" dismissible={!planBusy}>
                       <DialogHeader
                         title={`${isUnplanned(selected) ? 'Lisa plaan' : 'Muuda plaani'}: ${selected.workTypeName}`}
                         description={activeLabel}

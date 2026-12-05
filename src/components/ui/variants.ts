@@ -191,6 +191,8 @@ const DIALOG_SIZES = {
   sm: 'w-[min(440px,94vw)]',
   md: 'w-[min(640px,94vw)]',
   lg: 'w-[min(840px,96vw)]',
+  // Põllutöö kande aken: kaks väljarida ja N/P/K veerud mahuvad
+  wide: 'w-[min(1000px,96vw)]',
   xl: 'w-[min(1240px,96vw)]',
   full: 'w-[min(1600px,96vw)]',
   // Sisu järgi (hooaegade register): kitsamal ekraanil kerib.

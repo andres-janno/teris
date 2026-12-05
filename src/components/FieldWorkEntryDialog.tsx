@@ -475,7 +475,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   return (
     <>
     <Dialog open onOpenChange={(open) => { if (!open) void requestClose(); }}>
-      <DialogContent size="xl" dismissible={!busy}>
+      <DialogContent size="wide" dismissible={!busy}>
         <DialogForm onSubmit={save}>
           <DialogHeader title={`${entry ? 'Muuda kannet' : 'Lisa kanne'}: ${work.workTypeName}`} description={fieldLabel} />
 
