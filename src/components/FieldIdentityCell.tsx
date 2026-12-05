@@ -84,12 +84,6 @@ export const FieldIdentityCell: React.FC<FieldIdentityCellProps> = ({
               {field.fieldCode}
             </Badge>
           )}
-          {field.operatorName && (
-            <Badge title="Operaator">
-              <User size={11} className="shrink-0 opacity-75" />
-              {field.operatorName}
-            </Badge>
-          )}
         </div>
         {areaHa != null && (
           <span
@@ -103,6 +97,16 @@ export const FieldIdentityCell: React.FC<FieldIdentityCellProps> = ({
           </span>
         )}
       </div>
+
+      {/* Operaator eraldi real */}
+      {field.operatorName && (
+        <div className="mt-1 flex min-w-0">
+          <Badge title="Operaator">
+            <User size={11} className="shrink-0 opacity-75" />
+            {field.operatorName}
+          </Badge>
+        </div>
+      )}
     </>
   );
 };
