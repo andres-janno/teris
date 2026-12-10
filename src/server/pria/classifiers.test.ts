@@ -38,6 +38,14 @@ describe('ClassifierIndex', () => {
   });
 });
 
+describe('sama nimega mitu koodi', () => {
+  it('eelistab nimest tuletatud koodi sõltumata järjekorrast', () => {
+    const rows = [{ group: 'TEGEVUS', code: 'KULTIVEERIMNE', name: 'Kultiveerimine' }, { group: 'TEGEVUS', code: 'KULTIVEERIMINE', name: 'Kultiveerimine' }];
+    expect(buildClassifierIndex(rows).code('TEGEVUS', 'Kultiveerimine')).toBe('KULTIVEERIMINE');
+    expect(buildClassifierIndex([...rows].reverse()).code('TEGEVUS', 'Kultiveerimine')).toBe('KULTIVEERIMINE');
+  });
+});
+
 describe('refreshClassifiersFromPria', () => {
   const U = { country: 'EST', personalCode: '00000000000' };
   let saved: Awaited<ReturnType<typeof prisma.priaRegistrySync.findUnique>>;

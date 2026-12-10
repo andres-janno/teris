@@ -1,7 +1,7 @@
 // src/server/pria/classifiers.ts — PRIA klassifikaatorid: algväärtused, PRIA-st värskendamine, otsing nime või koodi järgi.
 import { prisma } from '../db.ts';
 import { CLASSIFIER_SEED } from './classifierSeed.ts';
-import { DEMO_CLASSIFIERS } from './classifierDemo.ts';
+import { DEMO_CLASSIFIERS, demoCode } from './classifierDemo.ts';
 import { getPriaSettings } from './settings.ts';
 import type { PriaTransport } from './transport.ts';
 import type { PriaUser } from './types.ts';
@@ -21,7 +21,11 @@ export function buildClassifierIndex(rows: { group: string; code: string; name: 
     code(group, v) {
       if (!v) return null;
       const items = byGroup.get(group) ?? [];
-      return items.find((i) => i.code === v)?.code ?? items.find((i) => key(i.name) === key(v))?.code ?? null;
+      const exact = items.find((i) => i.code === v);
+      if (exact) return exact.code;
+      // Sama nimega mitu koodi (PRIA-s nt KULTIVEERIMINE ja kirjaveaga KULTIVEERIMNE): eelista nimest tuletatud koodi, siis tähestikus esimest
+      const byName = items.filter((i) => key(i.name) === key(v));
+      return byName.find((i) => i.code === demoCode(i.name))?.code ?? byName.map((i) => i.code).sort()[0] ?? null;
     },
     name: (group, code) => byGroup.get(group)?.find((i) => i.code === code)?.name ?? null,
     list: (group) => [...(byGroup.get(group) ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'et'))
