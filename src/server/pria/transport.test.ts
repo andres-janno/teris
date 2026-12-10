@@ -17,7 +17,7 @@ describe('XRoadTransport', () => {
     const seen: { url?: string; init?: RequestInit } = {};
     const t = new XRoadTransport(cfg, fakeFetch(200, { success: true, pollud: [] }, seen));
     await t.fields(user, 123, 2026);
-    expect(seen.url).toBe('https://ss.example/r1/ee-test/GOV/70000536/toetusteRegister/pollud?klientId=123&aasta=2026');
+    expect(seen.url).toBe('https://ss.example/r1/ee-test/GOV/70000536/toetusteRegister/poldudeHaldamine/pold?klientId=123&aasta=2026');
     const h = new Headers(seen.init!.headers);
     expect(h.get('X-Road-Client')).toBe('ee-test/COM/12345678/teris');
     expect(h.get('X-Road-UserId')).toBe('EE38001010000');

@@ -114,7 +114,7 @@ export function PriaAdminView() {
             <Field label="X-tee klient (INSTANCE/CLASS/MEMBER/SUBSYSTEM)" htmlFor="pria-client">
               <Input id="pria-client" value={form.xroadClient} onChange={(e) => set({ xroadClient: e.target.value })} maxLength={200} />
             </Field>
-            <Field label="PRIA teenuse ID" htmlFor="pria-service">
+            <Field label="PRIA alamsüsteem (INSTANCE/CLASS/MEMBER/SUBSYSTEM)" htmlFor="pria-service">
               <Input id="pria-service" value={form.serviceId} onChange={(e) => set({ serviceId: e.target.value })} maxLength={200} />
             </Field>
             <Field label="Isikukood testiks (valikuline)" htmlFor="pria-test-code">
@@ -142,7 +142,7 @@ export function PriaAdminView() {
           </Alert>
         )}
         <p className={adminHintClass}>
-          „X-tee test“ kasutab PRIA testkeskkonda (ee-test): klient ja teenus algavad „ee-test/“ või „ee-dev/“. „X-tee“ on päris PRIA (EE). Ühenduse test kasutab vormil olevaid väärtusi ka enne salvestamist; isikukoodiga tehakse lisaks üks päris PRIA päring (esindatavad).
+          „X-tee test“ kasutab PRIA test- või arenduskeskkonda: klient ja alamsüsteem algavad „ee-test/“ või „ee-dev/“. „X-tee“ on päris PRIA (EE). PRIA alamsüsteem on nt „ee-dev/GOV/70005967/toetusteregister“ (tähesuurus loeb); Teris kasutab selle all teenuseid poldudeHaldamine ja poldudeKlassifikaatorid. Ühenduse test kasutab vormil olevaid väärtusi ka enne salvestamist; isikukoodiga tehakse lisaks üks päris PRIA päring (esindatavad).
         </p>
       </Card>
       <Card className={adminCardClass}>

@@ -37,7 +37,7 @@ export class MockPriaTransport implements PriaTransport {
     this.guard();
     return this.stored.filter((a) => a.aasta === year && (!fieldExchangeId || a.poldAndmevahetuseId === fieldExchangeId)).map((a) => ({ ...a }));
   }
-  async classifier(_u: PriaUser, group: string) { this.guard(); return this.classifiers.get(group) ?? []; }
+  async classifier(_u: PriaUser | null, group: string) { this.guard(); return this.classifiers.get(group) ?? []; }
 
   private validate(a: PriaActivityDto, year: number, method: 'POST' | 'PUT'): PriaError | null {
     const field = (this.fieldsByYear.get(year) ?? []).find((f) => f.andmevahetuseId === a.poldAndmevahetuseId);

@@ -1,7 +1,7 @@
 // src/server/pria/transport.ts — PRIA e-põlluraamatu ühenduskiht. XRoadTransport = REST turvaserverile,
 // MockPriaTransport (mockTransport.ts) = kohalik aseaine. Režiim platvormi seadetest (settings.ts).
 import { countryCode2, PRIA_PATHS } from './paths.ts';
-import { getPriaSettings, settingsProblem, type PriaSettings } from './settings.ts';
+import { getPriaSettings, priaSubsystem, settingsProblem, type PriaSettings } from './settings.ts';
 import { PriaRequestError, PriaUnavailableError, type PriaActivityDto, type PriaClassifierItem, type PriaDeleteResponse,
   type PriaError, type PriaFieldDto, type PriaRepresented, type PriaSaveResponse, type PriaUser } from './types.ts';
 import { demoTransportFor } from './mockTransport.ts';
@@ -12,7 +12,8 @@ export interface PriaTransport {
   activities(u: PriaUser, clientId: number, year: number, fieldExchangeId?: string): Promise<PriaActivityDto[]>;
   saveActivities(u: PriaUser, method: 'POST' | 'PUT', clientId: number, year: number, acts: PriaActivityDto[]): Promise<PriaSaveResponse>;
   deleteActivities(u: PriaUser, clientId: number, year: number, ids: string[]): Promise<PriaDeleteResponse>;
-  classifier(u: PriaUser, group: string): Promise<PriaClassifierItem[]>;
+  /** u = null: päring ilma isikukoodita (klassifikaatorid seda ei nõua). */
+  classifier(u: PriaUser | null, group: string): Promise<PriaClassifierItem[]>;
 }
 
 const TIMEOUT_MS = 60_000;
@@ -37,12 +38,12 @@ export class XRoadTransport implements PriaTransport {
   constructor(cfg: PriaSettings, fetchImpl: typeof fetch = fetch) { this.cfg = cfg; this.fetchImpl = fetchImpl; }
 
   private async call<T extends { success?: boolean; veateated?: PriaError[] }>(
-    method: string, path: string, u: PriaUser, q: Query, body?: unknown, opts: { throwOnFailure?: boolean } = { throwOnFailure: true }
+    method: string, path: string, u: PriaUser | null, q: Query, body?: unknown, opts: { throwOnFailure?: boolean } = { throwOnFailure: true }
   ): Promise<T> {
-    const url = `${this.cfg.securityServerUrl.replace(/\/+$/, '')}/r1/${this.cfg.serviceId}/${path}${queryString(q)}`;
+    const url = `${this.cfg.securityServerUrl.replace(/\/+$/, '')}/r1/${priaSubsystem(this.cfg.serviceId)}/${path}${queryString(q)}`;
     const headers = {
       'X-Road-Client': this.cfg.xroadClient,
-      'X-Road-UserId': `${countryCode2(u.country)}${u.personalCode}`, // vigane riigikood on programmeerimisviga, mitte PRIA katkestus
+      ...(u ? { 'X-Road-UserId': `${countryCode2(u.country)}${u.personalCode}` } : {}), // vigane riigikood on programmeerimisviga, mitte PRIA katkestus
       accept: 'application/json',
       ...(body === undefined ? {} : { 'content-type': 'application/json' })
     };
@@ -87,7 +88,7 @@ export class XRoadTransport implements PriaTransport {
   async deleteActivities(u: PriaUser, clientId: number, year: number, ids: string[]) {
     return this.call<PriaDeleteResponse>('DELETE', PRIA_PATHS.activities, u, { klientId: clientId, aasta: year, andmevahetuseId: ids }, undefined, { throwOnFailure: false });
   }
-  async classifier(u: PriaUser, group: string) {
+  async classifier(u: PriaUser | null, group: string) {
     return (await this.call<Envelope & { klassifikaatorid?: PriaClassifierItem[] }>('GET', PRIA_PATHS.classifier, u, { kood: group })).klassifikaatorid ?? [];
   }
 }

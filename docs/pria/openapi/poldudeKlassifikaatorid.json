@@ -1,0 +1,607 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "ePRIA P\u00f5ldude haldamise teenuste (PHT) X-tee klassifikaatorite p\u00e4rimise teenused",
+        "description": "ePRIA P\u00f5ldude haldamise teenuste (PHT) X-tee klassifikaatorite p\u00e4rimise teenused",
+        "contact": {
+            "name": "Klienditugi",
+            "url": "https://www.pria.ee",
+            "email": "info@pria.ee"
+        },
+        "version": "1.0"
+    },
+    "servers": [
+        {
+            "url": "/pold/ext/xtee/klassifikaatorid"
+        }
+    ],
+    "paths": {
+        "/maakasutus": {
+            "get": {
+                "summary": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke TAKS/OTT maakasutuse klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "description": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke TAKS/OTT maakasutuse klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "operationId": "getMaakasutusKlfXtee",
+                "parameters": [
+                    {
+                        "name": "aasta",
+                        "in": "query",
+                        "description": "(Hetke)perioodi aasta",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetMaakasutusResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        },
+        "/yhik": {
+            "get": {
+                "summary": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke \u00fchikute klassifikaatoreid, et kasutada e-p\u00f5lluraamatu /tegevus teenuseid ja pakkuda klassifikaatorite valikut koodide ja kirjeldustega.",
+                "description": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke \u00fchikute klassifikaatoreid, et kasutada e-p\u00f5lluraamatu /tegevus teenuseid ja pakkuda klassifikaatorite valikut koodide ja kirjeldustega.",
+                "operationId": "getYhikKlfXtee",
+                "parameters": [
+                    {
+                        "name": "kood",
+                        "in": "query",
+                        "description": "\u00dchiku klassifikaatori kood",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "kategooria",
+                        "in": "query",
+                        "description": "Tegevuse kategooria nimi",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "kokku",
+                        "in": "query",
+                        "description": "\u00dchik kokku jah/ei v\u00e4\u00e4rtus",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "aeg",
+                        "in": "query",
+                        "description": "Aeg, mis peaks olema suurem v\u00f5i v\u00f5rdne vajaliku klassifikaatori kehtivus algusajast ja v\u00e4iksem kui kehtivuse l\u00f5ppaeg. Kujul yyyy-MM-dd'T'HH:mm:ss.SSSZ.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetYhikKlfResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        },
+        "/kasutusoigus": {
+            "get": {
+                "summary": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke TAKS/OTT kasutus\u00f5iguste klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "description": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke TAKS/OTT kasutus\u00f5iguste klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "operationId": "getKasutusOigusKlfXtee",
+                "parameters": [
+                    {
+                        "name": "aasta",
+                        "in": "query",
+                        "description": "(Hetke)perioodi aasta",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetKasutusOigusResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        },
+        "/klassifikaator": {
+            "get": {
+                "summary": "Teenus v\u00f5imaldab p\u00e4rida e-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke MATS klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "description": "Teenus v\u00f5imaldab p\u00e4rida e-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke MATS klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "operationId": "getKlassifikaatorKlfXtee",
+                "parameters": [
+                    {
+                        "name": "kood",
+                        "in": "query",
+                        "description": "Klassifikaatori grupi kood, mille klassifikaatoreid p\u00e4ritakse (nt TEGEVUS)",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetKlassifikaatorKlfResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        },
+        "/pollukultuur": {
+            "get": {
+                "summary": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke TAKS/OTT p\u00f5llukultuuri klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "description": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke TAKS/OTT p\u00f5llukultuuri klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "operationId": "getPollukultuurKlf",
+                "parameters": [
+                    {
+                        "name": "aasta",
+                        "in": "query",
+                        "description": "(Hetke)perioodi aasta",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "maakasutus",
+                        "in": "query",
+                        "description": "P\u00f5llu maakasutuse v\u00e4\u00e4rtuse kood filtreerimiseks",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "kaasaKsmVahekultuurid",
+                        "in": "query",
+                        "description": "Kas lisada vastusesse KSM vahekultuurid (vaikimisi false). Lisatakse ainult need vahekultuurid, mille kood ei kattu juba vastuses olevate p\u00f5llukultuuride koodidega.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetPollukultuurKlfResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        },
+        "/pollukultuur-otstarve": {
+            "get": {
+                "summary": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke TAKS/OTT p\u00f5llukultuuri otstarbe klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "description": "Teenus v\u00f5imaldab p\u00e4rida E-p\u00f5lluraamatu x-tee teenuste jaoks vajalikke TAKS/OTT p\u00f5llukultuuri otstarbe klassifikaatoreid ja pakkuda loetelusid klassifikaatorite elementide koodide ja nimetustega, et t\u00f5lgendada e-p\u00f5lluraamatust saadud vastuseid ja andmeid e-p\u00f5lluraamatusse saata.",
+                "operationId": "getPollukultuurOtstarveKlf",
+                "parameters": [
+                    {
+                        "name": "aasta",
+                        "in": "query",
+                        "description": "(Hetke)perioodi aasta",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetPollukultuurOtstarveKlfResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "GetMaakasutusResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "maakasutused": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud maakasutustest",
+                        "items": {
+                            "$ref": "#/components/schemas/MaakasutusKlfResponseDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "MaakasutusKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "kood": {
+                        "type": "string",
+                        "description": "Maakasutuse klassifikaatori kood"
+                    },
+                    "nimetus": {
+                        "type": "string",
+                        "description": "Maakasutuse klassifikaatori nimetus"
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Aasta, mil klassifikaator on aktiivne"
+                    }
+                }
+            },
+            "GetPollukultuurKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "pollukultuurid": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud p\u00f5llukultuuridest",
+                        "items": {
+                            "$ref": "#/components/schemas/PollukultuurKlfResponseDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "PollukultuurKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "kood": {
+                        "type": "string",
+                        "description": "Pollukultuuri klassifikaatori kood"
+                    },
+                    "nimetus": {
+                        "type": "string",
+                        "description": "Pollukultuuri klassifikaatori nimetus"
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Aasta, mil klassifikaator on aktiivne"
+                    },
+                    "tapsustused": {
+                        "type": "array",
+                        "description": "P\u00f5llukultuuri t\u00e4psustuste loetelu",
+                        "items": {
+                            "$ref": "#/components/schemas/PollukultuurKlfResponseDTO"
+                        }
+                    }
+                }
+            },
+            "GetKasutusOigusResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "kasutusOigused": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud kasutus\u00f5igustest",
+                        "items": {
+                            "$ref": "#/components/schemas/KasutusoigusKlfResponseDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "KasutusoigusKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "kood": {
+                        "type": "string",
+                        "description": "Kasutus\u00f5iguse klassifikaatori kood"
+                    },
+                    "nimetus": {
+                        "type": "string",
+                        "description": "Kasutus\u00f5iguse klassifikaatori nimetus"
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Aasta, mil klassifikaator on aktiivne"
+                    },
+                    "kirjeldus": {
+                        "type": "string",
+                        "description": "Kasutus\u00f5iguse klassifikaatori kirjeldus"
+                    }
+                }
+            },
+            "GetPollukultuurOtstarveKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "otstarbed": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud p\u00f5llukultuuri otstarvetest",
+                        "items": {
+                            "$ref": "#/components/schemas/PollukultuurOtstarveKlfResponseDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "PollukultuurOtstarveKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "kood": {
+                        "type": "string",
+                        "description": "Pollukultuuri otstarbe klassifikaatori kood"
+                    },
+                    "nimetus": {
+                        "type": "string",
+                        "description": "Pollukultuuri otstarbe klassifikaatori nimetus"
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Aasta, mil klassifikaator on aktiivne"
+                    },
+                    "kirjeldus": {
+                        "type": "string",
+                        "description": "Pollukultuuri otstarbe klassifikaatori kirjeldus"
+                    }
+                }
+            },
+            "GetYhikKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "yhikud": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud \u00fchikutest",
+                        "items": {
+                            "$ref": "#/components/schemas/YhikKlfResponseDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "YhikKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "kood": {
+                        "type": "string",
+                        "description": "\u00dchiku klassifikaatori kood"
+                    },
+                    "nimetus": {
+                        "type": "string",
+                        "description": "\u00dchiku klassifikaatori nimetus"
+                    },
+                    "tegevus": {
+                        "type": "string",
+                        "description": "Tegevuse nimi"
+                    },
+                    "kategooria": {
+                        "type": "string",
+                        "description": "Tegevuse kategooria nimi"
+                    },
+                    "kokku": {
+                        "type": "boolean",
+                        "description": "\u00dchik kokku jah/ei v\u00e4\u00e4rtus."
+                    },
+                    "vasteNr": {
+                        "type": "number",
+                        "format": "long",
+                        "description": "Seos samaliigiliste \u00fchikute ja kokku \u00fchikute vahel"
+                    }
+                }
+            },
+            "GetKlassifikaatorKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "klassifikaatorid": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud klassifikaatoritest",
+                        "items": {
+                            "$ref": "#/components/schemas/KlassifikaatorKlfResponseDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "KlassifikaatorKlfResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "kood": {
+                        "type": "string",
+                        "description": "MATS klassifikaatori kood"
+                    },
+                    "nimetus": {
+                        "type": "string",
+                        "description": "MATS klassifikaatori nimetus"
+                    },
+                    "lyhend": {
+                        "type": "string",
+                        "description": "MATS klassifikaatori l\u00fchend"
+                    },
+                    "selgitus": {
+                        "type": "string",
+                        "description": "MATS klassifikaatori selgitus"
+                    },
+                    "klassifikaatorKood": {
+                        "type": "string",
+                        "description": "MATS klassifikaatori klassifikaatori kood"
+                    },
+                    "seosed": {
+                        "type": "array",
+                        "description": "MATS klassifikaatori seosed teiste klassifikaatoritega",
+                        "items": {
+                            "$ref": "#/components/schemas/KlassifikaatorKlfResponseDTO"
+                        }
+                    }
+                }
+            },
+            "VeateadeDTO": {
+                "type": "object",
+                "properties": {
+                    "kood": {
+                        "type": "string",
+                        "description": "Veateate kood"
+                    },
+                    "kirjeldus": {
+                        "type": "string",
+                        "description": "Veateate kirjeldus"
+                    }
+                }
+            }
+        }
+    }
+}

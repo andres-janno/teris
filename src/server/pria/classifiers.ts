@@ -51,9 +51,9 @@ export const CLASSIFIERS_EMPTY_ERROR = 'PRIA ei tagastanud ühtegi klassifikaato
 
 /** Värskendab grupid PRIA-st, kui viimasest õnnestumisest on üle 24 h. Tühja vastusega gruppi ei puututa.
  *  Kui kõik grupid tulid tühjad, salvestatakse viga (õnnestumise aega ei uuendata) ja visatakse erind. */
-export async function refreshClassifiersFromPria(t: PriaTransport, u: PriaUser, now = new Date()): Promise<number> {
+export async function refreshClassifiersFromPria(t: PriaTransport, u: PriaUser | null, now = new Date(), opts: { force?: boolean } = {}): Promise<number> {
   const prev = await prisma.priaRegistrySync.findUnique({ where: { source: 'CLASSIFIERS' } });
-  if (prev?.lastSuccessAt && now.getTime() - prev.lastSuccessAt.getTime() < REFRESH_HOURS * 3_600_000) return 0;
+  if (!opts.force && prev?.lastSuccessAt && now.getTime() - prev.lastSuccessAt.getTime() < REFRESH_HOURS * 3_600_000) return 0;
   let count = 0;
   for (const group of PRIA_CLASSIFIER_GROUPS) {
     const items = await t.classifier(u, group);

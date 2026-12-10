@@ -1,0 +1,2233 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "ePRIA P\u00f5ldude haldamise teenuste (PHT) X-tee teenused",
+        "description": "ePRIA P\u00f5ldude haldamise teenuste (PHT) X-tee teenused",
+        "contact": {
+            "name": "Klienditugi",
+            "url": "https://www.pria.ee",
+            "email": "info@pria.ee"
+        },
+        "version": "1.0"
+    },
+    "servers": [
+        {
+            "url": "/pold/ext/xtee"
+        }
+    ],
+    "paths": {
+        "/pold": {
+            "get": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasist klientide p\u00f5ldude kohta. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasist klientide p\u00f5ldude kohta. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "getKliendiPollud",
+                "parameters": [
+                    {
+                        "name": "aasta",
+                        "in": "query",
+                        "description": "Perioodile vastav aastaarv, mille kohta andmeid soovitakse.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "klientId",
+                        "in": "query",
+                        "description": "Kliendi, kelle kohta andmeid soovitakse PRIA Kliendi halduse mooduli (KHM) id.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "muudetudAlates",
+                        "in": "query",
+                        "description": "P\u00f5ldude muutmise perioodi algusaeg (kellaaja t\u00e4psusega), kaasa arvatud. Kujul yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "muudetudKuni",
+                        "in": "query",
+                        "description": "P\u00f5ldude muutmise perioodi l\u00f5puaeg (kellaaja t\u00e4psusega), kaasa arvatud. Kujul yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetPoldResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust salvestada p\u00f5ldude andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust salvestada p\u00f5ldude andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "saveKliendiPollud",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PoldRequestDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PoldResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "Created"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            },
+            "put": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust \u00fcle kirjutada p\u00f5ldude andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasis. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust \u00fcle kirjutada p\u00f5ldude andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasis. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "updateKliendiPollud",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PoldRequestDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PoldResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "Created"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        },
+        "/esindatavad": {
+            "get": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida kliendi esindatavaid. P\u00f5ldude haldamise teenuse ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida kliendi esindatavaid. P\u00f5ldude haldamise teenuse ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "getEsindatavadKliendid",
+                "parameters": [
+                    {
+                        "name": "registrikood",
+                        "in": "query",
+                        "description": "Kliendi registrikood v\u00f5i isikukood",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "registrikoodRiik",
+                        "in": "query",
+                        "description": "Kliendi registrikoodi riik klassifikaatorina. Nt \"EST\"",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetEsindatavResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        },
+        "/niit": {
+            "get": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasist klientide niitude kohta. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasist klientide niitude kohta. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "getKliendiNiidud",
+                "parameters": [
+                    {
+                        "name": "aasta",
+                        "in": "query",
+                        "description": "Perioodile vastav aastaarv, mille kohta andmeid soovitakse.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "klientId",
+                        "in": "query",
+                        "description": "Kliendi, kelle kohta andmeid soovitakse, PRIA Kliendi halduse mooduli (KHM) ID.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "muudetudAlates",
+                        "in": "query",
+                        "description": "Niitude muutmise perioodi algusaeg (kellaaja t\u00e4psusega), kaasa arvatud. Kujul yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "muudetudKuni",
+                        "in": "query",
+                        "description": "Niitude muutmise perioodi l\u00f5puaeg (kellaaja t\u00e4psusega), kaasa arvatud. Kujul yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetNiitResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust salvestada andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust salvestada andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "saveKliendiNiidud",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NiitRequestDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NiitResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            },
+            "put": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust \u00fcle kirjutada niitude andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasis. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust \u00fcle kirjutada niitude andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasis. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "updateKliendiNiidud",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NiitRequestDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NiitResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "Created"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        },
+        "/tegevus": {
+            "post": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust salvestada tegevuse andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust salvestada tegevuse andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "saveKliendiTegevused",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TegevusRequestDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TegevusResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            },
+            "put": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust \u00fcle kirjutada tegevuste andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasis. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust \u00fcle kirjutada tegevuste andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasis. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "updateKliendiTegevusedXtee",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TegevusRequestDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TegevusResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "Created"
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            },
+            "get": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida kliendi p\u00f5ldude / niitude tegevusi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida kliendi p\u00f5ldude / niitude tegevusi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "getKliendiTegevusedXtee",
+                "parameters": [
+                    {
+                        "name": "klientId",
+                        "in": "query",
+                        "description": "Kliendi ID PRIA Kliendi halduse moodulist (KHM)",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "aasta",
+                        "in": "query",
+                        "description": "Perioodile vastav aastaarv, mille kohta andmeid soovitakse.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "muudetudAlates",
+                        "in": "query",
+                        "description": "Tegevuse muutmise perioodi algusaeg (kellaaja t\u00e4psusega), kaasa arvatud. Kujul yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "muudetudKuni",
+                        "in": "query",
+                        "description": "Tegevuse muutmise perioodi l\u00f5puaeg (kellaaja t\u00e4psusega), kaasa arvatud. Kujul yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "poldAndmevahetuseId",
+                        "in": "query",
+                        "description": "P\u00f5llu andmevahetuse ID, mille tegevusi soovitakse p\u00e4rida",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "niitAndmevahetuseId",
+                        "in": "query",
+                        "description": "Niidu andmevahetuse ID, mille tegevusi soovitakse p\u00e4rida",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetTegevusResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            },
+            "delete": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust kustutada tegevuste andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasis. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust kustutada tegevuste andmeid ePRIA P\u00f5ldude haldamise teenuse (PHT) andmebaasis. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "deleteKliendiTegevusedXtee",
+                "parameters": [
+                    {
+                        "name": "klientId",
+                        "in": "query",
+                        "description": "Kliendi ID PRIA Kliendi halduse moodulist (KHM)",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "aasta",
+                        "in": "query",
+                        "description": "T\u00e4psustus, millise perioodi tegevusi kustutatakse",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "andmevahetuseId",
+                        "in": "query",
+                        "description": "Andmevahetuse ID-d millele vastavaid tegevusi soovitakse kustutada",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "format": "uuid"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DeleteTegevusResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        },
+        "/saagikus": {
+            "post": {
+                "summary": "P\u00e4ring v\u00f5imaldab salvestada andmeid p\u00f5ldude haldamise teenuse andmebaasi \u00fche kliendi p\u00f5ldude/alade saagikuste kohta",
+                "description": "P\u00e4ring v\u00f5imaldab salvestada andmeid p\u00f5ldude haldamise teenuse andmebaasi \u00fche kliendi p\u00f5ldude/alade saagikuste kohta",
+                "operationId": "saveKliendiSaagikused",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaagikusRequestDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SaagikusResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            },
+            "put": {
+                "summary": "P\u00e4ring v\u00f5imaldab \u00fcle kirjutada andmeid p\u00f5ldude haldamise teenuse andmebaasis kliendi p\u00f5ldude/alade saagikuste kohta.",
+                "description": "P\u00e4ring v\u00f5imaldab \u00fcle kirjutada andmeid p\u00f5ldude haldamise teenuse andmebaasis kliendi p\u00f5ldude/alade saagikuste kohta.",
+                "operationId": "updateKliendiSaagikused",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaagikusRequestDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SaagikusResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            },
+            "get": {
+                "summary": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida kliendi p\u00f5ldude / niitude saagikusi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "description": "Teenuse eesm\u00e4rk on pakkuda \u00fcle xtee v\u00f5imalust p\u00e4rida kliendi p\u00f5ldude / niitude saagikusi. PHT ja selle x-tee liideste t\u00e4psemad kirjeldused on saadaval siin: https://www.riha.ee/Infos%C3%BCsteemid/Vaata/pria-PHT",
+                "operationId": "getKliendiSaagikusedXtee",
+                "parameters": [
+                    {
+                        "name": "klientId",
+                        "in": "query",
+                        "description": "Kliendi ID PRIA Kliendi halduse moodulist (KHM)",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "aasta",
+                        "in": "query",
+                        "description": "Perioodile vastav aastaarv, mille kohta andmeid soovitakse.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "poldAndmevahetuseId",
+                        "in": "query",
+                        "description": "Selle p\u00f5llu andmevahetuseId, mille kohta saagikust p\u00e4ritakse",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "niitAndmevahetuseId",
+                        "in": "query",
+                        "description": "Selle ala andmevahetuseId, mille kohta saagikust p\u00e4ritakse",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GetSaagikusResponseDTO"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "GetPoldResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "pollud": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud p\u00f5ldudest",
+                        "items": {
+                            "$ref": "#/components/schemas/PoldDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "Geometry": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PoldRequestDTO": {
+                "type": "object",
+                "properties": {
+                    "pollud": {
+                        "type": "array",
+                        "description": "Loetelu poldudest",
+                        "items": {
+                            "$ref": "#/components/schemas/PoldDTO"
+                        }
+                    },
+                    "lubaKattumisi": {
+                        "type": "boolean",
+                        "description": "T\u00f5ev\u00e4\u00e4rtus, mis laseb valida, kas salvestada p\u00f5lde, mis kattuvad kliendi m\u00f5ne teise sama perioodi p\u00f5lluga"
+                    },
+                    "lubaMuutaTaotletud": {
+                        "type": "boolean",
+                        "description": "T\u00f5ev\u00e4\u00e4rtus, mis laseb valida, kas \u00fcle kirjutada p\u00f5lde, mis on antud hooajal esitatud pindalatoetuse taotlusele"
+                    },
+                    "klientId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Kliendi ID PRIA Kliendi halduse moodulist (KHM)"
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Aastaarv, mis kirjeldab lisatud perioodi p\u00f5llu kirje aastat."
+                    }
+                }
+            },
+            "PoldResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "salvestatudPollud": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud p\u00f5ldudest",
+                        "items": {
+                            "$ref": "#/components/schemas/PoldDTO"
+                        }
+                    },
+                    "vigasedPollud": {
+                        "type": "array",
+                        "description": "Loetelu p\u00f5ldudest, mida ei \u00f5nnestunud salvestada",
+                        "items": {
+                            "$ref": "#/components/schemas/PoldDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "PoldDTO": {
+                "type": "object",
+                "properties": {
+                    "poldNr": {
+                        "type": "string",
+                        "description": "P\u00f5llu number, mis v\u00f5ib koosneda t\u00e4htedest, numbritest, t\u00fchikutest ja s\u00fcmbolitest (. , : ; _ - / \\). Pikkus 1 kuni 16 t\u00e4hem\u00e4rki. Ei sisalda t\u00e4pit\u00e4hti"
+                    },
+                    "poldKasutusOigus": {
+                        "type": "string",
+                        "description": "P\u00f5llu kasutuse \u00f5igus"
+                    },
+                    "massiivXyId": {
+                        "type": "string",
+                        "description": "P\u00f5llumassiivi ID. 11-kohaline unikaalne number"
+                    },
+                    "katastritunnus": {
+                        "type": "string",
+                        "description": "Katastritunnus (formaat: 00000:000:0000)"
+                    },
+                    "poldPindala": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "P\u00f5llu pindala hektarites"
+                    },
+                    "poldKultuurPindala": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "P\u00f5llu kultuuride alune pindala hektarites"
+                    },
+                    "pollukultuur": {
+                        "type": "string",
+                        "description": "P\u00f5llukultuuri kood"
+                    },
+                    "pollukultuuriTapsustused": {
+                        "type": "array",
+                        "description": "P\u00f5llukultuuri t\u00e4psustused",
+                        "items": {
+                            "$ref": "#/components/schemas/PoldTapsustusDTO"
+                        }
+                    },
+                    "pollukultuurOtstarve": {
+                        "type": "string",
+                        "description": "P\u00f5llukultuuri otstarve kood"
+                    },
+                    "maakasutusTyyp": {
+                        "type": "string",
+                        "description": "Maakasutuse t\u00fc\u00fcp kood"
+                    },
+                    "toetuseValikuKategooria": {
+                        "type": "string",
+                        "description": "Toetuse valiku kategooria kood"
+                    },
+                    "lisamisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Lisamise aeg"
+                    },
+                    "muutmisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Muutmise aeg"
+                    },
+                    "geom": {
+                        "type": "object",
+                        "description": "P\u00f5llu geomeetria",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/Feature"
+                        }
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Aastaarv, mis kirjeldab valitud perioodi p\u00f5llu kirje aastat."
+                    },
+                    "andmevahetuseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Unikaalne andmevahetuse ID, koosneb numbritest, t\u00e4htedest ja sidekriipsudest"
+                    },
+                    "bilanss": {
+                        "type": "array",
+                        "description": "Loetelu tegevustega seotud p\u00f5ldude bilansside v\u00e4\u00e4rtustest",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/bilanssDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Veateated juhul kui p\u00f5ld ei l\u00e4bi eelvalideerimist",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "PoldTapsustusDTO": {
+                "type": "object",
+                "properties": {
+                    "tapsustatudKultuurKood": {
+                        "type": "string",
+                        "description": "T\u00e4psustatud kultuuri numbriline kood."
+                    },
+                    "sisestatudKultuur": {
+                        "type": "string",
+                        "description": "Vabatekstiv\u00e4ljana lisatud t\u00e4psustatud kultuuri nimetus."
+                    },
+                    "osakaal": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "T\u00e4psustuse protsendiline osakaal p\u00f5llukultuurist."
+                    },
+                    "lisamisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Lisamise aeg."
+                    }
+                }
+            },
+            "GetEsindatavResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "esindatavad": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud esindatavatest klientidest",
+                        "items": {
+                            "$ref": "#/components/schemas/EsindatavKlientDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "EsindatavKlientDTO": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Kliendi PRIA kliendihalduse mooduli (KHM) id, kasutatav klientId sisendites"
+                    },
+                    "eesnimi": {
+                        "type": "string",
+                        "description": "Kliendi eesnimi"
+                    },
+                    "nimi": {
+                        "type": "string",
+                        "description": "Kliendi t\u00e4isnimi"
+                    },
+                    "perekonnanimi": {
+                        "type": "string",
+                        "description": "Kliendi perekonnanimi"
+                    },
+                    "onSeltsing": {
+                        "type": "boolean",
+                        "description": "Kas on tegemist seltsinguga"
+                    },
+                    "onJuriidilineIsik": {
+                        "type": "boolean",
+                        "description": "Kas on tegemist juriidilise isikuga"
+                    },
+                    "juriidilineNimi": {
+                        "type": "string",
+                        "description": "Kliendi juriidiline nimi"
+                    },
+                    "isikukood": {
+                        "type": "string",
+                        "description": "Kliendi isikukood"
+                    },
+                    "registrikood": {
+                        "type": "string",
+                        "description": "Kliendi registrikood"
+                    },
+                    "email": {
+                        "type": "string",
+                        "description": "Kliendi kontakt e-mail aadress"
+                    },
+                    "telefoniNr": {
+                        "type": "string",
+                        "description": "Kliendi telefoni number"
+                    },
+                    "onVaatamiseOigus": {
+                        "type": "boolean",
+                        "description": "Kas esindajal on kliendi andmete vaatamise \u00f5igus ePRIA P\u00f5ldude haldamise teenuses (PHT)"
+                    },
+                    "onSisestamiseOigus": {
+                        "type": "boolean",
+                        "description": "Kas esindajal on kliendi andmete sisestamise \u00f5igus PHT-s. Sealhulgas ka vaatamise \u00f5igus."
+                    },
+                    "onEsitamineOigus": {
+                        "type": "boolean",
+                        "description": "Kas esindajal on kliendi andmete esitamise \u00f5igus PHT-s. Sealhulgas ka sisestamise \u00f5igus."
+                    },
+                    "onTaielikVolitus": {
+                        "type": "boolean",
+                        "description": "Kas esindajal on kliendi esindamiseks t\u00e4ielik volitus"
+                    }
+                }
+            },
+            "GetNiitResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "niidud": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud niitudest",
+                        "items": {
+                            "$ref": "#/components/schemas/NiitDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "NiitDTO": {
+                "type": "object",
+                "properties": {
+                    "niitNr": {
+                        "type": "string",
+                        "description": "Niidu number, mis v\u00f5ib koosneda t\u00e4htedest, numbritest, t\u00fchikutest ja s\u00fcmbolitest (. , : ; _ - / \\). Pikkus 1 kuni 16 t\u00e4hem\u00e4rki. Ei sisalda t\u00e4pit\u00e4hti"
+                    },
+                    "plkNr": {
+                        "type": "string",
+                        "description": "Poolloodusliku koosluse number, 11-kohaline unikaalne number"
+                    },
+                    "kooslusTyyp": {
+                        "type": "string",
+                        "description": "Koosluse t\u00fc\u00fcp"
+                    },
+                    "niitPindala": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "Niidu pindala"
+                    },
+                    "niitKasutusOigus": {
+                        "type": "string",
+                        "description": "Niidu kasutus\u00f5igus"
+                    },
+                    "lisamisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Lisamise aeg"
+                    },
+                    "muutmisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Muutmise aeg"
+                    },
+                    "geom": {
+                        "type": "object",
+                        "description": "Niidu geomeetria",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/Feature"
+                        }
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Aastaarv, mis kirjeldab valitud perioodi niidu kirje aastat"
+                    },
+                    "andmevahetuseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Unikaalne andmevahetuse ID, koosneb numbritest, t\u00e4htedest ja sidekriipsudest"
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Veateated juhul kui niit ei l\u00e4bi eelvalideerimist",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "NiitRequestDTO": {
+                "type": "object",
+                "properties": {
+                    "niidud": {
+                        "type": "array",
+                        "description": "Loetelu niitudest",
+                        "items": {
+                            "$ref": "#/components/schemas/NiitDTO"
+                        }
+                    },
+                    "lubaKattumisi": {
+                        "type": "boolean",
+                        "description": "Kas lubada niitude kattumisi"
+                    },
+                    "lubaMuutaTaotletud": {
+                        "type": "boolean",
+                        "description": "Kas lubada muuta taotletud niite"
+                    },
+                    "klientId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Kliendi ID PRIA Kliendihalduse moodulist (KHM)"
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Niitude perioodile vastav aastaarv (hooaeg)"
+                    }
+                }
+            },
+            "NiitResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "salvestatudNiidud": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud niitudest",
+                        "items": {
+                            "$ref": "#/components/schemas/NiitDTO"
+                        }
+                    },
+                    "vigasedNiidud": {
+                        "type": "array",
+                        "description": "Loetelu niitudest, mida ei \u00f5nnestunud salvestada",
+                        "items": {
+                            "$ref": "#/components/schemas/NiitDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "Feature": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "object",
+                        "readOnly": true
+                    },
+                    "geometry": {
+                        "type": "object",
+                        "readOnly": true,
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/Geometry"
+                        }
+                    },
+                    "properties": {
+                        "type": "object",
+                        "readOnly": true,
+                        "additionalProperties": {
+                            "type": "object"
+                        }
+                    }
+                }
+            },
+            "VeateadeDTO": {
+                "type": "object",
+                "properties": {
+                    "kood": {
+                        "type": "string",
+                        "description": "Veateate kood"
+                    },
+                    "kirjeldus": {
+                        "type": "string",
+                        "description": "Veateate kirjeldus"
+                    }
+                }
+            },
+            "ViganeTegevusDTO": {
+                "type": "object",
+                "properties": {
+                    "tegevus": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Eba\u00f5nnestunud tegevuse andmevahetuse ID"
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu eba\u00f5nnestunud tegevuse veateadetest",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "TegevusRequestDTO": {
+                "type": "object",
+                "properties": {
+                    "klientId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Kliendi ID PRIA Kliendi halduse moodulist (KHM)"
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "T\u00e4psustus, millise perioodi tegevusi lisatakse"
+                    },
+                    "tegevused": {
+                        "type": "array",
+                        "description": "Loetelu tegevustest, mida soovitakse salvestada",
+                        "items": {
+                            "$ref": "#/components/schemas/TegevusDTO"
+                        }
+                    }
+                }
+            },
+            "DeleteTegevusRequestDTO": {
+                "type": "object",
+                "properties": {
+                    "klientId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Kliendi ID PRIA Kliendi halduse moodulist (KHM)"
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "T\u00e4psustus, millise perioodi tegevusi kustutatakse"
+                    },
+                    "tegevused": {
+                        "type": "array",
+                        "description": "Loetelu tegevustest, mida soovitakse kustutada",
+                        "uniqueItems": true,
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                }
+            },
+            "SaagikusRequestDTO": {
+                "type": "object",
+                "properties": {
+                    "klientId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Kliendi ID PRIA Kliendi halduse moodulist (KHM)"
+                    },
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "T\u00e4psustus, millise perioodi saagikusi lisatakse"
+                    },
+                    "saagikused": {
+                        "type": "array",
+                        "description": "Loetelu saagikustest, mida soovitakse salvestada",
+                        "items": {
+                            "$ref": "#/components/schemas/SaagikusDTO"
+                        }
+                    }
+                }
+            },
+            "SaagikusResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "salvestatudSaagikused": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud saagikustest",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/SaagikusDTO"
+                        }
+                    },
+                    "vigasedSaagikused": {
+                        "type": "array",
+                        "description": "Loetelu saagikustest, mida ei \u00f5nnestunud salvestada",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/SaagikusDTO"
+                        }
+                    },
+                    "bilanss": {
+                        "type": "array",
+                        "description": "Loetelu tegevustega seotud p\u00f5ldude bilansside v\u00e4\u00e4rtustest",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "GetSaagikusResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "tegevused": {
+                        "type": "array",
+                        "description": "Loetelu p\u00e4ritud saagikustest",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/SaagikusDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "SaagikusDTO": {
+                "type": "object",
+                "properties": {
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Aasta arv, mis kirjeldab valitud perioodi saagikuse kirje aastat."
+                    },
+                    "andmevahetuseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Tegevuse Andmevahetuse UUID"
+                    },
+                    "poldAndmevahetuseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Pollu andmevahetuse UUID"
+                    },
+                    "niitAndmevahetuseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Niidu andmevahetuse UUID"
+                    },
+                    "kultuuriTyyp": {
+                        "type": "string",
+                        "description": "Saagikuse kultuurit\u00fc\u00fcp"
+                    },
+                    "pollumajanduskultuur": {
+                        "type": "string",
+                        "description": "Saagikuse p\u00f5llumajanduskultuur"
+                    },
+                    "saagiTyyp": {
+                        "type": "string",
+                        "description": "Saagikuse saagit\u00fc\u00fcp"
+                    },
+                    "planeeritudSaak": {
+                        "type": "number",
+                        "description": "Saagikuse planeeritud saak"
+                    },
+                    "tegelikSaak": {
+                        "type": "number",
+                        "description": "Saagikuse tegelik saak"
+                    },
+                    "lisamisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Lisamise aeg"
+                    },
+                    "muutmisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Muutmise aeg"
+                    },
+                    "ksmTapsustused": {
+                        "type": "array",
+                        "description": "KSM vahekultuuri t\u00e4psustused",
+                        "items": {
+                            "$ref": "#/components/schemas/SaagikusKsmTapsustusDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Veateated juhul kui saagikus ei l\u00e4bi eelvalideerimist",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "SaagikusKsmTapsustusDTO": {
+                "type": "object",
+                "properties": {
+                    "tapsustatudKultuurKood": {
+                        "type": "string",
+                        "description": "Saagikuse t\u00e4psustuse p\u00f5llukultuuri kood"
+                    },
+                    "sisestatudKultuur": {
+                        "type": "string",
+                        "description": "Vabatekstina sisestatud t\u00e4psustatud kultuur"
+                    },
+                    "lisamisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Saagikuse t\u00e4psustuse lisamise aeg"
+                    }
+                }
+            },
+            "TegevusDTO": {
+                "type": "object",
+                "properties": {
+                    "aasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Aasta arv, mis kirjeldab valitud perioodi tegevuse kirje aastat."
+                    },
+                    "poldAndmevahetuseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Pollu andmevahetuse UUID"
+                    },
+                    "niitAndmevahetuseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Niidu andmevahetuse UUID"
+                    },
+                    "andmevahetuseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Tegevuse Andmevahetuse UUID"
+                    },
+                    "algus": {
+                        "description": "Tegevuse alguskuup\u00e4ev ja kellaaeg. Lubatud on ISO 8601 date-time string v\u00f5i GET vastusest saadud epoch-millis arv.",
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "integer",
+                                "format": "int64",
+                                "description": "Epoch-millis (millisekundid alates 1970-01-01T00:00:00Z)"
+                            }
+                        ]
+                    },
+                    "lopp": {
+                        "description": "Tegevuse l\u00f5ppkuup\u00e4ev ja kellaaeg. Lubatud on ISO 8601 date-time string v\u00f5i GET vastusest saadud epoch-millis arv.",
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "integer",
+                                "format": "int64",
+                                "description": "Epoch-millis (millisekundid alates 1970-01-01T00:00:00Z)"
+                            }
+                        ]
+                    },
+                    "markused": {
+                        "type": "string",
+                        "description": "Tegevusega seotud m\u00e4rkused"
+                    },
+                    "olek": {
+                        "type": "string",
+                        "description": "Tegevuse olek, milleks v\u00f5ib olla planeeritud, t\u00f6\u00f6s v\u00f5i tehtud"
+                    },
+                    "pindala": {
+                        "type": "number",
+                        "description": "Tegevuse pindala hektarites"
+                    },
+                    "tegevus": {
+                        "type": "string",
+                        "description": "Tegevuse liik kood"
+                    },
+                    "lisamisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Lisamise aeg"
+                    },
+                    "muutmisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Muutmise aeg"
+                    },
+                    "lisaomadused": {
+                        "type": "object",
+                        "description": "Tegevusega seotud lisaomadused. Ainult tegevuste puhul, millel on olemas vastav lisaomadus",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/LisaomadusedDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Veateated juhul kui tegevus ei l\u00e4bi eelvalideerimist",
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "LisaomadusedDTO": {
+                "type": "object",
+                "properties": {
+                    "karjatamine": {
+                        "type": "object",
+                        "description": "Karjatamise omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/KarjatamineDTO"
+                        }
+                    },
+                    "kulvamine": {
+                        "type": "object",
+                        "description": "Kulvamise omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/KulvamineDTO"
+                        }
+                    },
+                    "lupjamine": {
+                        "type": "object",
+                        "description": "Lupjamise omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/LupjamineDTO"
+                        }
+                    },
+                    "maaParandusHoiutoo": {
+                        "type": "object",
+                        "description": "Maaparandus hoiutoo omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/MaaParandusHoiutooDTO"
+                        }
+                    },
+                    "mullaprooviVotmine": {
+                        "type": "object",
+                        "description": "Mullaproovi v\u00f5tmise omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/MullaprooviVotmineDTO"
+                        }
+                    },
+                    "taimekaitsevahendiKasutamine": {
+                        "type": "object",
+                        "description": "Taimekaitsevahendi kasutamise omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/TaimekaitsevahendiKasutamineDTO"
+                        }
+                    },
+                    "saagikoristus": {
+                        "type": "object",
+                        "description": "Saagikoristuse omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/SaagikoristusDTO"
+                        }
+                    },
+                    "seire": {
+                        "type": "object",
+                        "description": "Seire omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/SeireDTO"
+                        }
+                    },
+                    "sonnikuAunastamine": {
+                        "type": "object",
+                        "description": "Sonniku aunastamise omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/SonnikuAunastamineDTO"
+                        }
+                    },
+                    "vaetamine": {
+                        "type": "object",
+                        "description": "V\u00e4etamise omadused",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/VaetamineDTO"
+                        }
+                    }
+                }
+            },
+            "KarjatamineDTO": {
+                "type": "object",
+                "properties": {
+                    "liigid": {
+                        "type": "array",
+                        "description": "Liikide omadused",
+                        "items": {
+                            "$ref": "#/components/schemas/LiikDTO"
+                        }
+                    },
+                    "ained": {
+                        "type": "array",
+                        "description": "Ainete omadused",
+                        "items": {
+                            "$ref": "#/components/schemas/AineDTO"
+                        }
+                    }
+                }
+            },
+            "KulvamineDTO": {
+                "type": "object",
+                "properties": {
+                    "kultuur": {
+                        "type": "string",
+                        "description": "Kultuuri klassifikaatori kood. PRIA hallatav p\u00f5llumajanduskultuuride nimekiri"
+                    },
+                    "harimisviis": {
+                        "type": "string",
+                        "description": "Harimisviisi klassifikaatori kood"
+                    },
+                    "harimisviisKasitsiMuudetud": {
+                        "type": "boolean",
+                        "description": "Kas harimisviis on kasitsi maaratud"
+                    },
+                    "sordid": {
+                        "type": "array",
+                        "description": "Rakendub ainult \"Sordiregistri\" puhul v\u00e4\u00e4rtuse \"Eesti sordiregister\" valimisel",
+                        "items": {
+                            "$ref": "#/components/schemas/SortDTO"
+                        }
+                    },
+                    "seiretulemused": {
+                        "type": "array",
+                        "description": "K\u00fclvamisel tehtava seire tulemused. NB! Oluline eristada: 'Seire tegevus' vs. 'k\u00fclvamisel tehtav seire'",
+                        "items": {
+                            "$ref": "#/components/schemas/TulemKulvamineDTO"
+                        }
+                    }
+                }
+            },
+            "LupjamineDTO": {
+                "type": "object",
+                "properties": {
+                    "materjalid": {
+                        "type": "array",
+                        "description": "Materjalide omadused",
+                        "items": {
+                            "$ref": "#/components/schemas/MaterjalDTO"
+                        }
+                    },
+                    "ained": {
+                        "type": "array",
+                        "description": "Ainete omadused",
+                        "items": {
+                            "$ref": "#/components/schemas/AineDTO"
+                        }
+                    }
+                }
+            },
+            "MaaParandusHoiutooDTO": {
+                "type": "object",
+                "properties": {
+                    "liik": {
+                        "type": "string",
+                        "description": "\u00dche v\u00e4\u00e4rtuse valik klassifikaatorist."
+                    },
+                    "maht": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "V\u00e4lja formaadiks on positiivne number. Number \u00fcmardatakse 2 komakoha t\u00e4psuseni."
+                    },
+                    "yhik": {
+                        "type": "string",
+                        "description": " \u00dche v\u00e4\u00e4rtuse valik klassifikaatorist. \u00dchik peab vastama valitud hoitut\u00f6\u00f6 liigile."
+                    }
+                }
+            },
+            "MullaprooviVotmineDTO": {
+                "type": "object",
+                "properties": {
+                    "labor": {
+                        "type": "string",
+                        "description": "Labori kood klassifikaatorist"
+                    },
+                    "tooTeostaja": {
+                        "type": "string",
+                        "description": "Mullaproovi t\u00f6\u00f6 teostaja nimi/nimetus"
+                    }
+                }
+            },
+            "SaagikoristusDTO": {
+                "type": "object",
+                "properties": {
+                    "kultuuriTyyp": {
+                        "type": "string",
+                        "description": "Kultuuri t\u00fc\u00fcp klassifikaator kood"
+                    },
+                    "saagiTyyp": {
+                        "type": "string",
+                        "description": "Saagi t\u00fc\u00fcp klassifikaator kood"
+                    },
+                    "kogus": {
+                        "type": "number",
+                        "description": "Saagi kogus hektari kohta. Peab v\u00f5rduma \u201ekogusKokku\u201c ja tegevuse pindala jagatisega. \u00dcmardatakse 2 komakohani."
+                    },
+                    "kogusKokku": {
+                        "type": "number",
+                        "description": "Peab v\u00f5rduma \"Kogus hektarile\" korda tegevuse pindala (ha)"
+                    },
+                    "yhikKokku": {
+                        "type": "string",
+                        "description": " \u00dche v\u00e4\u00e4rtuse valik klassifikaatorist. Peab vastama \"Kogus hektarile\" \u00fchikule"
+                    },
+                    "yhik": {
+                        "type": "string"
+                    }
+                }
+            },
+            "SeireDTO": {
+                "type": "object",
+                "properties": {
+                    "tulemid": {
+                        "type": "array",
+                        "description": "Seire lisainfo",
+                        "items": {
+                            "$ref": "#/components/schemas/TulemDTO"
+                        }
+                    }
+                }
+            },
+            "SonnikuAunastamineDTO": {
+                "type": "object",
+                "properties": {
+                    "tyyp": {
+                        "type": "string",
+                        "description": "T\u00fc\u00fcbi klassifikaator kood"
+                    },
+                    "kogus": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "V\u00e4lja formaadiks on positiivne number. Number \u00fcmardatakse 2 komakoha t\u00e4psuseni."
+                    },
+                    "yhik": {
+                        "type": "string",
+                        "description": "\u00dchiku klassifkaator kood"
+                    }
+                }
+            },
+            "TaimekaitsevahendiKasutamineDTO": {
+                "type": "object",
+                "properties": {
+                    "teostaja": {
+                        "type": "string",
+                        "description": "Taimekaitse t\u00f6\u00f6 teostaja nimi/nimetus"
+                    },
+                    "kasvufaas": {
+                        "type": "string",
+                        "description": "P\u00f5llumajanduskultuuri kasvufaasi klassifikaatori KASVUFAAS elemendi kood. Kui aasta >= 2027, siis on v\u00e4lja edastamine kohustuslik. GET vastuses tagastatakse MAARAMATA asemel null."
+                    },
+                    "materjalid": {
+                        "type": "array",
+                        "description": "Taimekaitsevahendi materjalide info",
+                        "items": {
+                            "$ref": "#/components/schemas/MaterjalDTO"
+                        }
+                    }
+                }
+            },
+            "VaetamineDTO": {
+                "type": "object",
+                "properties": {
+                    "vaetamisviis": {
+                        "type": "string",
+                        "description": "V\u00e4etamise viisi klassifikaatori kood"
+                    },
+                    "materjalid": {
+                        "type": "array",
+                        "description": "V\u00e4etamiseks kasutatud materjalide loend",
+                        "items": {
+                            "$ref": "#/components/schemas/MaterjalDTO"
+                        }
+                    },
+                    "ained": {
+                        "type": "array",
+                        "description": "V\u00e4etamisel kasutatud ainete loend",
+                        "items": {
+                            "$ref": "#/components/schemas/AineDTO"
+                        }
+                    },
+                    "vaetisePaisklaotus": {
+                        "type": "boolean",
+                        "description": "Kas on tegu v\u00e4etise paisklaotusega"
+                    },
+                    "suurFosforiKogus": {
+                        "type": "boolean",
+                        "description": "Kas kasutatakse suure fosfori kogusega tooteid"
+                    },
+                    "mullaprooviAasta": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Mullaproovi aasta"
+                    },
+                    "fosforiSisaldus": {
+                        "type": "number",
+                        "description": "Fosfori sisaldus"
+                    }
+                }
+            },
+            "AineDTO": {
+                "type": "object",
+                "properties": {
+                    "aine": {
+                        "type": "string",
+                        "description": "Aine nimetus"
+                    },
+                    "osakaal": {
+                        "type": "number",
+                        "description": "Aine osakaal"
+                    },
+                    "kogus": {
+                        "type": "number",
+                        "description": "Aine kogus hektari kohta"
+                    },
+                    "yhik": {
+                        "type": "string",
+                        "description": "Aine \u00fchik"
+                    },
+                    "kogusKokku": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "Aine kogus kokku"
+                    },
+                    "yhikKokku": {
+                        "type": "string",
+                        "description": "Aine \u00fchik kogu kogusele"
+                    },
+                    "yhikOsakaal": {
+                        "type": "string",
+                        "description": "Aine osakaalu \u00fchik"
+                    }
+                }
+            },
+            "LiikDTO": {
+                "type": "object",
+                "properties": {
+                    "loomaliik": {
+                        "type": "string",
+                        "description": "Liigi nimetus kood"
+                    },
+                    "kogus": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Liik kogus kokku (loomade arv)"
+                    },
+                    "karjatatudTunnid": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Karjatatud tundide arv"
+                    }
+                }
+            },
+            "SortDTO": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "sordiRegister": {
+                        "type": "string",
+                        "description": "Sordi registri klassifikaatori kood"
+                    },
+                    "sordiNimi": {
+                        "type": "string",
+                        "description": "K\u00fclvatava sordi nimi. Klassifikaatori kood v\u00f5i vabatekst."
+                    },
+                    "seemneSertifikaat": {
+                        "type": "string",
+                        "description": "Sertifikaat klassifikaatori kood"
+                    },
+                    "kogus": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Peab v\u00f5rduma \"Kogus kokku\" jagatud tegevuse pindala (ha) ja v\u00e4lja formaadiks on positiivne number. Number \u00fcmardatakse 2 komakoha t\u00e4psuseni."
+                    },
+                    "yhik": {
+                        "type": "string",
+                        "description": "Yhik klassifikaatori kood. Peab vastama \"Kogus hektarile\" \u00fchikule"
+                    },
+                    "kogusKokku": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Peab v\u00f5rduma \"Kogus hektarile\" korda tegevuse pindala (ha) ja v\u00e4lja formaadiks on positiivne number. Number \u00fcmardatakse 2 komakoha t\u00e4psuseni."
+                    },
+                    "yhikKokku": {
+                        "type": "string",
+                        "description": "Peab vastama \"Kogus kokku\" \u00fchikule"
+                    },
+                    "allakulv": {
+                        "type": "boolean",
+                        "description": "Boolean valik Ei/Jah valik"
+                    },
+                    "vahekultuur": {
+                        "type": "boolean",
+                        "description": "Boolean valik Ei/Jah valik"
+                    },
+                    "puhis": {
+                        "type": "boolean",
+                        "description": "Boolean valik Ei/Jah valik"
+                    },
+                    "umberkulv": {
+                        "type": "boolean",
+                        "description": "Boolean valik Ei/Jah valik. N\u00e4itab, kas tegemist on \u00fcmberk\u00fclviga"
+                    },
+                    "liik": {
+                        "type": "string",
+                        "description": "\u00dche v\u00e4\u00e4rtuse valik klassifikaatorist. V\u00e4lja kohustuslikus rakendub vaid valiku \"Eesti sordiregister\" puhul ning sellisel juhul automaatselt t\u00e4idetud ning kasutaja valikut muuta ei saa"
+                    },
+                    "klfSortId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Avaandmete sortide nimekirjas olevale srid v\u00e4\u00e4rtusele viitav id"
+                    },
+                    "materjalid": {
+                        "type": "array",
+                        "description": "Taimekaitsevahendi materjalid, juhul kui puhis: \"true\"",
+                        "items": {
+                            "$ref": "#/components/schemas/MaterjalDTO"
+                        }
+                    }
+                }
+            },
+            "MaterjalDTO": {
+                "type": "object",
+                "properties": {
+                    "materjal": {
+                        "type": "string",
+                        "description": "Materjali nimetus kood"
+                    },
+                    "tooteNimi": {
+                        "type": "string",
+                        "description": "Toote nimetus"
+                    },
+                    "tkvLiik": {
+                        "type": "string",
+                        "description": "Taimekaitsevahendi liik"
+                    },
+                    "vaetiseLiik": {
+                        "type": "string",
+                        "description": "Vaetise liik"
+                    },
+                    "klfId": {
+                        "type": "string",
+                        "description": "Klassifikaatori unikaalne kood"
+                    },
+                    "kogus": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "Materjali kogus"
+                    },
+                    "yhik": {
+                        "type": "string",
+                        "description": "Materjali koguse \u00fchik"
+                    },
+                    "kogusKokku": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "Materjali kogus kokku"
+                    },
+                    "yhikKokku": {
+                        "type": "string",
+                        "description": "Materjali kogu koguse \u00fchik"
+                    },
+                    "granulomeetrilineKoostis": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "Materjali granulomeetriline koostis protsentides (2 komakoha t\u00e4psusega)"
+                    },
+                    "neutraliseerimiseVoime": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "Materjali neutraliseerimise v\u00f5ime protsentides (2 komakoha t\u00e4psusega)"
+                    },
+                    "reaktsioonivoime": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "Reaktsiooni v\u00f5ime protsentides (2 komakoha t\u00e4psusega)"
+                    }
+                }
+            },
+            "TulemDTO": {
+                "type": "object",
+                "properties": {
+                    "seireLiik": {
+                        "type": "string",
+                        "description": "Seire liik klassifikaatori kood"
+                    },
+                    "kahjur": {
+                        "type": "string",
+                        "description": "Seirega seotud kahjur klassifikaatori kood"
+                    },
+                    "syndmus": {
+                        "type": "string",
+                        "description": "Seire s\u00fcndmus klassifikaatori kood"
+                    },
+                    "taimehaigus": {
+                        "type": "string",
+                        "description": "Seire taimehaigus klassifikaatori kood"
+                    },
+                    "umbroht": {
+                        "type": "string",
+                        "description": "Seire umbroht klassifikaatori kood"
+                    },
+                    "esinemine": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Seire esinemise kogus"
+                    },
+                    "yhik": {
+                        "type": "string",
+                        "description": "Seire esinemise koguse \u00fchik"
+                    }
+                }
+            },
+            "TulemKulvamineDTO": {
+                "type": "object",
+                "properties": {
+                    "seireLiik": {
+                        "type": "string",
+                        "description": "Seire liik klassifikaatori kood"
+                    },
+                    "syndmus": {
+                        "type": "string",
+                        "description": "Seire s\u00fcndmus klassifikaatori kood"
+                    },
+                    "esinemine": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Seire esinemise kogus"
+                    },
+                    "yhik": {
+                        "type": "string",
+                        "description": "Seire esinemise koguse \u00fchik"
+                    }
+                }
+            },
+            "TegevusResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "salvestatudTegevused": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud tegevustest",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/TegevusDTO"
+                        }
+                    },
+                    "vigasedTegevused": {
+                        "type": "array",
+                        "description": "Loetelu tegevustest, mida ei \u00f5nnestunud salvestada",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/TegevusDTO"
+                        }
+                    },
+                    "bilanss": {
+                        "type": "array",
+                        "description": "Loetelu tegevustega seotud p\u00f5ldude bilansside v\u00e4\u00e4rtustest",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "GetTegevusResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "tegevused": {
+                        "type": "array",
+                        "description": "Loetelu p\u00e4ritud tegevustest",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/TegevusDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "DeleteTegevusResponseDTO": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "description": "P\u00e4ringu \u00f5nnestumise t\u00f5ev\u00e4\u00e4rtus"
+                    },
+                    "kustutatudTegevused": {
+                        "type": "array",
+                        "description": "Loetelu kustutatud tegevustest",
+                        "uniqueItems": true,
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    "vigasedTegevused": {
+                        "type": "array",
+                        "description": "Loetelu tegevustest, mida ei \u00f5nnestunud kustutada",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/ViganeTegevusDTO"
+                        }
+                    },
+                    "bilanss": {
+                        "type": "array",
+                        "description": "Loetelu tegevustega seotud p\u00f5ldude bilansside v\u00e4\u00e4rtustest",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    },
+                    "veateated": {
+                        "type": "array",
+                        "description": "Loetelu vastuseks antud veateadetest (juhul, kui success: false)",
+                        "uniqueItems": true,
+                        "items": {
+                            "$ref": "#/components/schemas/VeateadeDTO"
+                        }
+                    }
+                }
+            },
+            "PolluBilanssDTO": {
+                "type": "object",
+                "properties": {
+                    "nBilanss": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "nBilanss v\u00e4\u00e4rtus"
+                    },
+                    "pBilanss": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "pBilanss v\u00e4\u00e4rtus"
+                    },
+                    "kBilanss": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "kBilanss v\u00e4\u00e4rtus"
+                    },
+                    "muutmisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Viimane arvutusaeg"
+                    },
+                    "poldAndmevahetuseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "P\u00f5llu unikaalne andmevahetuse ID, koosneb numbritest, t\u00e4htedest ja sidekriipsudest"
+                    }
+                }
+            },
+            "bilanssDTO": {
+                "type": "object",
+                "properties": {
+                    "nBilanss": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "nBilanss v\u00e4\u00e4rtus"
+                    },
+                    "pBilanss": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "pBilanss v\u00e4\u00e4rtus"
+                    },
+                    "kBilanss": {
+                        "type": "number",
+                        "format": "double",
+                        "description": "kBilanss v\u00e4\u00e4rtus"
+                    },
+                    "muutmisAeg": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Viimane arvutusaeg"
+                    }
+                }
+            }
+        }
+    }
+}

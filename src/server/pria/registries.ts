@@ -2,6 +2,9 @@
 // sünkroniseerimine ja öine ajasti. Platvormi tabelid; registrist kadunud kirje jääb alles activeInRegister=false.
 import { XMLParser } from 'fast-xml-parser';
 import { prisma } from '../db.ts';
+import { getPriaSettings, isXroadMode, settingsProblem } from './settings.ts';
+import { XRoadTransport } from './transport.ts';
+import { refreshClassifiersFromPria, CLASSIFIERS_EMPTY_ERROR } from './classifiers.ts';
 
 export const REGISTRY_URLS = {
   PLANT_PROTECTION: 'https://avaandmed.agri.ee/avaandmed/taimekaitse/Taimekaitsevahendid.xml',
@@ -100,7 +103,20 @@ export async function runRegistryLoad(deps: RegistryDeps = defaultDeps, opts: { 
         await prisma.priaRegistrySync.upsert({ where: { source }, update: { lastAttemptAt: now, lastError: msg }, create: { source, lastAttemptAt: now, lastError: msg } });
       }
     }
+    await refreshClassifiersIfXroad(deps.now(), opts.force);
   } finally { running = false; }
+}
+
+/** X-tee režiimis klassifikaatorid PRIA-st (isikukoodi pole vaja); viga salvestub CLASSIFIERS reale. */
+async function refreshClassifiersIfXroad(now: Date, force?: boolean): Promise<void> {
+  const s = await getPriaSettings().catch(() => null);
+  if (!s || !isXroadMode(s.mode) || settingsProblem(s)) return;
+  try {
+    await refreshClassifiersFromPria(new XRoadTransport(s), null, now, { force });
+  } catch (e) {
+    const msg = String((e as Error).message ?? e).slice(0, 500);
+    if (msg !== CLASSIFIERS_EMPTY_ERROR) await prisma.priaRegistrySync.upsert({ where: { source: 'CLASSIFIERS' }, update: { lastAttemptAt: now, lastError: msg }, create: { source: 'CLASSIFIERS', lastAttemptAt: now, lastError: msg } });
+  }
 }
 
 export function startPriaRegistryScheduler(): void {

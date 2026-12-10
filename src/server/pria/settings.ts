@@ -21,15 +21,18 @@ export function settingsProblem(s: PriaSettings): string | null {
   if (!isXroadMode(s.mode)) return null;
   if (!/^https?:\/\//.test(s.securityServerUrl)) return 'Turvaserveri URL puudub või on vigane';
   if (s.xroadClient.split('/').length !== 4) return 'X-tee klient peab olema kujul INSTANCE/CLASS/MEMBER/SUBSYSTEM';
-  if (!s.serviceId) return 'PRIA teenuse ID puudub';
+  if (![4, 5].includes(s.serviceId.split('/').length)) return 'PRIA alamsüsteem peab olema kujul INSTANCE/CLASS/MEMBER/SUBSYSTEM';
   // ee-test ja päris X-tee (EE) on eraldi keskkonnad: klient ja teenus peavad olema režiimi keskkonnas
   // Testrežiimis sobivad ee-test ja ee-dev, päris režiimis ainult EE (keskkondi ei saa kogemata segi ajada)
   const allowed = s.mode === 'xroadTest' ? ['ee-test', 'ee-dev'] : ['EE'];
   const env = s.mode === 'xroadTest' ? 'testrežiimis algama „ee-test/“ või „ee-dev/“' : 'päris X-tees algama „EE/“';
   if (!allowed.includes(s.xroadClient.split('/')[0])) return `X-tee klient peab ${env}`;
-  if (!allowed.includes(s.serviceId.split('/')[0])) return `PRIA teenuse ID peab ${env}`;
+  if (!allowed.includes(s.serviceId.split('/')[0])) return `PRIA alamsüsteem peab ${env}`;
   return null;
 }
+
+/** PRIA alamsüsteem (INSTANCE/CLASS/MEMBER/SUBSYSTEM); kui sisestati ka teenuse kood, jäetakse see kõrvale. */
+export const priaSubsystem = (serviceId: string): string => serviceId.split('/').slice(0, 4).join('/');
 
 export async function savePriaSettings(s: PriaSettings, updatedBy: string): Promise<void> {
   if (!MODES.includes(s.mode)) throw Object.assign(new Error('Tundmatu režiim'), { status: 400 });
