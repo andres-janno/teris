@@ -5,7 +5,6 @@ import { CLASSIFIER_SEED } from './classifierSeed';
 
 const cls = buildClassifierIndex([
   ...Object.entries(CLASSIFIER_SEED).flatMap(([group, items]) => items.map((i) => ({ group, ...i }))),
-  { group: 'TEGEVUS', code: 'KYNDMINE', name: 'Kündmine' },
   { group: 'SAAGI_TYYP', code: 'TERAD', name: 'Terad' },
   { group: 'SERTIFIKAAT', code: 'C1', name: 'C1' },
   { group: 'SERTIFIKAAT', code: 'C2', name: 'C2' },
@@ -35,7 +34,7 @@ const blockers = (r: ReturnType<typeof buildActivity>) => ('blockers' in r ? r.b
 describe('buildActivity — üldine', () => {
   it('lisaomadusteta tegevus: kood, aeg Tallinna päeva piiridena, pindala hooajast', () => {
     const [p] = parts(buildActivity(base({ entry: { ...base().entry, notes: 'märkus' } }), cls));
-    expect(p).toEqual({ poldAndmevahetuseId: FIELD, tegevus: 'KYNDMINE', pindala: 10, algus: Date.parse('2026-04-09T21:00:00Z'), lopp: Date.parse('2026-04-10T20:59:00Z'), markused: 'märkus' });
+    expect(p).toEqual({ poldAndmevahetuseId: FIELD, tegevus: 'KUNDMINE', pindala: 10, algus: Date.parse('2026-04-09T21:00:00Z'), lopp: Date.parse('2026-04-10T20:59:00Z'), markused: 'märkus' });
   });
   it('kande pindala ja vahemik', () => {
     const [p] = parts(buildActivity(base({ entry: { ...base().entry, areaHa: 4.5, dateTo: new Date('2026-04-12T00:00:00Z') } }), cls));
@@ -43,7 +42,7 @@ describe('buildActivity — üldine', () => {
   });
   it('takistused: põld sidumata, tundmatu tegevus, aknast väljas, pindala > 2×', () => {
     expect(blockers(buildActivity(base({ priaField: null }), cls))).toEqual(['Põld pole PRIA põlluga seotud']);
-    expect(blockers(buildActivity(base({ activityName: 'Vagude moodustamine' }), cls))).toEqual(['PRIA tegevuse kood puudub: „Vagude moodustamine“ (PRIA klassifikaator laadimata)']);
+    expect(blockers(buildActivity(base({ activityName: 'Tundmatu tegevus' }), cls))).toEqual(['PRIA tegevuse kood puudub: „Tundmatu tegevus“ (PRIA klassifikaator laadimata)']);
     expect(blockers(buildActivity(base({ entry: { ...base().entry, date: new Date('2025-06-30T00:00:00Z') } }), cls))).toEqual(['Kuupäev 30.06.2025 jääb väljapoole PRIA hooaja 2026 vahemikku 01.07.2025–09.02.2027']);
     expect(blockers(buildActivity(base({ entry: { ...base().entry, areaHa: 21 } }), cls))).toEqual(['Pindala 21 ha on üle kahe korra suurem kui PRIA põld (10 ha)']);
   });
@@ -91,8 +90,8 @@ describe('buildActivity — väetamine ja lupjamine', () => {
   const fert = (over: Partial<BuildInput> = {}) => base({ activityName: 'Väetamine', entry: { ...base().entry, method: 'Pindlaotamine', priaHighPhosphorus: false }, ...over });
   it('kaks väetist → kaks osa, igaühes üks materjal ja oma N/P/K', () => {
     const r = buildActivity(fert({ lines: [
-      line({ label: 'AN', unit: 'kg', ratePerHa: 200, quantity: 2000, nKgHa: 68, priaRegister: 'Väetis registrist', article: { ...line().article!, name: 'AN', fertilizerRegNo: '16' } }),
-      line({ articleId: 'a2', label: 'Läga', unit: 't', ratePerHa: 30, quantity: 300, priaRegister: 'Vedelsõnnik sh töödeldult', article: { ...line().article!, name: 'Läga' } })
+      line({ label: 'AN', unit: 'kg', ratePerHa: 200, quantity: 2000, nKgHa: 68, priaRegister: 'VAETIS_REGISTRIST', article: { ...line().article!, name: 'AN', fertilizerRegNo: '16' } }),
+      line({ articleId: 'a2', label: 'Läga', unit: 't', ratePerHa: 30, quantity: 300, priaRegister: 'VEDELSONNIK', article: { ...line().article!, name: 'Läga' } })
     ] }), cls);
     const ps = parts(r);
     expect(ps).toHaveLength(2);

@@ -3,16 +3,13 @@
 import React from 'react';
 import { Plus, Trash2, AlertTriangle } from 'lucide-react';
 import type { FieldWorkPlanLine, Article, WorkEntryArticle, WorkEntryObservation } from '../types/fieldWork';
-import {
-  PRIA_ACTIVITY, SEED_CATEGORIES,
-  CROP_TYPES, YIELD_TYPES, OBSERVATION_UNITS, totalFromRate, rateFromTotal, priaArticleKindFor
-} from '../services/pria';
+import { PRIA_ACTIVITY, OBSERVATION_UNITS, totalFromRate, rateFromTotal, priaArticleKindFor } from '../services/pria';
 import { convertQty } from '../services/units';
 import { matchesPriaKind } from '../services/articleRules';
 import { articlePriaGaps } from '../services/priaArticleCheck';
 import { seedCropMismatches, type SeedCheck } from '../services/seedCropCheck';
 import { Alert, Button, CheckboxField, FilterClear, FilterSelect, Input, NumberInput, cn, type FilterSelectOption } from './ui';
-import { usePriaClassifier } from './pria/usePriaClassifier';
+import { usePriaClassifier, priaOptions } from './pria/usePriaClassifier';
 
 // PRIA read: veerupäisega ruudustik (veerud tulevad style-ist); kitsal ekraanil lahtrid murduvad
 const PRIA_GRID = 'grid items-center gap-1.5 [&_[data-slot=input]]:w-full [&_[data-slot=input]]:min-w-0 [&_[data-slot=filter-select]]:w-full [&_[data-slot=filter-select]]:min-w-0 max-[761px]:flex max-[761px]:flex-wrap max-[761px]:[&_[data-slot=input]]:flex-1 max-[761px]:[&_[data-slot=input]]:basis-35 max-[761px]:[&_[data-slot=filter-select]]:flex-1 max-[761px]:[&_[data-slot=filter-select]]:basis-35 max-[761px]:[&_[data-slot=input][inputmode]]:flex-initial max-[761px]:[&_[data-slot=input][inputmode]]:basis-22.5';
@@ -138,23 +135,13 @@ interface PriaLinesEditorProps {
   defaultWarehouseId?: string;
 }
 
-// Valikute loend; senine väärtus, mida loendis pole (nt vana kande väärtus), jääb valikuks
-const optionsOf = (empty: string, values: readonly string[], current: string): FilterSelectOption[] => [
-  { value: '', label: empty },
-  ...values.map((x) => ({ value: x, label: x })),
-  ...(current && !values.includes(current) ? [{ value: current, label: current }] : [])
-];
-
 export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows, onChange, articles, areaHa, showTotals, mode, seedCheck, warehouses, defaultWarehouseId, onOpenArticle }) => {
   const isEntry = mode === 'entry';
   const showWarehouse = isEntry && !!warehouses && warehouses.length > 1;
   const seedFields = activity === PRIA_ACTIVITY.SOWING && isEntry; // seemne sertifikaat jm ainult kandel
   const certificates = usePriaClassifier(seedFields ? 'SERTIFIKAAT' : '');
-  const certificateCodes = certificates.length > 0 ? certificates.map((c) => c.code) : SEED_CATEGORIES;
-  const certificateOptions = (current: string): FilterSelectOption[] => {
-    const base = certificates.length > 0 ? certificates.map((c) => ({ value: c.code, label: c.name })) : SEED_CATEGORIES.map((c) => ({ value: c, label: c }));
-    return [{ value: '', label: '–' }, ...base, ...(current && !base.some((o) => o.value === current) ? [{ value: current, label: current }] : [])];
-  };
+  const certificateCodes = certificates.map((c) => c.code);
+  const certificateOptions = (current: string): FilterSelectOption[] => priaOptions(certificates, current, '–');
   const warehouseOptions = (current: string): FilterSelectOption[] =>
     (warehouses ?? []).filter((w) => w.isActive || w.id === current).map((w) => ({ value: w.id, label: w.name }));
   const kind = priaArticleKindFor(activity);
@@ -277,6 +264,8 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
 
 // showBunkers: kandel punkrite arv (PRIA-s pole; hiljem tonnide arvutamiseks)
 export const HarvestEditor: React.FC<{ value: HarvestRow; onChange: (v: HarvestRow) => void; areaHa: number; showTotals: boolean; showBunkers?: boolean; tonnesText?: string | null }> = ({ value, onChange, areaHa, showTotals, showBunkers, tonnesText }) => {
+  const cropTypes = usePriaClassifier('KULTUURI_TYYP');
+  const yieldTypes = usePriaClassifier('SAAGI_TYYP');
   // Sama veerupäisega ruudustik nagu materjaliridadel
   const grid = { gridTemplateColumns: `minmax(140px, 1.2fr) minmax(140px, 1.2fr) ${showBunkers ? '84px ' : ''}84px${showTotals ? ' 92px' : ''}` };
   return (
@@ -294,9 +283,9 @@ export const HarvestEditor: React.FC<{ value: HarvestRow; onChange: (v: HarvestR
       </div>
       <div className={PRIA_GRID} style={grid}>
         <FilterSelect fill size="sm" ariaLabel="Kultuuri tüüp" value={value.priaSpec} onChange={(v) => onChange({ ...value, priaSpec: v })}
-          options={optionsOf('– vali –', CROP_TYPES, value.priaSpec)} />
+          options={priaOptions(cropTypes, value.priaSpec)} />
         <FilterSelect fill size="sm" ariaLabel="Saagi tüüp" value={value.priaKind} onChange={(v) => onChange({ ...value, priaKind: v })}
-          options={optionsOf('– vali –', YIELD_TYPES, value.priaKind)} />
+          options={priaOptions(yieldTypes, value.priaKind)} />
         {showBunkers && (
           <NumberInput size="sm" aria-label="Punkreid" required placeholder="tk" value={numValue(value.bunkers)}
             onChange={(n) => onChange({ ...value, bunkers: numText(n) })} />
@@ -320,7 +309,9 @@ export const HarvestEditor: React.FC<{ value: HarvestRow; onChange: (v: HarvestR
 
 const OBS_GRID = { gridTemplateColumns: 'minmax(140px, 1fr) minmax(160px, 1.6fr) 90px minmax(90px, 0.6fr) 28px' };
 
-export const ObservationsEditor: React.FC<{ rows: WorkEntryObservation[]; onChange: (rows: WorkEntryObservation[]) => void }> = ({ rows, onChange }) => (
+export const ObservationsEditor: React.FC<{ rows: WorkEntryObservation[]; onChange: (rows: WorkEntryObservation[]) => void }> = ({ rows, onChange }) => {
+  const kinds = usePriaClassifier('SEIRE_LIIK');
+  return (
   <div className={PRIA_LINES}>
     {rows.length > 0 && (
       <div className={cn(PRIA_GRID, PRIA_HEAD)} style={OBS_GRID} aria-hidden="true">
@@ -336,7 +327,7 @@ export const ObservationsEditor: React.FC<{ rows: WorkEntryObservation[]; onChan
       return (
         <div key={i} className={PRIA_GRID} style={OBS_GRID}>
           <FilterSelect fill size="sm" ariaLabel="Seire liik" value={o.priaRegister ?? ''} onChange={(v) => set({ priaRegister: v || null, unit: OBSERVATION_UNITS[v] ?? '' })}
-            options={optionsOf('– vali –', Object.keys(OBSERVATION_UNITS), o.priaRegister ?? '')} />
+            options={priaOptions(kinds, o.priaRegister)} />
           <Input size="sm" aria-label="Leid" placeholder="nt Põldsinep" value={o.label} onChange={(e) => set({ label: e.target.value })} />
           <ObservationQuantity value={o.quantity} unit={o.unit} onChange={(quantity) => set({ quantity })} />
           <span className="text-sm leading-natural text-muted-foreground">{o.unit}</span>
@@ -348,7 +339,8 @@ export const ObservationsEditor: React.FC<{ rows: WorkEntryObservation[]; onChan
       <Plus size={13} /> Lisa leid
     </Button>
   </div>
-);
+  );
+};
 
 // Seire kogus: tühi väli = 0 (olek on arv); kohalik väärtus hoiab tühja välja, et seda saaks tühjaks teha ja uuesti sisestada
 const ObservationQuantity: React.FC<{ value: number; unit: string; onChange: (n: number) => void }> = ({ value, unit, onChange }) => {

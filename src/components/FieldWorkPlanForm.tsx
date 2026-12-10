@@ -5,7 +5,8 @@ import React, { useEffect, useState } from 'react';
 import { formatQty } from '../services/units';
 import { api } from '../services/api';
 import { formatDate, formatDateRange } from '../services/dateFormat';
-import { PRIA_ACTIVITY, FERTILIZING_METHODS, PRIA_ACTIVITIES } from '../services/pria';
+import { PRIA_ACTIVITY, PRIA_ACTIVITIES } from '../services/pria';
+import { usePriaClassifier, usePriaMethodLabel, priaOptions } from './pria/usePriaClassifier';
 import type { FieldWork, FieldWorkPlanLine, Article, WorkType } from '../types/fieldWork';
 import type { SeedCheck } from '../services/seedCropCheck';
 import { PriaLinesEditor, planLineToRow, rowToPlanLine, recomputeTotals, type PriaRow } from './PriaLinesEditor';
@@ -48,6 +49,7 @@ const FieldWorkPlanView: React.FC<FieldWorkPlanFormProps & { work: FieldWork }> 
   const isSeed = activity === PRIA_ACTIVITY.SOWING;
   const articleLines = work.lines.filter((l) => l.kind === 'MATERIAL');
   const method = activity === PRIA_ACTIVITY.FERTILIZING ? work.method : null;
+  const methodLabel = usePriaMethodLabel();
   const workerName = work.plannedWorkerId
     ? work.plannedWorkerName ?? workers.find((w) => w.id === work.plannedWorkerId)?.name ?? work.plannedWorkerId
     : null;
@@ -77,7 +79,7 @@ const FieldWorkPlanView: React.FC<FieldWorkPlanFormProps & { work: FieldWork }> 
         <div className={PLAN_ROW}><dt className={PLAN_DT}>Töötaja</dt><dd className={cn(PLAN_DD, !workerName && 'text-muted-foreground')}>{workerName || 'määramata'}</dd></div>
         <div className={PLAN_ROW}><dt className={PLAN_DT}>Planeeritud</dt><dd className={PLAN_DD}>{planned}</dd></div>
         <div className={PLAN_ROW}><dt className={PLAN_DT}>Pindala</dt><dd className="m-0 tabular-nums text-foreground">{fmtNum(work.plannedAreaHa ?? fieldAreaHa)} ha</dd></div>
-        {method && <div className={PLAN_ROW}><dt className={PLAN_DT}>Väetamisviis</dt><dd className={PLAN_DD}>{method}</dd></div>}
+        {method && <div className={PLAN_ROW}><dt className={PLAN_DT}>Väetamisviis</dt><dd className={PLAN_DD}>{methodLabel(method)}</dd></div>}
       </dl>
       {articleLines.length > 0 && (
         <div className="flex flex-col gap-1">
@@ -119,6 +121,7 @@ const FieldWorkPlanEditor: React.FC<FieldWorkPlanFormProps> = ({ fieldSeasonId, 
   const [plannedText] = useState(work?.plannedText ?? '');
   const [areaHa, setAreaHa] = useState<number | null>(parseNum(fmt(work?.plannedAreaHa ?? fieldAreaHa)));
   const [method, setMethod] = useState(work?.method ?? '');
+  const fertilizingMethods = usePriaClassifier(activity === PRIA_ACTIVITY.FERTILIZING ? 'VAETAMISVIIS' : '');
   const [workerId, setWorkerId] = useState(work?.plannedWorkerId ?? '');
   const [notes, setNotes] = useState(work?.notes ?? '');
   const area = areaHa ?? fieldAreaHa;
@@ -200,11 +203,7 @@ const FieldWorkPlanEditor: React.FC<FieldWorkPlanFormProps> = ({ fieldSeasonId, 
           <div className="grid grid-flow-col auto-cols-[210px] items-start gap-2.5 max-[681px]:grid-flow-row max-[681px]:grid-cols-2">
             <Field label="Väetamisviis" htmlFor="wp-method">
               <FilterClear fill active={!!method} onClear={() => setMethod('')}>
-                <FilterSelect fill id="wp-method" value={method} onChange={setMethod} options={[
-                  { value: '', label: '– vali –' },
-                  ...FERTILIZING_METHODS.map((m) => ({ value: m, label: m })),
-                  ...(method && !(FERTILIZING_METHODS as readonly string[]).includes(method) ? [{ value: method, label: method }] : [])
-                ]} />
+                <FilterSelect fill id="wp-method" value={method} onChange={setMethod} options={priaOptions(fertilizingMethods, method)} />
               </FilterClear>
             </Field>
           </div>

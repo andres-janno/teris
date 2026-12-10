@@ -831,7 +831,7 @@ describe('põllutööde plaanide ja kannete loomine (MCP)', () => {
       const mat = lines.find((l) => l.kind === 'MATERIAL')!;
       expect(mat).toMatchObject({ priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null, nKgHa: 34 });
       const harv = lines.find((l) => l.kind === 'HARVEST')!;
-      expect(harv).toMatchObject({ priaKind: 'Terad', priaSpec: 'Põhikultuur' });
+      expect(harv).toMatchObject({ priaKind: 'TERAD', priaSpec: 'POHIKULTUUR' });
     });
   });
 

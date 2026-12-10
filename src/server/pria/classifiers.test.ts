@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { prisma } from '../db';
 import { buildClassifierIndex, refreshClassifiersFromPria, loadClassifierIndex, CLASSIFIERS_EMPTY_ERROR } from './classifiers';
-import { demoCode } from './classifierDemo';
 import { MockPriaTransport } from './mockTransport';
 
 const idx = buildClassifierIndex([
@@ -9,21 +8,12 @@ const idx = buildClassifierIndex([
   { group: 'VAETAMISE_MATERJAL', code: 'KOMPOST', name: 'Kompost, mis ei sisalda sõnnikut' }
 ]);
 
-describe('demorežiimi klassifikaatorid', () => {
-  it('koodid tuletatakse nimetusest', () => {
-    expect(demoCode('Kündmine')).toBe('KYNDMINE');
-    expect(demoCode('Purustusniide (hekseldamine)')).toBe('PURUSTUSNIIDE_HEKSELDAMINE');
-    expect(demoCode('Sõnniku aunastamine')).toBe('SONNIKU_AUNASTAMINE');
-  });
-
-  it('demos on kõigil tegevustel kood, väljaspool demot ainult andmebaasis olevatel', async () => {
-    const demo = await loadClassifierIndex({ demo: true });
-    expect(demo.code('TEGEVUS', 'Randaalimine')).toBe('RANDAALIMINE');
-    expect(demo.code('SAAGI_TYYP', 'Põhk')).toBe('POHK');
-    expect(demo.code('TEGEVUS', 'Külvamine/istutamine')).toBe('KULVAMINE'); // juhendi kood jääb alles
-    const real = await loadClassifierIndex({ demo: false });
-    const realHasRandaal = await prisma.priaClassifier.count({ where: { group: 'TEGEVUS', name: 'Randaalimine' } });
-    expect(real.code('TEGEVUS', 'Randaalimine') !== null).toBe(realHasRandaal > 0);
+describe('PRIA koopia', () => {
+  it('ilma PRIA laadimiseta on kõigil Terise tegevustel ja valikutel kood', async () => {
+    const real = await loadClassifierIndex();
+    expect(real.code('TEGEVUS', 'Randaalimine')).toBe('RANDAALIMINE');
+    expect(real.code('SAAGI_TYYP', 'Põhk (kõik kultuurid)')).toBe('POHK');
+    expect(real.code('VAETAMISE_MATERJAL', 'Registriväetised')).toBe('VAETIS_REGISTRIST');
   });
 });
 
@@ -35,6 +25,13 @@ describe('ClassifierIndex', () => {
     expect(idx.code('TEGEVUS', 'Kündmine')).toBeNull();
     expect(idx.code('TEGEVUS', null)).toBeNull();
     expect(idx.name('TEGEVUS', 'KULVAMINE')).toBe('Külvamine/istutamine');
+  });
+
+  it('otsib mitmest grupist ja annab koodile nime', () => {
+    expect(idx.codeIn(['TEGEVUS', 'VAETAMISE_MATERJAL'], 'Kompost, mis ei sisalda sõnnikut')).toBe('KOMPOST');
+    expect(idx.codeIn(['TEGEVUS'], 'Kompost, mis ei sisalda sõnnikut')).toBeNull();
+    expect(idx.label('KOMPOST')).toBe('Kompost, mis ei sisalda sõnnikut');
+    expect(idx.label('Vaba tekst')).toBe('Vaba tekst');
   });
 });
 

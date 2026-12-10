@@ -88,15 +88,16 @@ describe('kande read', () => {
     const fw = await call('POST', '/api/field-works', { fieldSeasonId: s.seasonId, workTypeId: s.harvestTypeId });
     const a = await call('POST', '/api/work-entries', { fieldWorkId: fw.json.id, date: '2026-08-01', areaHa: 5, harvest: { tonnes: 10 } });
     expect(a.status).toBe(200);
-    expect(a.json.harvest).toMatchObject({ priaKind: 'Terad', priaSpec: 'Põhikultuur' });
+    expect(a.json.harvest).toMatchObject({ priaKind: 'TERAD', priaSpec: 'POHIKULTUUR' });
     const fw2 = await call('POST', '/api/field-works', { fieldSeasonId: s.seasonId, workTypeId: s.harvestTypeId });
     const b = await call('POST', '/api/work-entries', { fieldWorkId: fw2.json.id, date: '2026-08-02', areaHa: 5, harvest: { tonnes: 5, priaKind: 'Pallisilo', priaSpec: 'Vahekultuur' } });
     expect(b.status, JSON.stringify(b.json)).toBe(200);
-    expect(b.json.harvest).toMatchObject({ priaKind: 'Pallisilo', priaSpec: 'Vahekultuur' });
+    // PRIA nimi salvestatakse PRIA koodina
+    expect(b.json.harvest).toMatchObject({ priaKind: 'PALLISILO', priaSpec: 'VAHEKULTUUR' });
   });
   it('GET harvest-defaults', async () => {
     const r = await call('GET', `/api/field-seasons/${s.seasonId}/harvest-defaults`);
     expect(r.status).toBe(200);
-    expect(r.json).toEqual({ priaSpec: 'Põhikultuur', priaKind: 'Pallisilo' });
+    expect(r.json).toEqual({ priaSpec: 'POHIKULTUUR', priaKind: 'PALLISILO' });
   });
 });

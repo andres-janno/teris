@@ -3,3 +3,4 @@
 {"commit":"95d518e","date":"2026-12-05","type":"IMPROVEMENT","area":"Põllutööd","text":"Töö plaan on lihtsam: materjali juures ainult toode ja kogus, töötaja saab määrata igale tööle."}
 {"commit":"67863c8","date":"2026-12-05","type":"IMPROVEMENT","area":"Põllutööd","text":"Kande aknas näed kohe, kui materjalil on PRIA jaoks midagi puudu, ja saad artikli sealt parandada; materjali PRIA andmed tulevad artiklilt."}
 {"commit":"db8840d","date":"2026-12-05","type":"IMPROVEMENT","area":"AI ühendus","text":"AI ühendus järgib lihtsustatud tööplaani: töötaja igale tööle, koristuskandel saagi tüüp vaikimisi."}
+{"commit":"79bc50b","date":"2026-12-10","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA valikud (materjali liigid, saagi ja kultuuri tüübid, väetamisviisid, laborid, seire liigid) tulevad PRIA ametlikust nimekirjast ja salvestatakse PRIA koodiga"}

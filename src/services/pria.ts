@@ -75,31 +75,15 @@ export const LEGACY_WORK_TYPE_MAP: Readonly<Record<string, string>> = {
   'Koristus': 'Saagikoristus'
 };
 
-export const FERTILIZING_METHODS = ['Pindlaotamine', 'Paisklaotamine', 'Sisestuslaotamine', 'Pritsimine'] as const;
-export const SEED_REGISTERS = ['Eesti sordiregister', 'EL ühtne sordileht', 'Muu'] as const;
-export const SEED_CATEGORIES = ['OTS', 'AS', 'SE', 'E', 'C1', 'C2', 'C3', 'C', 'ST', 'GR', 'HM', 'CAC', 'PBTC', 'PB', 'S', 'A', 'B', 'F1'] as const;
-export const FERTILIZER_REGISTERS = [
-  'Väetis registrist', 'EL väetisetooted ja muud', 'Vedelsõnnik sh töödeldult', 'Poolvedelsõnnik sh töödeldult',
-  'Tahesõnnik sh töödeldult', 'Sügavallapanusõnnik sh töödeldult', 'Silomahl', 'Kompost, mis ei sisalda sõnnikut',
-  'Digestaat mis ei sisalda sõnnikut', 'Vadak', 'Reoveesete'
-] as const;
-export const LIMING_REGISTERS = [
-  'Lubiväetis registrist', 'EL väetisetooted ja muud', 'Tuhk', 'Klinkritolm', 'Dolomiidijahu', 'Lubjakivijahu', 'Tolmpõlevkivituhk'
-] as const;
-export const PLANT_PROTECTION_REGISTERS = [
-  'Taimekaitsevahendid registrist', 'Märgaja/kleepaine', 'Biostimulaator', 'Kasvuinhibiitor', 'Desikant'
-] as const;
-export const CROP_TYPES = ['Põhikultuur', 'Allakülv', 'Vahekultuur', 'KSM vahekultuur'] as const;
-export const YIELD_TYPES = [
-  'Terad', 'Haljasmass', 'Pallisilo', 'Hein', 'Põhk', 'Tervikkoristus', 'Marjad', 'Köögiviljad', 'Seemned',
-  'Pealsed (Jäägid)', 'Viljad', 'Põletatud jäägid', 'Jääb põllule'
-] as const;
-// Seire liik → koguse ühik (PRIA määrab ühiku liigi järgi)
+// PRIA valikute nimekirjad (materjali liigid, saagi ja kultuuri tüübid, väetamisviisid, sertifikaadid jm) tulevad
+// PRIA klassifikaatorist (api.priaClassifier / usePriaClassifier); salvestatakse PRIA koodina.
+
+// Seire liik (PRIA SEIRE_LIIK kood) → koguse ühik (PRIA määrab ühiku liigi järgi)
 export const OBSERVATION_UNITS: Readonly<Record<string, string>> = {
-  'Taimehaigused': '% lehepinnast',
-  'Umbrohud': 'taime/m2',
-  'Kahjurid': 'tk taime kohta',
-  'Sündmused': '% külvatud pinnast'
+  TAIMEHAIGUSED: '% lehepinnast',
+  UMBROHUD: 'taime/m2',
+  KAHJURID: 'tk taime kohta',
+  SUNDMUSED: '% külvatud pinnast'
 };
 
 export interface PriaAttrs {

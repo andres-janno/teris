@@ -48,12 +48,12 @@ afterAll(async () => {
 
 describe('harvestTypeDefaults', () => {
   it('sama kultuuri viimane koristuskanne annab saagi tüübi', async () => {
-    expect(await run(() => harvestTypeDefaults(s.newSeason))).toEqual({ priaSpec: 'Põhikultuur', priaKind: 'Pallisilo' });
+    expect(await run(() => harvestTypeDefaults(s.newSeason))).toEqual({ priaSpec: 'POHIKULTUUR', priaKind: 'Pallisilo' });
   });
   it('kultuuri ajalooga puudumisel Terad', async () => {
-    expect(await run(() => harvestTypeDefaults(s.otherCropSeason))).toEqual({ priaSpec: 'Põhikultuur', priaKind: 'Terad' });
+    expect(await run(() => harvestTypeDefaults(s.otherCropSeason))).toEqual({ priaSpec: 'POHIKULTUUR', priaKind: 'TERAD' });
   });
   it('cropId puudub: sama kultuuri nimi', async () => {
-    expect(await run(() => harvestTypeDefaults(s.noCropSeason))).toEqual({ priaSpec: 'Põhikultuur', priaKind: 'Rohusilo' });
+    expect(await run(() => harvestTypeDefaults(s.noCropSeason))).toEqual({ priaSpec: 'POHIKULTUUR', priaKind: 'Rohusilo' });
   });
 });

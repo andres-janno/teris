@@ -84,7 +84,12 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
     // Register tuleb artiklilt; rea väärtus ainult vanadel ridadel, kui artiklil puudub
     const register = l.article?.priaRegister ?? l.priaRegister;
     const code = register ? cls.code(group, register) : registryCode;
-    if (!code) { block(`${name}: materjali PRIA liik „${register}“ on tundmatu`, 'ARTICLE', l.articleId ?? undefined); return null; }
+    if (!code) {
+      // Teise tegevuse liik (nt lubiväetis väetamisel) või PRIA nimekirjast puuduv väärtus
+      const label = register ? cls.label(register) : '';
+      block(label !== register ? `${name}: materjali PRIA liik „${label}“ ei sobi sellele tegevusele` : `${name}: materjali PRIA liik „${register}“ puudub PRIA nimekirjast`, 'ARTICLE', l.articleId ?? undefined);
+      return null;
+    }
     if (code === registryCode) {
       if (regNo) return { materjal: code, klfId: regNo };
       if (l.article?.offRegister && offCode) return { materjal: offCode };
@@ -171,10 +176,10 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
       const cropRaw = h.priaSpec?.trim() || h.priaRegister?.trim() || null;
       const kultuuriTyyp = cls.code('KULTUURI_TYYP', cropRaw);
       const saagityyp = cls.code('SAAGI_TYYP', h.priaKind);
-      if (!kultuuriTyyp) block(cropRaw ? `Kultuuri tüüp „${cropRaw}“ puudub PRIA klassifikaatorist` : 'Kultuuri tüüp puudub');
+      if (!kultuuriTyyp) block(cropRaw ? `Kultuuri tüüp „${cls.label(cropRaw)}“ puudub PRIA nimekirjast` : 'Kultuuri tüüp puudub');
       if (!(h.quantity > 0)) block('Saagi kogus puudub (kanne peab sisaldama koguse > 0)');
       if (!['kg', 't'].includes(h.unit)) block('Saagi ühik peab olema kg või t');
-      if (!saagityyp) block(h.priaKind ? `Saagi tüüp „${h.priaKind}“ puudub PRIA klassifikaatorist` : 'Saagi tüüp puudub');
+      if (!saagityyp) block(h.priaKind ? `Saagi tüüp „${cls.label(h.priaKind)}“ puudub PRIA nimekirjast` : 'Saagi tüüp puudub');
       const factor = h.unit === 'kg' ? 0.001 : 1;
       extrasList = [wrapExtras('saagikoristus', [{ kultuuriTyyp, saagityyp, ...amounts({ ...h, ratePerHa: null }, factor), yhik: 'TONN_HA', yhikKokku: 'TONN' }])];
       break;

@@ -9,8 +9,8 @@ import type { FieldWork, Article, WorkEntry, WorkEntryObservation, TelemetrySugg
 import type { Warehouse } from '../types/stock';
 import TripRouteView from './TripRouteView';
 import { formatQty } from '../services/units';
-import { PRIA_ACTIVITY, FERTILIZING_METHODS } from '../services/pria';
-import { usePriaClassifier } from './pria/usePriaClassifier';
+import { PRIA_ACTIVITY } from '../services/pria';
+import { usePriaClassifier, priaOptions } from './pria/usePriaClassifier';
 import { PriaEntryPanel } from './pria/PriaEntryPanel';
 import { priaEntryFormGaps } from '../services/priaEntryChecks';
 import { bbchStages } from '../services/bbch';
@@ -131,6 +131,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   const isSoilSampling = activity === PRIA_ACTIVITY.SOIL_SAMPLING;
   const growthStages = usePriaClassifier(activity === PRIA_ACTIVITY.PLANT_PROTECTION ? 'KASVUFAAS' : '');
   const labs = usePriaClassifier(isSoilSampling ? 'LABOR' : '');
+  const fertilizingMethods = usePriaClassifier(activity === PRIA_ACTIVITY.FERTILIZING ? 'VAETAMISVIIS' : '');
   const [workerId, setWorkerId] = useState(entry?.workerId ?? (entry ? '' : work.plannedWorkerId ?? (workers.length === 1 ? workers[0].id : '')));
   const [startTime, setStartTime] = useState(entry?.startTime ?? '');
   const [endTime, setEndTime] = useState(entry?.endTime ?? '');
@@ -655,11 +656,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                     {activity === PRIA_ACTIVITY.FERTILIZING && (
                       <Field label="Väetamisviis *" htmlFor="we-method" className="w-[180px]">
                         <FilterClear fill active={!!method} onClear={() => setMethod('')}>
-                          <FilterSelect fill id="we-method" value={method} onChange={setMethod} options={[
-                            { value: '', label: '– vali –' },
-                            ...FERTILIZING_METHODS.map((m) => ({ value: m, label: m })),
-                            ...(method && !(FERTILIZING_METHODS as readonly string[]).includes(method) ? [{ value: method, label: method }] : [])
-                          ]} />
+                          <FilterSelect fill id="we-method" value={method} onChange={setMethod} options={priaOptions(fertilizingMethods, method)} />
                         </FilterClear>
                       </Field>
                     )}
@@ -690,11 +687,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                       <Field label="Labor *" htmlFor="we-lab" className="w-[200px]">
                         {labs.length > 0 ? (
                           <FilterClear fill active={!!method} onClear={() => setMethod('')}>
-                            <FilterSelect fill id="we-lab" value={method} onChange={setMethod} options={[
-                              { value: '', label: '– vali –' },
-                              ...labs.map((l) => ({ value: l.name, label: l.name })),
-                              ...(method && !labs.some((l) => l.name === method) ? [{ value: method, label: method }] : [])
-                            ]} />
+                            <FilterSelect fill id="we-lab" value={method} onChange={setMethod} options={priaOptions(labs, method)} />
                           </FilterClear>
                         ) : (
                           <Input id="we-lab" value={method} onChange={(e) => setMethod(e.target.value)} />

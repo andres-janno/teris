@@ -12,6 +12,8 @@ import { applyEntryHarvest, lotBunkerArticleIds, HarvestLotError } from '../../h
 import { syncFieldWorkStatus } from '../../fieldWorkStatus.ts';
 import { PLAN_ARTICLE_SELECT, materialPlanLine } from '../../fieldWorkPlan.ts';
 import { harvestTypeDefaults } from '../../harvestDefaults.ts';
+import { loadClassifierIndex } from '../../pria/classifiers.ts';
+import { normalizeLinePria, priaMethodCode } from '../../pria/normalize.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { parseDateInput, dayAfter, pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, tallinnYear, ToolInputError } from '../format.ts';
 import { resolveFieldSeason, articleLineOut, ARTICLE_ATTACHMENT_COUNT } from './fields.ts';
@@ -85,6 +87,7 @@ export const workTools = [
       from, to, limit
     },
     run: async (a) => {
+      const cls = await loadClassifierIndex(); // PRIA koodid → nimed
       const range = dateRange(a);
       const y = a.year ?? (range ? undefined : tallinnYear());
       const fieldSeasonId = a.field && y !== undefined ? (await resolveFieldSeason(a.field, y)).id : undefined;
@@ -116,7 +119,7 @@ export const workTools = [
           field: fieldLabel({ num: w.fieldSeason.num ?? w.fieldSeason.field.num, name: w.fieldSeason.field.name }),
           work: workTypeDisplayName(w.workType), phase: w.phase, status: w.status, source: w.source, plannedCount: w.plannedCount,
           planned: w.plannedDateFrom ? [fmtDate(w.plannedDateFrom), fmtDate(w.plannedDateTo)].filter(Boolean).join(' – ') : w.plannedText,
-          plannedAreaHa: round2(w.plannedAreaHa), method: w.method, plannedWorker: w.plannedWorker?.name ?? null,
+          plannedAreaHa: round2(w.plannedAreaHa), method: w.method ? cls.label(w.method) : null, plannedWorker: w.plannedWorker?.name ?? null,
           finishedAt: fmtDateTime(w.finishedAt), finishedBy: w.finishedBy ? (w.finishedBy.displayName || w.finishedBy.username) : null,
           notes: w.notes, entries: w._count.entries,
           plannedArticles: w.lines.filter((l) => l.kind === 'MATERIAL').map((l) => ({ name: l.label, ratePerHa: round2(l.ratePerHa), unit: l.unit }))
@@ -148,6 +151,7 @@ export const workTools = [
       })).max(50).optional().describe('Plaanitud materjalid normiga ha kohta')
     },
     run: async (a) => {
+      const cls = await loadClassifierIndex(); // PRIA koodid → nimed
       const y = a.year ?? tallinnYear();
       const fsRef = await resolveFieldSeason(a.field, y);
       const fs = await prisma.fieldSeason.findUniqueOrThrow({
@@ -216,7 +220,7 @@ export const workTools = [
           plannedDateTo,
           plannedText: a.plannedText?.trim() || null,
           plannedAreaHa: a.plannedAreaHa ?? null,
-          method: a.method?.trim() || null,
+          method: priaMethodCode(await loadClassifierIndex(), a.method),
           plannedWorkerId,
           notes: a.notes?.trim() || null,
           ...(lines.length ? { lines: { create: lines } } : {})
@@ -238,7 +242,7 @@ export const workTools = [
         status: saved.status,
         planned: saved.plannedDateFrom ? [fmtDate(saved.plannedDateFrom), fmtDate(saved.plannedDateTo)].filter(Boolean).join(' – ') : saved.plannedText,
         plannedAreaHa: round2(saved.plannedAreaHa ?? saved.fieldSeason.areaHa),
-        method: saved.method,
+        method: saved.method ? cls.label(saved.method) : null,
         plannedWorker: saved.plannedWorker?.name ?? null,
         notes: saved.notes,
         plannedArticles: saved.lines.filter((l) => l.kind === 'MATERIAL').map((l) => ({
@@ -290,10 +294,11 @@ export const workTools = [
         label: z.string().min(1).max(200).describe('Vaatluse/leiu nimetus'),
         quantity: z.number().min(0).optional().describe('Kogus'),
         unit: z.string().max(40).optional().describe('Ühik'),
-        priaRegister: z.string().max(80).optional().describe('PRIA register/liik')
+        priaRegister: z.string().max(80).optional().describe('Seire liik (PRIA): "Umbrohud", "Taimehaigused", "Kahjurid" või "Sündmused"')
       })).max(50).optional().describe('Seire/vaatluse leiud')
     },
     run: async (a, ctx) => {
+      const cls = await loadClassifierIndex(); // PRIA koodid → nimed
       const date = parseDateInput(a.date, 'date')!;
       let resolvedWork: { id: string; status: string; fieldSeasonId: number; fieldSeason: { areaHa: number; season: { isLocked: boolean } | null } } | null = null;
       if (a.fieldWorkId) {
@@ -437,7 +442,7 @@ export const workTools = [
             harvestTonnes: a.harvestTonnes ?? null,
             harvest,
             observations
-          });
+          }).map((l) => normalizeLinePria(cls, l));
           const harvestTonnesManual = (drafts.find((l) => l.kind === 'HARVEST')?.quantity ?? 0) > 0;
           let harvestLotId: string | null = null;
           if (drafts.some((l) => l.kind === 'HARVEST')) {
@@ -466,7 +471,7 @@ export const workTools = [
               fuelLiters: a.fuelLiters ?? null,
               startTime: a.startTime?.trim() || null,
               endTime: a.endTime?.trim() || null,
-              method: a.method?.trim() || null,
+              method: priaMethodCode(cls, a.method),
               harvestBunkers: a.harvestBunkers ?? null,
               harvestLotId,
               harvestTonnesManual,
@@ -522,13 +527,13 @@ export const workTools = [
         harvestBunkers: round2(saved.harvestBunkers),
         harvestLot: saved.harvestLot?.name ?? null,
         warehouse: saved.warehouse?.name ?? null,
-        method: saved.method,
+        method: saved.method ? cls.label(saved.method) : null,
         notes: saved.notes,
         articles: saved.lines.filter((l) => l.kind === 'MATERIAL').map((l) => articleLineOut(l, ctx)),
         services: saved.lines.filter((l) => l.kind === 'LABOR' || l.kind === 'MACHINE' || l.kind === 'IMPLEMENT').map(costLineOut),
         fuelLines: saved.lines.filter((l) => l.kind === 'FUEL').map(costLineOut),
         harvest: saved.lines.filter((l) => l.kind === 'HARVEST').map((l) => ({ quantity: round2(l.quantity), unit: l.unit })),
-        observations: saved.lines.filter((l) => l.kind === 'OBSERVATION').map((l) => ({ name: l.label, kind: l.priaRegister ?? undefined }))
+        observations: saved.lines.filter((l) => l.kind === 'OBSERVATION').map((l) => ({ name: l.label, kind: l.priaRegister ? cls.label(l.priaRegister) : undefined }))
       };
     }
   }),
@@ -538,6 +543,7 @@ export const workTools = [
     description: 'Tegelikult tehtud tööd: kuupäev, põld, töö, tegija, masin, haakeriist, pindala, töötunnid, kütus, materjalid (kogus, ühik, norm/ha, toimeaine, NPK) ja saak. Finantsõigusega ka hinnad, kulud ja kinnitamise staatus. Ilma aasta ja vahemikuta: jooksev aasta. unpricedLines > 0 tähendab, et totalCost on osaline. Ajavahemik filtreerib alguskuupäeva järgi. attachmentCount = kande külge lisatud manuste arv (sisu: list_attachments / get_attachment). articles[].articleAttachmentCount = materjali artikli dokumentide arv (sertifikaat, analüüs; sisu: list_attachments article=<nimi>).',
     input: { ...entryFilters, limit },
     run: async (a, ctx) => {
+      const cls = await loadClassifierIndex(); // PRIA koodid → nimed
       const finance = canSeeFinance(ctx);
       const rows = await prisma.workEntry.findMany({
         where: await entryWhere(a),
@@ -571,12 +577,12 @@ export const workTools = [
             areaHa: round2(e.areaHa), telemetryAreaHa: round2(e.telemetryAreaHa),
             equipmentHours: round2(e.equipmentHours), laborHours: round2(e.laborHours), fuelLiters: round2(e.fuelLiters),
             harvestBunkers: round2(e.harvestBunkers), harvestLot: e.harvestLot?.name ?? null, warehouse: e.warehouse?.name ?? null, tripId: e.tripId,
-            method: e.method, notes: e.notes, attachmentCount: e._count.attachments,
+            method: e.method ? cls.label(e.method) : null, notes: e.notes, attachmentCount: e._count.attachments,
             articles: e.lines.filter((l) => l.kind === 'MATERIAL').map((l) => articleLineOut(l, ctx)),
             services: e.lines.filter((l) => l.kind === 'LABOR' || l.kind === 'MACHINE' || l.kind === 'IMPLEMENT').map(costLineOut),
             fuelLines: e.lines.filter((l) => l.kind === 'FUEL').map(costLineOut),
             harvest: e.lines.filter((l) => l.kind === 'HARVEST').map((l) => ({ quantity: round2(l.quantity), unit: l.unit })),
-            observations: e.lines.filter((l) => l.kind === 'OBSERVATION').map((l) => ({ name: l.label, kind: l.priaRegister ?? undefined })),
+            observations: e.lines.filter((l) => l.kind === 'OBSERVATION').map((l) => ({ name: l.label, kind: l.priaRegister ? cls.label(l.priaRegister) : undefined })),
             ...(finance ? {
               financeStatus: e.financeStatus,
               financeConfirmedAt: fmtDateTime(e.financeConfirmedAt),

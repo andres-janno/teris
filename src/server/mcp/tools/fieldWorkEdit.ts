@@ -11,6 +11,8 @@ import { PLAN_ARTICLE_SELECT, finishFieldWork, materialPlanLine, npkKgHa, reopen
 import { defineTool, type McpContext } from '../context.ts';
 import { fieldLabel, fmtDate, fmtDateTime, parseDateInput, pickOne, round2, tallinnYear, ToolInputError } from '../format.ts';
 import { resolveFieldSeason } from './fields.ts';
+import { loadClassifierIndex, type ClassifierIndex } from '../../pria/classifiers.ts';
+import { priaMethodCode } from '../../pria/normalize.ts';
 
 const canWrite = (ctx: McpContext): boolean => !ctx.license.readOnly;
 const ci = (s: string) => ({ contains: s, mode: 'insensitive' as const });
@@ -51,14 +53,14 @@ async function resolveWorkId(a: { id?: string; field?: string; workType?: string
 type Work = NonNullable<Awaited<ReturnType<typeof loadWork>>>;
 const loadWork = (id: string) => prisma.fieldWork.findUnique({ where: { id }, include: WORK_INCLUDE });
 
-function workOut(w: Work) {
+function workOut(w: Work, cls: ClassifierIndex) {
   return {
     id: w.id,
     year: w.fieldSeason.year,
     field: fieldLabel({ num: w.fieldSeason.num ?? w.fieldSeason.field.num, name: w.fieldSeason.field.name }),
     work: workTypeDisplayName(w.workType), phase: w.phase, status: w.status,
     planned: w.plannedDateFrom ? [fmtDate(w.plannedDateFrom), fmtDate(w.plannedDateTo)].filter(Boolean).join(' – ') : w.plannedText,
-    plannedAreaHa: round2(w.plannedAreaHa ?? w.fieldSeason.areaHa), method: w.method, plannedWorker: w.plannedWorker?.name ?? null,
+    plannedAreaHa: round2(w.plannedAreaHa ?? w.fieldSeason.areaHa), method: w.method ? cls.label(w.method) : null, plannedWorker: w.plannedWorker?.name ?? null,
     finishedAt: fmtDateTime(w.finishedAt), finishedBy: w.finishedBy ? (w.finishedBy.displayName || w.finishedBy.username) : null,
     notes: w.notes, entries: w._count.entries,
     plannedArticles: w.lines.filter((l) => l.kind === 'MATERIAL').map((l) => ({
@@ -130,7 +132,7 @@ export const fieldWorkEditTools = [
       if (fromD && toD && fromD > toD) throw new ToolInputError('Alguskuupäev on hilisem kui lõppkuupäev');
       if (a.plannedText !== undefined) data.plannedText = a.plannedText?.trim() || null;
       if (a.plannedAreaHa !== undefined) data.plannedAreaHa = a.plannedAreaHa;
-      if (a.method !== undefined) data.method = a.method?.trim() || null;
+      if (a.method !== undefined) data.method = priaMethodCode(await loadClassifierIndex(), a.method);
       if (a.notes !== undefined) data.notes = a.notes?.trim() || null;
       if (a.plannedWorker !== undefined) {
         if (a.plannedWorker === null || !a.plannedWorker.trim()) data.plannedWorkerId = null;
@@ -190,7 +192,7 @@ export const fieldWorkEditTools = [
         // Plaanitud pindala muutus võib töö lõpetada (100% tehtud); lõpetatud tööd ei avata automaatselt
         else if ('plannedAreaHa' in data && (data.plannedAreaHa ?? null) !== (work.plannedAreaHa ?? null)) await syncFieldWorkStatus(id, false, userId, tx);
       });
-      return workOut((await loadWork(id))!);
+      return workOut((await loadWork(id))!, await loadClassifierIndex());
     }
   }),
   defineTool({
@@ -209,7 +211,7 @@ export const fieldWorkEditTools = [
       if (work.status === 'DONE') throw new ToolInputError('Lõpetatud tööd ei saa kustutada');
       if (work._count.entries > 0) throw new ToolInputError(`Tööl on ${work._count.entries} kannet. Kustuta enne kanded.`);
       if (!canDelete(ctx.user, work.createdBy)) throw new ToolInputError(DELETE_FORBIDDEN_MESSAGE);
-      const out = workOut(work);
+      const out = workOut(work, await loadClassifierIndex());
       await prisma.fieldWork.delete({ where: { id } });
       return { deleted: true, id, field: out.field, work: out.work, planned: out.planned };
     }

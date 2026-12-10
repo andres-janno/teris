@@ -10,7 +10,7 @@ let fsId = 0;
 let warehouseId: string | null = null;
 
 const product = (name: string, over: Record<string, unknown> = {}) => ({
-  category: 'Väetis registrist', name, kind: 'NPK väetis', spec: null, amount: 100, unit: 'kg/ha',
+  category: 'Registriväetised', name, kind: 'NPK väetis', spec: null, amount: 100, unit: 'kg/ha',
   nKgHa: null, pKgHa: null, kKgHa: null, activeIngredient: 'Toimeaine X', ...over
 });
 const op = (type: string, dateFrom: string, products: any[], method: string | null = null) => ({
@@ -47,7 +47,7 @@ describe('PRIA import: materjali PRIA andmed artiklile', () => {
     ]);
     await run(async () => {
       const art = await prisma.article.findFirst({ where: { name: 'Testväetis A' } });
-      expect(art).toMatchObject({ priaRegister: 'Väetis registrist', priaKind: 'NPK väetis', activeIngredient: 'Toimeaine X' });
+      expect(art).toMatchObject({ priaRegister: 'VAETIS_REGISTRIST', priaKind: 'NPK väetis', activeIngredient: 'Toimeaine X' });
       const planMat = await prisma.fieldWorkLine.findFirst({ where: { label: 'Testväetis A' } });
       expect(planMat).toMatchObject({ priaRegister: null, priaKind: null, priaSpec: null, activeIngredient: null });
       const entryMat = await prisma.workEntryLine.findFirst({ where: { label: 'Testväetis A' } });
@@ -55,7 +55,7 @@ describe('PRIA import: materjali PRIA andmed artiklile', () => {
       // plaanil pole HARVEST rida, kandel on (saagi tüüp + kultuuri tüüp)
       expect(await prisma.fieldWorkLine.count({ where: { kind: 'HARVEST' } })).toBe(0);
       const harvest = await prisma.workEntryLine.findFirst({ where: { kind: 'HARVEST' } });
-      expect(harvest).toMatchObject({ priaKind: 'Terad', priaSpec: 'Põhikultuur' });
+      expect(harvest).toMatchObject({ priaKind: 'TERAD', priaSpec: 'POHIKULTUUR' });
     });
   });
 
@@ -64,7 +64,7 @@ describe('PRIA import: materjali PRIA andmed artiklile', () => {
       const categoryId = await tenantTransaction((t) => categoryIdForPriaKind(t as any, 'FERTILIZER'));
       await prisma.article.create({ data: { name: 'Testväetis B', categoryId, unit: 'kg', priaRegister: 'Registriväline', priaKind: null } });
     });
-    await doImport([op('Väetamine', '2026-05-10', [product('Testväetis B', { category: 'Väetis registrist', kind: 'PK väetis' })])]);
+    await doImport([op('Väetamine', '2026-05-10', [product('Testväetis B', { category: 'Registriväetised', kind: 'PK väetis' })])]);
     await run(async () => {
       const art = await prisma.article.findFirst({ where: { name: 'Testväetis B' } });
       expect(art).toMatchObject({ priaRegister: 'Registriväline', priaKind: 'PK väetis', activeIngredient: 'Toimeaine X' });
@@ -79,7 +79,7 @@ describe('PRIA import: materjali PRIA andmed artiklile', () => {
     await run(async () => {
       const arts = await prisma.article.findMany({ where: { name: 'Testväetis C' } });
       expect(arts).toHaveLength(1);
-      expect(arts[0]).toMatchObject({ priaKind: 'Esimene', priaRegister: 'Väetis registrist' });
+      expect(arts[0]).toMatchObject({ priaKind: 'Esimene', priaRegister: 'VAETIS_REGISTRIST' });
     });
   });
 
@@ -87,7 +87,7 @@ describe('PRIA import: materjali PRIA andmed artiklile', () => {
     await doImport([op('Seire', '2026-07-01', [product('Kahjurid', { category: 'Kahjurid', kind: null, activeIngredient: null })])]);
     await run(async () => {
       const line = await prisma.workEntryLine.findFirst({ where: { kind: 'OBSERVATION', label: 'Kahjurid' } });
-      expect(line).toMatchObject({ priaRegister: 'Kahjurid' });
+      expect(line).toMatchObject({ priaRegister: 'KAHJURID' });
     });
   });
 });

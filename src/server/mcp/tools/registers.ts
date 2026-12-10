@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { prisma } from '../../db.ts';
 import { workTypeDisplayName } from '../../../services/workTypeName.ts';
 import { articleFieldRules, sanitizeArticleFields } from '../../../services/articleRules.ts';
+import { loadClassifierIndex } from '../../pria/classifiers.ts';
+import { normalizeArticlePria } from '../../pria/normalize.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { soilSampleMcpRow } from '../soilSampleRow.ts';
 import { pickOne, fieldLabel, round2, limitRows, ToolInputError } from '../format.ts';
@@ -180,6 +182,7 @@ export const registryTools = [
       limit
     },
     run: async (a, ctx) => {
+      const cls = await loadClassifierIndex(); // PRIA koodid → nimed
       const finance = canSeeFinance(ctx);
       const rows = await prisma.article.findMany({
         where: {
@@ -222,9 +225,9 @@ export const registryTools = [
             variety: r.cropVariety?.name ?? null,
             defaultWarehouse: r.defaultWarehouse?.name ?? null,
             isDefaultService: r.isDefaultService,
-            priaRegister: r.priaRegister,
+            priaRegister: r.priaRegister ? cls.label(r.priaRegister) : null,
             priaKind: r.priaKind,
-            priaSpec: r.priaSpec,
+            priaSpec: r.priaSpec ? cls.label(r.priaSpec) : null,
             activeIngredient: r.activeIngredient,
             nPct: round2(r.nPct),
             pPct: round2(r.pPct),
@@ -261,9 +264,9 @@ export const registryTools = [
       defaultWarehouse: z.string().optional().describe('Vaikimisi lao nimi (kaubale)'),
       crop: z.string().optional().describe('Kultuuri nimi (terade/punkrite liigile)'),
       cropVariety: z.string().optional().describe('Sordi nimi (seemne liigile)'),
-      priaRegister: z.string().max(120).optional().describe('PRIA register'),
+      priaRegister: z.string().max(120).optional().describe('PRIA materjali liik: PRIA nimi või kood, nt "Registriväetised", "Muud väetised", "Lubiväetis registrist", "Taimekaitsevahendid registrist", "Märgaja/kleepaine", "Eesti sordiregister", "EL ühtne sordileht"'),
       priaKind: z.string().max(120).optional().describe('PRIA liik'),
-      priaSpec: z.string().max(20).optional().describe('Seemne kategooria (nt C2)'),
+      priaSpec: z.string().max(20).optional().describe('Seemne sertifikaat (PRIA kood, nt C2, OTS)'),
       activeIngredient: z.string().max(500).optional().describe('Toimeaine (taimekaitsevahendil)'),
       nPct: z.number().min(0).max(100).optional().describe('Lämmastik N % (väetisel)'),
       pPct: z.number().min(0).max(100).optional().describe('Fosfor P % (väetisel)'),
@@ -303,9 +306,8 @@ export const registryTools = [
         cropId,
         defaultWarehouseId,
         cropVarietyId,
-        priaRegister: a.priaRegister?.trim() || null,
+        ...normalizeArticlePria(await loadClassifierIndex(), { priaRegister: a.priaRegister ?? null, priaSpec: a.priaSpec ?? null }),
         priaKind: a.priaKind?.trim() || null,
-        priaSpec: a.priaSpec?.trim() || null,
         activeIngredient: a.activeIngredient?.trim() || null,
         nPct: a.nPct ?? null,
         pPct: a.pPct ?? null,

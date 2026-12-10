@@ -2,6 +2,7 @@
 // Pakkumine; inimene kinnitab. EXACT = sama nimi; LIKELY = artikli nimi algab registri nimega (nt pakendi suurus lõpus).
 import { prisma } from '../db.ts';
 import { nameKey } from '../../services/pria.ts';
+import { loadClassifierIndex } from './classifiers.ts';
 
 type Reg = { id: string; name: string; regNo: string };
 export type RegistryMatch = { kind: 'PLANT_PROTECTION' | 'FERTILIZER' | 'VARIETY'; targetId: string; targetName: string; registryId: string; registryName: string; regNo: string; confidence: 'EXACT' | 'LIKELY' };
@@ -23,8 +24,12 @@ export async function suggestRegistryMatches(): Promise<RegistryMatch[]> {
     prisma.priaVariety.findMany({ where: { activeInRegister: true }, select: { id: true, name: true, srid: true } })
   ]);
   const out: RegistryMatch[] = [];
+  const cls = await loadClassifierIndex();
+  // Materjali liigi (PRIA kood) grupp ütleb, kumba registrisse artikkel kuulub; liigita artiklit proovitakse mõlemast
+  const kindOf = (reg: string | null): RegistryMatch['kind'] | null =>
+    !reg ? null : cls.name('TKV_MATERJAL', reg) ? 'PLANT_PROTECTION' : cls.name('VAETAMISE_MATERJAL', reg) || cls.name('LUPJAMISE_MATERJAL', reg) ? 'FERTILIZER' : null;
   for (const a of articles) {
-    const kind = /taimekaitse/i.test(a.priaRegister ?? '') ? 'PLANT_PROTECTION' : /väetis|lubi/i.test(a.priaRegister ?? '') ? 'FERTILIZER' : null;
+    const kind = kindOf(a.priaRegister);
     for (const [k, reg] of (kind ? [[kind, kind === 'PLANT_PROTECTION' ? tkv : fert]] : [['PLANT_PROTECTION', tkv], ['FERTILIZER', fert]]) as [RegistryMatch['kind'], Reg[]][]) {
       const m = matchByName(a.name, reg);
       if (m) { out.push({ kind: k, targetId: a.id, targetName: a.name, registryId: m.id, registryName: m.name, regNo: m.regNo, confidence: m.confidence }); break; }

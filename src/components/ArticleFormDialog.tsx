@@ -11,7 +11,7 @@ import type { Warehouse } from '../types/stock';
 import { ARTICLE_GROUPS, ARTICLE_GROUP_LABEL, articleFieldRules, sanitizeArticleFields, type ArticleSystemKind } from '../services/articleRules';
 import { convertQty } from '../services/units';
 import { PriaRegistrySelect, type PriaRegistryValue } from './pria/PriaRegistrySelect';
-import { SEED_REGISTERS, SEED_CATEGORIES, FERTILIZER_REGISTERS, LIMING_REGISTERS, PLANT_PROTECTION_REGISTERS } from '../services/pria';
+import { usePriaClassifier, priaOptions } from './pria/usePriaClassifier';
 import {
   Alert, Button, CheckboxField, Dialog, DialogBody, DialogContent, DialogFooter, DialogForm, DialogHeader, Field, FormGrid, Input, NumberInput, Select, Textarea, SectionTitle } from './ui';
 
@@ -25,12 +25,8 @@ const distinctValues = (values: (string | null | undefined)[]) => {
   return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'et'));
 };
 
-// PRIA registrid artikli süsteemse liigi järgi (väetisel ka lubiväetised)
-const REGISTERS: Partial<Record<ArticleSystemKind, readonly string[]>> = {
-  SEED: SEED_REGISTERS,
-  FERTILIZER: [...new Set([...FERTILIZER_REGISTERS, ...LIMING_REGISTERS])],
-  PLANT_PROTECTION: PLANT_PROTECTION_REGISTERS
-};
+// PRIA materjali liigi nimekirjad (PRIA klassifikaatorid) artikli süsteemse liigi järgi; väetisel ka lupjamise materjalid
+const REGISTER_KINDS: readonly ArticleSystemKind[] = ['SEED', 'FERTILIZER', 'PLANT_PROTECTION'];
 const NUTRIENTS = [['nPct', 'N'], ['pPct', 'P'], ['kPct', 'K']] as const;
 type NutrientKey = (typeof NUTRIENTS)[number][0];
 
@@ -67,7 +63,17 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
   const cat = categories.find((c) => c.id === form.categoryId);
   const rules = cat ? articleFieldRules(cat.group, cat.systemKind) : null;
   const isTimeService = cat?.group === 'SERVICE' && ['LABOR_TIME', 'MACHINE_TIME', 'IMPLEMENT_TIME', 'DRYING_TIME'].includes(cat.systemKind ?? '');
-  const registers = rules?.pria && cat?.systemKind ? REGISTERS[cat.systemKind] : undefined;
+  const registerKind = rules?.pria && cat?.systemKind && REGISTER_KINDS.includes(cat.systemKind) ? cat.systemKind : null;
+  const seedRegisters = usePriaClassifier(registerKind === 'SEED' ? 'SORDIREGISTER' : '');
+  const fertilizerMaterials = usePriaClassifier(registerKind === 'FERTILIZER' ? 'VAETAMISE_MATERJAL' : '');
+  const limingMaterials = usePriaClassifier(registerKind === 'FERTILIZER' ? 'LUPJAMISE_MATERJAL' : '');
+  const plantProtectionMaterials = usePriaClassifier(registerKind === 'PLANT_PROTECTION' ? 'TKV_MATERJAL' : '');
+  const certificates = usePriaClassifier(rules?.seed ? 'SERTIFIKAAT' : '');
+  // Väärtus = PRIA kood; väetisel on väetamise ja lupjamise liigid ühes loendis (lupjamise omad märgitud)
+  const registers = registerKind === 'SEED' ? seedRegisters
+    : registerKind === 'PLANT_PROTECTION' ? plantProtectionMaterials
+    : registerKind === 'FERTILIZER' ? [...fertilizerMaterials, ...limingMaterials.map((m) => ({ ...m, name: `${m.name} (lupjamine)` }))]
+    : undefined;
   // Ühiku muutmisel teisendustegur: 1 vana ühik = tegur uut ühikut (kaaluühikutel automaatne)
   const [unitFactor, setUnitFactor] = useState<number | null>(null);
   const unitChanged = !!initial.id && !!initial.unit && !!form.unit?.trim() && initial.unit.trim().toLowerCase() !== form.unit.trim().toLowerCase();
@@ -220,11 +226,7 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
                 <SectionTitle className="col-span-2 mt-1.5 border-t border-border pt-2.5" title="Täidavad plaani ja kande rea materjali valimisel">PRIA andmed</SectionTitle>
                 <Field span="full" label="PRIA materjali liik" htmlFor="mt-pria-register">
                   <Select id="mt-pria-register" value={form.priaRegister ?? ''} onValueChange={(v) => setForm({ ...form, priaRegister: v })}
-                    options={[
-                      { value: '', label: '–' },
-                      ...registers.map((x) => ({ value: x, label: x })),
-                      ...(form.priaRegister && !registers.includes(form.priaRegister) ? [{ value: form.priaRegister, label: form.priaRegister }] : [])
-                    ]} />
+                    options={priaOptions(registers, form.priaRegister, '–')} />
                 </Field>
                 {registryKind && (
                   <>
@@ -251,7 +253,7 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
                 {rules?.seed && (
                   <Field label="PRIA spetsifikatsioon" htmlFor="mt-pria-spec">
                     <Select id="mt-pria-spec" value={form.priaSpec ?? ''} onValueChange={(v) => setForm({ ...form, priaSpec: v })}
-                      options={[{ value: '', label: '–' }, ...SEED_CATEGORIES.map((x) => ({ value: x, label: x }))]} />
+                      options={priaOptions(certificates, form.priaSpec, '–')} />
                   </Field>
                 )}
                 {rules?.plantProtection && (

@@ -16,3 +16,20 @@ export function usePriaClassifier(group: string): PriaClassifierOption[] {
   }, [group]);
   return items;
 }
+
+/** Rippmenüü valikud: väärtus = PRIA kood, silt = PRIA nimi. Senine väärtus, mida nimekirjas pole (nt vana tekst), jääb valikuks. */
+export function priaOptions(items: PriaClassifierOption[], current: string | null | undefined, empty = '– vali –'): { value: string; label: string }[] {
+  const base = items.map((i) => ({ value: i.code, label: i.name }));
+  return [{ value: '', label: empty }, ...base, ...(current && !base.some((o) => o.value === current) ? [{ value: current, label: current }] : [])];
+}
+
+/** PRIA koodi nimi grupi nimekirjast (tundmatu väärtus muutmata). */
+export const priaLabel = (items: PriaClassifierOption[], value: string | null | undefined): string =>
+  (value ? items.find((i) => i.code === value)?.name ?? value : '');
+
+/** Töö/kande viisi (väetamisviis või labor, PRIA kood) nimi kuvamiseks. */
+export function usePriaMethodLabel(): (value: string | null | undefined) => string {
+  const methods = usePriaClassifier('VAETAMISVIIS');
+  const labs = usePriaClassifier('LABOR');
+  return (value) => priaLabel([...methods, ...labs], value);
+}

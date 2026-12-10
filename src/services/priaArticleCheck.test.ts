@@ -7,9 +7,9 @@ import { CLASSIFIER_SEED } from '../server/pria/classifierSeed';
 const CASES: [string, PriaArticleInfo, string[]][] = [
   ['Taimekaitsevahendi kasutamine', {}, ['Artiklil puudub PRIA registrinumber (või märgi registriväliseks)']],
   ['Taimekaitsevahendi kasutamine', { priaPlantProtectionId: 'x' }, []],
-  ['Taimekaitsevahendi kasutamine', { priaRegister: 'Kasvuinhibiitor' }, []],
+  ['Taimekaitsevahendi kasutamine', { priaRegister: 'KASVUINH' }, []],
   ['Väetamine', {}, ['Artiklil puudub PRIA registrinumber']],
-  ['Väetamine', { priaRegister: 'EL väetisetooted ja muud' }, []],
+  ['Väetamine', { priaRegister: 'VAETIS_EL' }, []],
   ['Väetamine', { priaOffRegister: true }, ['Registriväline väetis — vali artiklil väetise liik']],
   ['Lupjamine', { priaFertilizerId: 'f' }, []],
   ['Külvamine/istutamine', {}, ['Artiklil puudub sordiregister']],
@@ -22,9 +22,7 @@ describe('articlePriaGaps', () => {
 });
 
 const cls = buildClassifierIndex([
-  ...Object.entries(CLASSIFIER_SEED).flatMap(([group, items]) => items.map((i) => ({ group, ...i }))),
-  { group: 'TEGEVUS', code: 'KYNDMINE', name: 'Kündmine' },
-  { group: 'SERTIFIKAAT', code: 'C1', name: 'C1' }
+  ...Object.entries(CLASSIFIER_SEED).flatMap(([group, items]) => items.map((i) => ({ group, ...i })))
 ]);
 const FIELD = '11111111-1111-4111-8111-111111111111';
 

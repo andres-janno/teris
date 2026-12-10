@@ -34,7 +34,7 @@ describe('hash katab kõik ehitaja väljad', () => {
       article: { name: 'X', offRegister: false, plantProtectionRegNo: '1', fertilizerRegNo: '2', priaRegister: null, priaSpec: null, variety: { name: 'S', srid: 4 } }, ...ln }] });
   const inputs = [
     mk('Külvamine/istutamine', { priaRegister: 'Eesti sordiregister' }),
-    mk('Väetamine', { priaRegister: 'Väetis registrist' }),
+    mk('Väetamine', { priaRegister: 'VAETIS_REGISTRIST' }),
     mk('Saagikoristus', { kind: 'HARVEST', unit: 't', priaSpec: 'Põhikultuur', priaKind: 'Terad', article: null })
   ];
   const keys = (v: unknown, out = new Set<string>()): Set<string> => {

@@ -5,6 +5,7 @@ import { workTypeDisplayName } from '../../../services/workTypeName.ts';
 import { soilSampleMcpRow } from '../soilSampleRow.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { pickOne, fieldLabel, fmtDate, round2, limitRows, tallinnYear, ToolInputError } from '../format.ts';
+import { loadClassifierIndex } from '../../pria/classifiers.ts';
 
 const canWrite = (ctx: McpContext): boolean => !ctx.license.readOnly;
 const year = z.number().int().min(1990).max(2100).optional().describe('Hooaja aasta; vaikimisi jooksev aasta');
@@ -88,6 +89,7 @@ export const fieldTools = [
     description: 'Ühe põllu hooaja täisvaade: põllu andmed, mullastik, operaator, katastriüksused (kinnistu nimi, maaomanik/rendileandja, omandivorm OWNED/RENTED/UNKNOWN; rent ja maamaks finantsõigusega), kõik plaanitud tööd ja nende kanded koos materjalidega.',
     input: { field: z.string().min(1).describe('Põllu nimi või number'), year },
     run: async (a, ctx) => {
+      const cls = await loadClassifierIndex(); // PRIA koodid → nimed
       const y = a.year ?? tallinnYear();
       const fs = await resolveFieldSeason(a.field, y);
       const finance = canSeeFinance(ctx);
@@ -139,7 +141,7 @@ export const fieldTools = [
         works: s.fieldWorks.map((w) => ({
           work: workTypeDisplayName(w.workType), phase: w.phase, status: w.status, source: w.source,
           planned: w.plannedDateFrom ? [fmtDate(w.plannedDateFrom), fmtDate(w.plannedDateTo)].filter(Boolean).join(' – ') : w.plannedText,
-          plannedAreaHa: round2(w.plannedAreaHa), method: w.method, plannedWorker: w.plannedWorker?.name ?? null, notes: w.notes,
+          plannedAreaHa: round2(w.plannedAreaHa), method: w.method ? cls.label(w.method) : null, plannedWorker: w.plannedWorker?.name ?? null, notes: w.notes,
           plannedArticles: w.lines.filter((l) => l.kind === 'MATERIAL').map((l) => ({ name: l.label, ratePerHa: round2(l.ratePerHa), unit: l.unit })),
           entries: w.entries.map((e) => ({
             date: fmtDate(e.date), dateTo: fmtDate(e.dateTo), startTime: e.startTime, endTime: e.endTime, occurrenceNo: e.occurrenceNo,
@@ -150,7 +152,7 @@ export const fieldTools = [
             notes: e.notes,
             articles: e.lines.filter((l) => l.kind === 'MATERIAL').map((l) => articleLineOut(l, ctx)),
             harvest: e.lines.filter((l) => l.kind === 'HARVEST').map((l) => ({ quantity: round2(l.quantity), unit: l.unit })),
-            observations: e.lines.filter((l) => l.kind === 'OBSERVATION').map((l) => ({ name: l.label, kind: l.priaRegister ?? undefined }))
+            observations: e.lines.filter((l) => l.kind === 'OBSERVATION').map((l) => ({ name: l.label, kind: l.priaRegister ? cls.label(l.priaRegister) : undefined }))
           }))
         }))
       };

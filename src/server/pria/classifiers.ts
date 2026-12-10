@@ -1,8 +1,6 @@
 // src/server/pria/classifiers.ts — PRIA klassifikaatorid: algväärtused, PRIA-st värskendamine, otsing nime või koodi järgi.
 import { prisma } from '../db.ts';
 import { CLASSIFIER_SEED } from './classifierSeed.ts';
-import { DEMO_CLASSIFIERS, demoCode } from './classifierDemo.ts';
-import { getPriaSettings } from './settings.ts';
 import type { PriaTransport } from './transport.ts';
 import type { PriaUser } from './types.ts';
 
@@ -10,25 +8,35 @@ export type ClassifierIndex = {
   code(group: string, nameOrCode: string | null | undefined): string | null;
   name(group: string, code: string): string | null;
   list(group: string): { code: string; name: string }[];
+  /** Kood mitmest grupist (esimene grupp, kus väärtus on kood või nimi). */
+  codeIn(groups: readonly string[], nameOrCode: string | null | undefined): string | null;
+  /** Koodi nimi ükskõik millisest grupist; tundmatu väärtus tagastatakse muutmata. */
+  label(value: string): string;
 };
 
 const key = (s: string) => s.toLocaleLowerCase('et').replace(/[^\p{L}\p{N}]/gu, '');
+/** Nimest tuletatud koodikuju (sama nimega mitme koodi korral eelistatakse seda): „Kultiveerimine“ → KULTIVEERIMINE. */
+const codeLike = (name: string) => name.toUpperCase().replace(/[ÜÕÖÄ]/g, (c) => ({ Ü: 'U', Õ: 'O', Ö: 'O', Ä: 'A' })[c]!).replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
 export function buildClassifierIndex(rows: { group: string; code: string; name: string }[]): ClassifierIndex {
   const byGroup = new Map<string, { code: string; name: string }[]>();
   for (const r of rows) (byGroup.get(r.group) ?? byGroup.set(r.group, []).get(r.group)!).push({ code: r.code, name: r.name });
+  const code = (group: string, v: string | null | undefined): string | null => {
+    if (!v) return null;
+    const items = byGroup.get(group) ?? [];
+    const exact = items.find((i) => i.code === v);
+    if (exact) return exact.code;
+    // Sama nimega mitu koodi (PRIA-s nt KULTIVEERIMINE ja kirjaveaga KULTIVEERIMNE): eelista nimest tuletatud koodi, siis tähestikus esimest
+    const byName = items.filter((i) => key(i.name) === key(v));
+    return byName.find((i) => i.code === codeLike(i.name))?.code ?? byName.map((i) => i.code).sort()[0] ?? null;
+  };
+  const labels = new Map(rows.map((r) => [r.code, r.name]));
   return {
-    code(group, v) {
-      if (!v) return null;
-      const items = byGroup.get(group) ?? [];
-      const exact = items.find((i) => i.code === v);
-      if (exact) return exact.code;
-      // Sama nimega mitu koodi (PRIA-s nt KULTIVEERIMINE ja kirjaveaga KULTIVEERIMNE): eelista nimest tuletatud koodi, siis tähestikus esimest
-      const byName = items.filter((i) => key(i.name) === key(v));
-      return byName.find((i) => i.code === demoCode(i.name))?.code ?? byName.map((i) => i.code).sort()[0] ?? null;
-    },
-    name: (group, code) => byGroup.get(group)?.find((i) => i.code === code)?.name ?? null,
-    list: (group) => [...(byGroup.get(group) ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'et'))
+    code,
+    name: (group, c) => byGroup.get(group)?.find((i) => i.code === c)?.name ?? null,
+    list: (group) => [...(byGroup.get(group) ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'et')),
+    codeIn: (groups, v) => { for (const g of groups) { const c = code(g, v); if (c) return c; } return null; },
+    label: (v) => labels.get(v) ?? v
   };
 }
 
@@ -38,14 +46,10 @@ export async function ensureClassifierSeed(): Promise<void> {
   await prisma.priaClassifier.createMany({ data, skipDuplicates: true });
 }
 
-/** Klassifikaatorid andmebaasist; demorežiimis (platvormi režiim „mock“) lisanduvad puuduvad demokoodid (vt classifierDemo.ts). */
-export async function loadClassifierIndex(opts: { demo?: boolean } = {}): Promise<ClassifierIndex> {
+/** Klassifikaatorid andmebaasist (PRIA-st laaditud; puudumisel PRIA koopia classifierSeed.ts). */
+export async function loadClassifierIndex(): Promise<ClassifierIndex> {
   await ensureClassifierSeed();
-  const rows = await prisma.priaClassifier.findMany({ select: { group: true, code: true, name: true } });
-  const demo = opts.demo ?? (await getPriaSettings().catch(() => null))?.mode === 'mock';
-  if (!demo) return buildClassifierIndex(rows);
-  const has = new Set(rows.map((r) => `${r.group}|${key(r.name)}`));
-  return buildClassifierIndex([...rows, ...DEMO_CLASSIFIERS.filter((d) => !has.has(`${d.group}|${key(d.name)}`))]);
+  return buildClassifierIndex(await prisma.priaClassifier.findMany({ select: { group: true, code: true, name: true } }));
 }
 
 export const PRIA_CLASSIFIER_GROUPS = ['TEGEVUS', 'VAETAMISE_MATERJAL', 'LUPJAMISE_MATERJAL', 'TKV_MATERJAL', 'SORDIREGISTER', 'VAETAMISVIIS',

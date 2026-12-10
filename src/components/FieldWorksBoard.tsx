@@ -25,6 +25,7 @@ import { AttachmentCount } from './attachments/AttachmentCount';
 import { PRIA_ACTIVITIES, PRIA_ACTIVITY } from '../services/pria';
 import { autumnColumns, boardColumns, compareBoardWorks, type AutumnColumn, type BoardColumn } from '../services/fieldWorksBoardColumns';
 import { Alert, Badge, Button, Card, CardButton, Dialog, DialogContent, DialogHeader, DialogBody, ToggleGroup, ToggleGroupItem, type BadgeTone, type BadgeVariant, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, ProgressBar, cn, emptyBoxClass, subheadingClass } from './ui';
+import { usePriaMethodLabel } from './pria/usePriaClassifier';
 import { boardViewClass, boardMainClass, registerActionsBarClass, registerIoButtonsClass, yearSelectorGroupClass, yearLabelClass, phaseLabelClass } from './ui/variants';
 
 interface Option {
@@ -243,6 +244,7 @@ const HeadCell: React.FC<{ title: React.ReactNode; count?: string; tone?: HeadTo
 
 const WorkCard: React.FC<{ work: FieldWork; fieldAreaHa: number; selected: boolean; onSelect: () => void; onAddEntry?: () => void }> = ({ work, fieldAreaHa, selected, onSelect, onAddEntry }) => {
   const n = work.entries.length;
+  const methodLabel = usePriaMethodLabel();
   const unplanned = isUnplanned(work);
   // Tehtud osa põllust
   const doneHa = work.entries.reduce((sum, e) => sum + (e.areaHa ?? 0), 0);
@@ -273,7 +275,7 @@ const WorkCard: React.FC<{ work: FieldWork; fieldAreaHa: number; selected: boole
           <span title={work.priaName}>{work.workTypeName}</span>
         </span>
         {/* Viis (nt väetamisviis) eraldi real, et pealkiri ei läheks kaardist laiemaks */}
-        {work.method && <span className="text-2xs leading-natural text-muted-foreground">{work.method}</span>}
+        {work.method && <span className="text-2xs leading-natural text-muted-foreground">{methodLabel(work.method)}</span>}
         {n > 0 ? (
           <span className="flex flex-col gap-0.5">
             {sortedEntries.map((e) => {

@@ -11,6 +11,8 @@ import { findMatchingWork, operationLines, type ExistingWork, type OperationLine
 import { syncFieldWorkStatus, type PrismaClientLike } from './fieldWorkStatus.ts';
 import { categoryIdForPriaKind } from './articleCategories.ts';
 import type { TxClient } from './db.ts';
+import { loadClassifierIndex } from './pria/classifiers.ts';
+import { normalizeLinePria, priaMethodCode } from './pria/normalize.ts';
 
 type Tx = Prisma.TransactionClient;
 type Fn = (args: any) => Promise<unknown>;
@@ -141,11 +143,14 @@ export async function importFieldSeasonOperations(
   const res: FieldSeasonImportResult = { created: 0, complemented: 0, linked: 0, entriesAdded: 0, unknown: 0 };
   const last = await tx.fieldWork.findFirst({ where: { fieldSeasonId }, orderBy: { sortOrder: 'desc' }, select: { sortOrder: true } });
   let sortOrder = (last?.sortOrder ?? -1) + 1;
+  const cls = await loadClassifierIndex();
 
-  for (const op of ops) {
-    const type = types.get(op.type);
+  for (const rawOp of ops) {
+    const type = types.get(rawOp.type);
     if (!type) { res.unknown++; continue; } // tundmatu tegevus (PRIA lisas uue) — jääb vahele
-    const lines = operationLines(op);
+    // PRIA valikud salvestatakse koodina (saagi kultuuri tüüp tuleb rea loomisel viisist, seega read enne viisi teisendust)
+    const lines = operationLines(rawOp).map((l) => normalizeLinePria(cls, l));
+    const op = { ...rawOp, method: priaMethodCode(cls, rawOp.method) };
     const area = op.areaHa ?? opts.fieldAreaHa;
     const match = findMatchingWork(op, existing, taken);
 

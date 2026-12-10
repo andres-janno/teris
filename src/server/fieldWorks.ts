@@ -30,6 +30,8 @@ import { changeArticleUnit, lotUnitBlocked, LOT_UNIT_ERROR } from './articleUnit
 import { articleFieldRules, sanitizeArticleFields, SERVICE_TIME_KINDS } from '../services/articleRules.ts';
 import { articleLineError, loadEntryArticles, ensureDefaultServices } from './entryArticles.ts';
 import { type PriaAttrs, nameKey } from '../services/pria.ts';
+import { loadClassifierIndex } from './pria/classifiers.ts';
+import { normalizeArticlePria, normalizeLinePria, priaMethodCode } from './pria/normalize.ts';
 import { workTypeDisplayName } from '../services/workTypeName.ts';
 import { decideMonitoring } from '../services/quickMonitoring.ts';
 import { boardWorkDate, isExactAutumnText } from '../services/fieldWorksBoardColumns.ts';
@@ -173,6 +175,7 @@ async function resolveEntryInput(body: any, fieldSeasonId: number | null) {
     .filter((o: { label: string }) => o.label);
   // Tööaja ridade teenused ja pakutud hinnad, kande kütuseartikkel
   const entryArticles = await tenantTransaction((tx) => loadEntryArticles(tx, { workerId: worker?.id ?? null, vehicleId: vehicle?.id ?? null, implementId: implement?.id ?? null }));
+  const cls = await loadClassifierIndex();
   const drafts = buildEntryLines({
     ...entryArticles,
     laborHours,
@@ -185,12 +188,12 @@ async function resolveEntryInput(body: any, fieldSeasonId: number | null) {
     harvestTonnes,
     harvest,
     observations
-  });
+  }).map((l) => normalizeLinePria(cls, l));
   return {
     data: {
       date: dateOnly(body?.date),
       // Kandel on üks kuupäev; vahemik (dateTo) tuleb ainult PRIA impordist ja jääb kande muutmisel alles
-      method: text(body?.method, 80),
+      method: priaMethodCode(cls, text(body?.method, 80)),
       harvestBunkers,
       workerId: worker?.id ?? null,
       areaHa: num(body?.areaHa),
@@ -309,7 +312,7 @@ async function planInput(b: any) {
   if ('plannedDateFrom' in b) data.plannedDateFrom = dateOnly(b.plannedDateFrom);
   if ('plannedDateTo' in b) data.plannedDateTo = dateOnly(b.plannedDateTo);
   if ('plannedAreaHa' in b) data.plannedAreaHa = num(b.plannedAreaHa);
-  if ('method' in b) data.method = text(b.method, 80);
+  if ('method' in b) data.method = priaMethodCode(await loadClassifierIndex(), text(b.method, 80));
   if ('plannedWorkerId' in b) data.plannedWorkerId = text(b.plannedWorkerId, 64);
   if ('notes' in b) data.notes = text(b.notes, 2000);
   // Plaanis on ainult materjaliread (koristuse tüübid on kandel); PRIA tekstid tulevad artiklilt, salvestatakse ainult NPK kg/ha
@@ -547,6 +550,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       cropVarietyId: text(b?.cropVarietyId, 64), priaRegister: text(b?.priaRegister, 120), priaKind: text(b?.priaKind, 120),
       priaSpec: text(b?.priaSpec, 20), activeIngredient: text(b?.activeIngredient, 500), nPct: num(b?.nPct), pPct: num(b?.pPct), kPct: num(b?.kPct)
     }, rules);
+    Object.assign(optional, normalizeArticlePria(await loadClassifierIndex(), { priaRegister: optional.priaRegister, priaSpec: optional.priaSpec }));
     // PRIA registri viide: ainult taimekaitse (TKV register) ja väetise (väetiste register) artiklil; sobimatu liik tühjendab
     const registryIn = await priaRegistryFields(b, rules);
     if (typeof registryIn === 'string') {
