@@ -3,6 +3,7 @@
 import { createHash } from 'crypto';
 import { SOWING_VARIETIES_KEY, type PriaPayload } from './buildActivity.ts';
 import type { PriaActivityDto } from './types.ts';
+import { dayOfMs } from './time.ts';
 
 const TOP = ['poldAndmevahetuseId', 'tegevus', 'pindala', 'algus', 'lopp', 'markused', 'lisaomadused'] as const;
 export const SENT_KEYS = new Set<string>([
@@ -46,8 +47,11 @@ function priaDerivedOut(lis: unknown): unknown {
   return out;
 }
 
+/** Algus/lõpp päeva täpsusega (Tallinn): Teris saadab 00:00–23:59, PRIA ühepäevasel tegevusel lõpp = 00:00 (ee-dev 2026-12-14). */
+const dayKey = (v: unknown) => (typeof v === 'number' ? dayOfMs(v) : typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? dayOfMs(Date.parse(v)) : v);
+
 export function activityHash(a: PriaPayload | PriaActivityDto): string {
   const top: Record<string, unknown> = {};
-  for (const k of TOP) { const v = (a as Record<string, unknown>)[k]; if (v !== null && v !== undefined) top[k] = k === 'lisaomadused' ? canon(priaDerivedOut(v)) : v; }
+  for (const k of TOP) { const v = (a as Record<string, unknown>)[k]; if (v !== null && v !== undefined) top[k] = k === 'lisaomadused' ? canon(priaDerivedOut(v)) : k === 'algus' || k === 'lopp' ? dayKey(v) : v; }
   return createHash('sha256').update(JSON.stringify(top)).digest('hex');
 }

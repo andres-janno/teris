@@ -4,7 +4,7 @@ import { prisma, requireTenantId, tenantTransaction } from '../db.ts';
 import type { PriaTransport } from './transport.ts';
 import type { PriaActivityDto, PriaUser } from './types.ts';
 import { MockPriaTransport } from './mockTransport.ts';
-import { lestToWgs } from './geometry.ts';
+import { lestToWgs, priaGeometry } from './geometry.ts';
 import { refreshClassifiersFromPria, loadClassifierIndex, CLASSIFIERS_EMPTY_ERROR } from './classifiers.ts';
 import { loadEntryContexts } from './context.ts';
 import { buildActivity, type PriaPayload } from './buildActivity.ts';
@@ -35,7 +35,7 @@ export async function fetchPriaData(o: { year: number; user: PriaUser; userName:
   const dtos = await transport.fields(o.user, o.clientId, year);
   const pria = await transport.activities(o.user, o.clientId, year);
   const wgs = !(transport instanceof MockPriaTransport && transport.geomIsWgs84);
-  const geoms = new Map(dtos.map((d) => [d.andmevahetuseId, (wgs ? lestToWgs(d.geom) : d.geom) as object]));
+  const geoms = new Map(dtos.map((d) => [d.andmevahetuseId, (wgs ? lestToWgs(priaGeometry(d.geom)) : priaGeometry(d.geom)) as object]));
 
   // 2. Klassifikaatorid (≤ 1× ööpäevas); viga ei tohi põldude ja tegevuste toomist ebaõnnestada
   try { await deps.refreshClassifiers(transport, o.user, now); } catch (e) {

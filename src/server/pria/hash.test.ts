@@ -30,6 +30,11 @@ describe('activityHash', () => {
     const off = { ...p, lisaomadused: { vaetamine: { ...p.lisaomadused.vaetamine, materjalid: [{ ...p.lisaomadused.vaetamine.materjalid[0], tooteNimi: 'Teine' }] } } };
     expect(activityHash(off)).not.toBe(activityHash(p));
   });
+  it('algus/lõpp võrreldakse päeva täpsusega (PRIA lõpp 00:00 vs Teris 23:59)', () => {
+    const t = { ...p, algus: Date.parse('2026-04-21T21:00:00Z'), lopp: Date.parse('2026-04-22T20:59:00Z') };
+    expect(activityHash({ ...t, lopp: Date.parse('2026-04-21T21:00:00Z') })).toBe(activityHash(t));
+    expect(activityHash({ ...t, lopp: Date.parse('2026-04-22T21:00:00Z') })).not.toBe(activityHash(t)); // järgmine päev
+  });
   it('sisu muutus muudab', () => {
     expect(activityHash({ ...p, pindala: 9 })).not.toBe(activityHash(p));
   });

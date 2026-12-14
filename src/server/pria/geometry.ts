@@ -7,6 +7,15 @@ const toWgs = proj4('EPSG:3301', 'EPSG:4326');
 const mapCoords = (c: unknown): unknown =>
   Array.isArray(c) && typeof c[0] === 'number' ? toWgs.forward([c[0] as number, c[1] as number]) : (c as unknown[]).map(mapCoords);
 
+/** PRIA põllu geom on GeoJSON Feature (päris vastus ee-dev 2026-12-14), mock annab paljast geomeetriat. */
+export function priaGeometry(g: GeoJSON.Geometry | GeoJSON.Feature): GeoJSON.Geometry {
+  if (g?.type === 'Feature') {
+    if (!g.geometry) throw new Error('PRIA põllul puudub geomeetria');
+    return g.geometry;
+  }
+  return g;
+}
+
 export function lestToWgs(g: GeoJSON.Geometry): GeoJSON.Geometry {
   if (g.type === 'GeometryCollection') return { ...g, geometries: g.geometries.map(lestToWgs) };
   return { ...g, coordinates: mapCoords(g.coordinates) } as GeoJSON.Geometry;

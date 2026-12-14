@@ -1,1 +1,1 @@
-{"commit":"fdce507","date":"2026-12-14","type":"FIX","area":"Põllutööd","text":"PRIA-sse saadetud registritoode (nt lubiväetis) ei paista enam muutununa, kui PRIA täiendab toote nime või toimeaineid oma registri järgi"}
+{"commit":"9d35281","date":"2026-12-14","type":"FIX","area":"Põllutööd","text":"PRIA põllud tuuakse päris PRIA kujul ja PRIA-s olevad tööd ei paista enam muutununa ainult lõpukellaaja erinevuse tõttu"}
