@@ -1,6 +1,6 @@
 // src/components/ArticleFormDialog.tsx — artikli lisamine/muutmine (Artiklite leht ja Tööde register)
 import React, { useEffect, useState } from 'react';
-import { Edit2 } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { api } from '../services/api';
 import { OwnerAttachments } from './attachments/OwnerAttachments';
 import { LinkedAttachments } from './attachments/LinkedAttachments';
@@ -154,7 +154,7 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent size="md" className="[&_[data-slot=input]]:text-ellipsis" dismissible={!busy}>
         <DialogForm onSubmit={save}>
-        <DialogHeader icon={<Edit2 size={20} />} title={form.id ? `Muuda artiklit: ${initial.name}` : 'Lisa artikkel'} />
+        <DialogHeader icon={<Pencil size={20} />} title={form.id ? `Muuda artiklit: ${initial.name}` : 'Lisa artikkel'} />
         <DialogBody className="overflow-x-hidden">
           <FormGrid>
             <Field span="full" label="Nimi *" htmlFor="mt-name">

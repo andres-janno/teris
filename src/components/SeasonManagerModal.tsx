@@ -4,7 +4,7 @@ import {
   Lock,
   Unlock,
   Plus,
-  Edit2,
+  Pencil,
   Info,
   CalendarDays
 } from 'lucide-react';
@@ -139,7 +139,7 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
           <DialogContent size="md">
             <DialogForm onSubmit={handleSaveForm}>
               <DialogHeader
-                icon={editingLocked ? <Lock size={20} /> : <Edit2 size={20} />}
+                icon={editingLocked ? <Lock size={20} /> : <Pencil size={20} />}
                 title={
                   editingLocked
                     ? `Lukus hooaeg: ${editingYear}`
@@ -256,7 +256,7 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
                           onClick={() => handleStartEdit(season)}
                           title={season.isLocked ? 'Vaata hooaja andmeid' : 'Muuda hooaja parameetreid'}
                         >
-                          <Edit2 size={15} />
+                          <Pencil size={15} />
                         </Button>
                         {season.isLocked ? (
                           <Button

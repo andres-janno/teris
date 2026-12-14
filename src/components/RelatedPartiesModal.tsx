@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Users,
   Plus,
-  Edit2,
+  Pencil,
   Trash2,
   Building2,
   Phone,
@@ -253,7 +253,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
     <DialogContent size="lg">
     <DialogForm onSubmit={handleSaveForm}>
       <DialogHeader
-        icon={<Edit2 size={20} />}
+        icon={<Pencil size={20} />}
         title={editId ? `Muuda isikut: ${editName}` : 'Lisa uus seotud isik'}
       />
 
@@ -521,7 +521,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
                         title="Muuda isiku andmeid"
                         aria-label="Muuda"
                       >
-                        <Edit2 size={14} />
+                        <Pencil size={14} />
                       </Button>
                       {party.usageCount ? (
                         <Button

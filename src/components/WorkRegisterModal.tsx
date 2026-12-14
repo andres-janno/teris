@@ -1,6 +1,6 @@
 // src/components/WorkRegisterModal.tsx — tööde register: põllutööde liigid (kulumaterjalid on laoarvestuse artiklites).
 import React, { useCallback, useEffect, useState } from 'react';
-import { ListChecks, Edit2, Trash2 } from 'lucide-react';
+import { ListChecks, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import {
   WORK_PHASES,
@@ -119,7 +119,7 @@ export const WorkRegisterModal: React.FC<WorkRegisterModalProps> = ({ isOpen, on
                       <TableCell numeric>{w.fieldWorkCount ?? 0}</TableCell>
                       <TableCell actions>
                           <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setWorkForm(w)}>
-                            <Edit2 size={15} />
+                            <Pencil size={15} />
                           </Button>
                           <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" disabled={busy} onClick={() => deleteWork(w)}>
                             <Trash2 size={15} />
@@ -136,7 +136,7 @@ export const WorkRegisterModal: React.FC<WorkRegisterModalProps> = ({ isOpen, on
         <Dialog open onOpenChange={(open) => { if (!open) setWorkForm(null); }}>
           <DialogContent size="md" dismissible={!busy}>
             <DialogForm onSubmit={saveWork}>
-              <DialogHeader icon={<Edit2 size={20} />} title={`Muuda tööd: ${workForm.name}`} />
+              <DialogHeader icon={<Pencil size={20} />} title={`Muuda tööd: ${workForm.name}`} />
               <DialogBody>
               <FormGrid>
                 <Field label="PRIA tegevus" htmlFor="wt-name" span="full">

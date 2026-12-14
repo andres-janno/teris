@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   Calendar,
-  Edit2,
+  Pencil,
   Crosshair,
   Check,
   Download,
@@ -603,7 +603,7 @@ function cropSummaryKey(cropText: string): string {
                                 {hasCrop
                                   ? <span className="min-w-0 flex-1 truncate" title={rec.priaCropName ? `PRIA nimetus: ${rec.priaCropName}` : rec.crop}>{rec.crop}</span>
                                   : <span className={tableMutedClass}>–</span>}
-                                {editable && <Edit2 size={11} className="shrink-0 text-muted-foreground opacity-0 group-hover/cell:opacity-100" />}
+                                {editable && <Pencil size={11} className="shrink-0 text-muted-foreground opacity-0 group-hover/cell:opacity-100" />}
                                 <Button variant="ghost" size="icon-xs" wrapperClassName="ml-auto shrink-0"
                                   title={`Näita ${yr}. a põllu kuju`}
                                   onClick={(e) => {
@@ -622,7 +622,7 @@ function cropSummaryKey(cropText: string): string {
                           ) : (
                             <div className="flex items-center gap-1.5 overflow-hidden">
                               <span className={tableMutedClass}>–</span>
-                              {editable && <Edit2 size={11} className="shrink-0 text-muted-foreground opacity-0 group-hover/cell:opacity-100" />}
+                              {editable && <Pencil size={11} className="shrink-0 text-muted-foreground opacity-0 group-hover/cell:opacity-100" />}
                             </div>
                           )}
                         </TableCell>

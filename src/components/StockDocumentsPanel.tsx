@@ -1,6 +1,6 @@
 // src/components/StockDocumentsPanel.tsx — laokannete register (finantsjuht ja admin)
 import React, { useCallback, useEffect, useState } from 'react';
-import { PackagePlus, PackageMinus, ArrowRightLeft, ClipboardCheck, Edit2, Trash2 } from 'lucide-react';
+import { PackagePlus, PackageMinus, ArrowRightLeft, ClipboardCheck, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { formatDate } from '../services/dateFormat';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
@@ -106,7 +106,7 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
           {docs.map((d) => (
             <TableRow key={d.id} onClick={() => setForm({ kind: d.kind, initial: d })}>
               <TableCell actions pin="start">
-                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm({ kind: d.kind, initial: d }); }}><Edit2 size={15} /></Button>
+                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm({ kind: d.kind, initial: d }); }}><Pencil size={15} /></Button>
               </TableCell>
               <TableCell>{formatDate(d.date)}</TableCell>
               <TableCell>{d.documentNo ?? ''}</TableCell>

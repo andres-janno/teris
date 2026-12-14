@@ -8,7 +8,7 @@ import {
   Download,
   Info,
   Check,
-  Edit2
+  Pencil
 } from 'lucide-react';
 import type { PointOfInterest, PoiCategory } from '../types/poi';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
@@ -252,7 +252,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
               <DialogContent size="lg">
                 <DialogForm onSubmit={handleSubmit}>
                   <DialogHeader
-                    icon={editingId ? <Edit2 size={20} /> : <Plus size={20} />}
+                    icon={editingId ? <Pencil size={20} /> : <Plus size={20} />}
                     title={editingId ? `Muuda asukohta: ${name}` : 'Lisa uus asukoht'}
                   />
                   <DialogBody>
@@ -414,7 +414,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
                             e.stopPropagation();
                             handleStartEdit(p);
                           }}>
-                          <Edit2 size={14} />
+                          <Pencil size={14} />
                         </Button>
                         <Button variant="danger-ghost" size="icon-sm"
                           title="Kustuta"

@@ -1,7 +1,7 @@
 // src/components/FieldWorkDialog.tsx — põllu töö aken (plaan, kanded, lõpetamine). Iseseisev: laeb töö ja selle põllu tööd ise,
 // seega avaneb igalt poolt (tahvel, PRIA vaheleht, sõidu aken) ilma vaadet vahetamata. Muudatusest teatab onChanged.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, Check, Edit2, Pencil, Trash2, RotateCcw, Euro, Info } from 'lucide-react';
+import { Plus, Check, Pencil, Trash2, RotateCcw, Euro, Info } from 'lucide-react';
 import { api } from '../services/api';
 import { seasonRegistryCrop } from '../services/cropMatch';
 import { formatDate } from '../services/dateFormat';
@@ -321,7 +321,7 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
               <EntryRow key={e.id} actions={!workLocked && (
                 <>
                   <Button type="button" variant="ghost" size="icon-sm" title="Muuda kannet" aria-label="Muuda kannet" onClick={() => setEntryDialog({ entry: e })}>
-                    <Edit2 size={14} />
+                    <Pencil size={14} />
                   </Button>
                   <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta kanne" aria-label="Kustuta kanne" onClick={() => deleteEntry(e)}>
                     <Trash2 size={14} />

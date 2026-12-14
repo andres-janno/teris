@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import {
   Sprout,
   Plus,
-  Edit2,
+  Pencil,
   Trash2,
   Tag,
   Sparkles,
@@ -419,7 +419,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
             <DialogContent size="lg" className={CROP_DIALOG}>
             <DialogForm onSubmit={handleSaveCropForm}>
               <DialogHeader
-                icon={<Edit2 size={20} />}
+                icon={<Pencil size={20} />}
                 title={editCropId ? `Muuda kultuuri: ${editCropName}` : 'Lisa uus kultuur'}
               />
 
@@ -808,7 +808,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                         <Plus size={14} />
                                       </Button>
                                       <Button variant="ghost" size="icon-sm" onClick={() => startEditCrop(crop)} title="Muuda">
-                                        <Edit2 size={14} />
+                                        <Pencil size={14} />
                                       </Button>
                                       <Button
                                         variant="danger-ghost"
@@ -858,7 +858,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                             onClick={() => startEditVariety(crop, variety)}
                                             title="Muuda sordi andmeid"
                                           >
-                                            <Edit2 size={12} />
+                                            <Pencil size={12} />
                                           </Button>
                                           <Button
                                             type="button"

@@ -1,7 +1,7 @@
 // src/components/FieldIdentityCell.tsx — ühtne põllulahter (Põllud, Külvikord, Põllutööd):
 // PRIA number, nimi, paremal muutmise ja kaardikuju ikoonid; all PRIA massiivi tunnus, operaator ja pindala.
 import React from 'react';
-import { Crosshair, Edit2, User } from 'lucide-react';
+import { Crosshair, Pencil, User } from 'lucide-react';
 import type { MasterField } from '../types/fieldRegister';
 import { Badge, Button, cn } from './ui';
 import { tableNameClass, tableTitleLineClass } from './ui/variants';
@@ -47,7 +47,7 @@ export const FieldIdentityCell: React.FC<FieldIdentityCellProps> = ({
               }}
               title="Muuda põllu andmeid"
             >
-              <Edit2 size={13} />
+              <Pencil size={13} />
             </Button>
           )}
           {showShape && (

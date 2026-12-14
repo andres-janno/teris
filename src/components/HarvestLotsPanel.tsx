@@ -1,6 +1,6 @@
 // src/components/HarvestLotsPanel.tsx — saagipartiide register (finantsõigusega)
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { formatQty } from '../services/units';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
@@ -95,7 +95,7 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
           {shown.map((l) => (
             <TableRow key={l.id} onClick={() => setDialog({ lotId: l.id })}>
               <TableCell actions pin="start">
-                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setDialog({ lotId: l.id }); }}><Edit2 size={15} /></Button>
+                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setDialog({ lotId: l.id }); }}><Pencil size={15} /></Button>
               </TableCell>
               <TableCell wrap>{l.name}</TableCell>
               <TableCell>{l.cropName}</TableCell>

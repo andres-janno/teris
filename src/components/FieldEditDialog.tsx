@@ -1,7 +1,7 @@
 // src/components/FieldEditDialog.tsx — põllu põhiandmete ja valitud hooaja kirje muutmise aken
 import { DEFAULT_CROP_COLOR, UNDETERMINED_CROP_COLOR, DEFAULT_VEHICLE_COLOR } from '../lib/dataColors';
 import React, { useState, useMemo, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Lock, Landmark, Compass, ExternalLink, Info } from 'lucide-react';
+import { Plus, Pencil, Trash2, Lock, Landmark, Compass, ExternalLink, Info } from 'lucide-react';
 import type { MasterField, FieldYearlyRecord } from '../types/fieldRegister';
 import type { FarmingSeason } from '../types/season';
 import type { FieldCadastralLink, LandTenureType } from '../types/cadastre';
@@ -341,7 +341,7 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
     <DialogContent size="lg">
     <DialogForm onSubmit={handleSaveEdit}>
       <DialogHeader
-        icon={isEditSeasonLocked ? <Lock size={20} /> : <Edit2 size={20} />}
+        icon={isEditSeasonLocked ? <Lock size={20} /> : <Pencil size={20} />}
         title={`${isEditSeasonLocked ? 'Lukus' : 'Muuda'}: ${editNum ? `Nr ${editNum} ` : ''}${editName || `Põld ${field.id}`} · ${selectedYear}`}
       >
         {headerOwnershipTypes.map((t) => (

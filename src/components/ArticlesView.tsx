@@ -1,6 +1,6 @@
 // src/components/ArticlesView.tsx — laoarvestus täislehena: artiklid, laokanded, laod
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Package, Plus, Download, Edit2, Trash2, Calendar, Lock, GitMerge, Tags, Link2 } from 'lucide-react';
+import { Package, Plus, Download, Pencil, Trash2, Calendar, Lock, GitMerge, Tags, Link2 } from 'lucide-react';
 import { api } from '../services/api';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { ArticleFormDialog } from './ArticleFormDialog';
@@ -283,7 +283,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                   <TableRow key={m.id} tone={m.isActive ? undefined : 'muted'} onClick={() => (isGoods(m.category.group) ? setStockCard(m) : setForm(m))}>
                     <TableCell actions pin="start">
                       <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm(m); }}>
-                        <Edit2 size={15} />
+                        <Pencil size={15} />
                       </Button>
                     </TableCell>
                     <TableCell wrap>{m.category.name}</TableCell>

@@ -1,6 +1,6 @@
 // src/components/WarehousesPanel.tsx — ladude register (finantsjuht ja admin): nimi, põhiladu, aktiivsus, asukoht kaardil
 import React, { useEffect, useState } from 'react';
-import { Plus, Edit2, Trash2, Warehouse as WarehouseIcon, MapPin } from 'lucide-react';
+import { Plus, Pencil, Trash2, Warehouse as WarehouseIcon, MapPin } from 'lucide-react';
 import { api } from '../services/api';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import type { PointOfInterest } from '../types/poi';
@@ -65,7 +65,7 @@ export const WarehousesPanel: React.FC<Props> = ({ warehouses, onChanged }) => {
   const row = (w: Warehouse) => (
     <TableRow key={w.id} tone={w.isActive ? undefined : 'muted'} onClick={() => setForm(w)}>
       <TableCell actions pin="start">
-        <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm(w); }}><Edit2 size={15} /></Button>
+        <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm(w); }}><Pencil size={15} /></Button>
       </TableCell>
       <TableCell wrap>
         <span className={tableNameClass}>{w.name}</span>

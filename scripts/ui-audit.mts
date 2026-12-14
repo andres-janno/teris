@@ -88,6 +88,13 @@ const offBp = walkSources('src')
   .flatMap((p) => offByOneBreakpoints(readFileSync(p, 'utf8')).map((c) => `${p}: ${c}`));
 row('Murdepunkte ilma +1-ta (ts/tsx)', offBp.length, offBp);
 
+// Muutmise ikoon on alati Pencil — teised pliiatsid (Edit2, SquarePen jne) teevad UI ebaühtlaseks.
+const ALT_EDIT_ICONS = /\b(Edit|Edit2|Edit3|Pen|PenSquare|SquarePen|PenBox)\b/g;
+const altEditIcons = files
+  .filter((f) => f.path.endsWith('.tsx'))
+  .flatMap((f) => [...(f.content.match(/import\s*\{[^}]*\}\s*from\s*'lucide-react'/g) ?? [])].flatMap((imp) => (imp.match(ALT_EDIT_ICONS) ?? []).map((n) => `${f.path}: ${n}`)));
+row('Muutmise ikoon pole Pencil (tsx)', altEditIcons.length, altEditIcons);
+
 // Muutujad: kõik CSS-failid (sh admin, landing, styles) ja kõik tsx-id (style-võtmed).
 const allCss = walk('src', []).filter((p) => p.endsWith('.css')).map((p) => readFileSync(p, 'utf8'));
 const allTsx = walk('src', []).filter((p) => p.endsWith('.tsx')).map((p) => readFileSync(p, 'utf8'));
