@@ -28,6 +28,7 @@ import { applyEntryHarvest, assertEntryLotOpen, lotBunkerArticleIds, HarvestLotE
 import { syncFieldWorkStatus } from './fieldWorkStatus.ts';
 import { changeArticleUnit, lotUnitBlocked, LOT_UNIT_ERROR } from './articleUnitChange.ts';
 import { articleFieldRules, sanitizeArticleFields, SERVICE_TIME_KINDS } from '../services/articleRules.ts';
+import { planSeedVariety, applySeedVariety } from './articleVariety.ts';
 import { articleLineError, loadEntryArticles, ensureDefaultServices } from './entryArticles.ts';
 import { type PriaAttrs, nameKey } from '../services/pria.ts';
 import { loadClassifierIndex } from './pria/classifiers.ts';
@@ -488,7 +489,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       include: {
         _count: { select: { entryLines: true } }, category: { select: { id: true, name: true, group: true, systemKind: true } },
         priaPlantProtection: { select: { name: true, regNo: true, activeInRegister: true } }, priaFertilizer: { select: { name: true, regNo: true, activeInRegister: true } },
-        cropVariety: { select: { priaVariety: { select: { srid: true } } } }
+        cropVariety: { select: { cropId: true, priaVariety: { select: { id: true, srid: true, name: true, activeInRegister: true } } } }
       }
     });
     const year = int(url.searchParams.get('year'));
@@ -518,6 +519,10 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
         priaRegNo: priaPlantProtection?.regNo ?? priaFertilizer?.regNo ?? null,
         priaRegistryActive: priaPlantProtection?.activeInRegister ?? priaFertilizer?.activeInRegister ?? null,
         priaVarietySrid: cropVariety?.priaVariety?.srid ?? null,
+        priaVarietyRegistryId: cropVariety?.priaVariety?.id ?? null,
+        priaVarietyName: cropVariety?.priaVariety?.name ?? null,
+        priaVarietyActive: cropVariety?.priaVariety?.activeInRegister ?? null,
+        varietyCropId: cropVariety?.cropId ?? null,
         // teenuse hinda näeb ainult finantsõigusega
         price: m.price === null ? null : (finance ? Number(m.price) : null),
         // valitud hooaja korral kannete arv selle hooaja kohta, muidu kõik kanded
@@ -557,6 +562,12 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
     const registryIn = await priaRegistryFields(b, rules);
     if (typeof registryIn === 'string') {
       json(res, { error: registryIn }, 400);
+      return true;
+    }
+    // Seemne sort PRIA Eesti sordiregistrist (seotakse/lisatakse kultuuride registri sort)
+    const varietyPlan = await planSeedVariety(b, rules.seed);
+    if (typeof varietyPlan === 'string') {
+      json(res, { error: varietyPlan }, 400);
       return true;
     }
     const data = { name, categoryId: categoryId!, unit, manufacturer: text(b?.manufacturer, 160), isActive: b?.isActive !== false,
@@ -635,6 +646,8 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
         if (isDefaultService && !old?.isDefaultService) {
           await tx.article.updateMany({ where: { categoryId: categoryId!, isDefaultService: true, ...(id ? { NOT: { id } } : {}) }, data: { isDefaultService: false } });
         }
+        const cropVarietyId = await applySeedVariety(tx, varietyPlan);
+        if (cropVarietyId !== undefined) data.cropVarietyId = cropVarietyId;
         let s = id ? await tx.article.update({ where: { id }, data: unitFactor ? { ...data, unit: old!.unit } : data }) : await tx.article.create({ data });
         if (unitFactor) {
           await changeArticleUnit(tx, s.id, old!.unit, unit, unitFactor);

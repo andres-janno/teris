@@ -85,6 +85,14 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
     return id ? { id, name: initial.priaRegistryName ?? 'tundmatu registrikirje', regNo: initial.priaRegNo ?? '', active: initial.priaRegistryActive ?? undefined } : null;
   });
   const [offRegister, setOffRegister] = useState(!!initial.priaOffRegister);
+  // Seemne sort Eesti sordiregistrist; uus sort lisatakse kultuuride registrisse valitud kultuuri alla
+  const [variety, setVariety] = useState<PriaRegistryValue | null>(() => initial.priaVarietyRegistryId
+    ? { id: initial.priaVarietyRegistryId, name: initial.priaVarietyName ?? 'tundmatu sort', regNo: String(initial.priaVarietySrid ?? ''), active: initial.priaVarietyActive ?? undefined } : null);
+  const [varietyCropId, setVarietyCropId] = useState<string>(initial.varietyCropId ?? '');
+  const showVariety = !!rules?.seed && (!form.priaRegister || form.priaRegister === 'SORT_EST');
+  const varietyChanged = !!variety && variety.id !== initial.priaVarietyRegistryId;
+  // Kultuuri vaikeväärtus: PRIA täpsustus (nt „Suvinisu“) kultuuri nimena
+  const suggestedCropId = crops.find((c) => c.name.toLowerCase() === (form.priaKind ?? '').trim().toLowerCase())?.id ?? '';
   const [pct, setPct] = useState<Record<NutrientKey, number | null>>({
     nPct: initial.nPct ?? null, pPct: initial.pPct ?? null, kPct: initial.kPct ?? null
   });
@@ -109,7 +117,7 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
     e.preventDefault();
     // Liigiga mittesobivad väljad tühjendatakse (nt liigi muutmisel)
     if (!rules) return alertDialog('Vali kategooria');
-    const payload: Partial<Article> & { unitFactor?: number | null } = {
+    const payload: Partial<Article> & { unitFactor?: number | null; priaVarietyId?: string | null; varietyCropId?: string | null } = {
       ...form,
       ...sanitizeArticleFields({
         price: rules.price && canManageFinance ? price : (form.price ?? null), cropId: form.cropId ?? null, defaultWarehouseId: form.defaultWarehouseId ?? null,
@@ -121,6 +129,7 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
       priaPlantProtectionId: registryKind === 'PLANT_PROTECTION' && !offRegister ? registry?.id ?? null : null,
       priaFertilizerId: registryKind === 'FERTILIZER' && !offRegister ? registry?.id ?? null : null,
       priaOffRegister: !!registryKind && offRegister,
+      ...(showVariety ? { priaVarietyId: variety?.id ?? null, varietyCropId: varietyCropId || suggestedCropId || null } : {}),
       unitFactor: unitChanged ? unitFactor ?? autoFactor : null
     };
     if (unitChanged && payload.unitFactor != null && !(payload.unitFactor > 0)) return alertDialog('Teisendustegur peab olema suurem kui 0');
@@ -228,6 +237,22 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
                   <Select id="mt-pria-register" value={form.priaRegister ?? ''} onValueChange={(v) => setForm({ ...form, priaRegister: v })}
                     options={priaOptions(registers, form.priaRegister, '–')} />
                 </Field>
+                {showVariety && (
+                  <>
+                    <Field span="full" label="Sort (Eesti sordiregister)" htmlFor="mt-pria-variety"
+                      hint="PRIA vajab Eesti sordiregistri sordi puhul sordi ID-d. Valitud sort seotakse kultuuride registri sordiga.">
+                      <PriaRegistrySelect id="mt-pria-variety" kind="VARIETY" value={variety} placeholder="Otsi sorti registrist…"
+                        onChange={(v) => { setVariety(v); if (v && !form.priaRegister) setForm({ ...form, priaRegister: 'SORT_EST' }); }} />
+                    </Field>
+                    {varietyChanged && (
+                      <Field span="full" label="Sordi kultuur" htmlFor="mt-variety-crop"
+                        hint="Kui sorti kultuuride registris veel pole, lisatakse see selle kultuuri alla.">
+                        <Select id="mt-variety-crop" value={varietyCropId || suggestedCropId} onValueChange={setVarietyCropId}
+                          options={[{ value: '', label: '–' }, ...crops.map((c) => ({ value: c.id, label: c.name }))]} />
+                      </Field>
+                    )}
+                  </>
+                )}
                 {registryKind && (
                   <>
                     {/* Registrikirje valik ja registriväline märge koos: PRIA vajab ühte neist */}

@@ -1,1 +1,1 @@
-{"commit":"36a30d7","date":"2026-12-14","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA-sse saatmisel kontrollitakse topeltkandeid: kui samal põllul ja päeval on sama töö sama pindala ja kogustega kanne juba olemas, jääb teine takistusega ootele"}
+{"commit":"65f0181","date":"2026-12-14","type":"FEATURE","area":"Laoarvestus","text":"Seemneartikli vormis saab valida sordi PRIA Eesti sordiregistrist; sort seotakse kultuuride registri sordiga või lisatakse sinna valitud kultuuri alla"}
