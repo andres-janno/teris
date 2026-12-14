@@ -18,7 +18,7 @@ import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { AttachmentCount } from './attachments/AttachmentCount';
 import { PRIA_ACTIVITY } from '../services/pria';
 import { Alert, Badge, Button, Card, Dialog, DialogContent, DialogHeader, DialogBody, ProgressBar, cn, emptyBoxClass, subheadingClass, type BadgeTone, type BadgeVariant } from './ui';
-import { phaseLabelClass } from './ui/variants';
+import { phaseLabelClass, cornerActionClass } from './ui/variants';
 
 interface Option { id: string; name: string }
 
@@ -44,10 +44,11 @@ const fmtQtyUnit = (n: number | null | undefined, unit: string) => (n == null ? 
 const MUTED = 'text-xs text-subtle leading-natural';
 /** Kustutusnupu hõljumine (sama toon tahvli „Eemalda kõik tööd“ nupuga). */
 export const DELETE_HOVER = 'enabled:hover:bg-destructive/12 enabled:hover:text-danger-text';
-/** Töö paneeli kanderida: kitsas paneel (alla 560px) murrab rea kaheks, konteineri päring. */
-const EntryRow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="@container rounded-md border border-border bg-muted px-2.5 py-2">
-    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-4 gap-y-1.5 @max-[561px]:grid-cols-[auto_minmax(0,1fr)_auto]">{children}</div>
+/** Töö paneeli kanderida: tegevused paremas ülanurgas; kitsas paneel (alla 560px) murrab rea kaheks, konteineri päring. */
+const EntryRow: React.FC<{ actions?: React.ReactNode; children: React.ReactNode }> = ({ actions, children }) => (
+  <div className="@container relative rounded-md border border-border bg-muted px-2.5 py-2">
+    <div className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1.5 @max-[561px]:grid-cols-[auto_minmax(0,1fr)_auto]', actions && 'pr-16')}>{children}</div>
+    {actions && <span className={cn(cornerActionClass, 'flex gap-0.5')}>{actions}</span>}
   </div>
 );
 const ENTRY_WHEN = 'flex flex-col gap-0.5 whitespace-nowrap';
@@ -240,16 +241,13 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
               </Alert>
             )}
 
-            <Card asChild variant="tile" padding="sm" className="flex shrink-0 flex-col gap-2"><section>
-              <div className={cn(subheadingClass, 'flex min-h-6.5 items-center justify-between')}>
-                <span>Plaan</span>
-                {!workLocked && (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setEditingPlan(true)}>
-                    <Pencil size={13} />
-                    <span>Muuda</span>
-                  </Button>
-                )}
-              </div>
+            <Card asChild variant="tile" padding="sm" className="relative flex shrink-0 flex-col gap-2"><section>
+              <div className={cn(subheadingClass, 'flex min-h-6.5 items-center', !workLocked && 'pr-8')}>Plaan</div>
+              {!workLocked && (
+                <Button type="button" variant="ghost" size="icon-sm" wrapperClassName={cornerActionClass} title="Muuda plaani" aria-label="Muuda plaani" onClick={() => setEditingPlan(true)}>
+                  <Pencil size={14} />
+                </Button>
+              )}
               <FieldWorkPlanForm
                 key={work.id}
                 fieldSeasonId={work.fieldSeasonId}
@@ -307,7 +305,16 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
               <div className={emptyBoxClass}>Kandeid pole. Lisa iga tööpäeva kohta kanne koos kulunud aja ja materjalidega.</div>
             )}
             {work.entries.map((e) => (
-              <EntryRow key={e.id}>
+              <EntryRow key={e.id} actions={!workLocked && (
+                <>
+                  <Button type="button" variant="ghost" size="icon-sm" title="Muuda kannet" aria-label="Muuda kannet" onClick={() => setEntryDialog({ entry: e })}>
+                    <Edit2 size={14} />
+                  </Button>
+                  <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta kanne" aria-label="Kustuta kanne" onClick={() => deleteEntry(e)}>
+                    <Trash2 size={14} />
+                  </Button>
+                </>
+              )}>
                 <div className={ENTRY_WHEN}>
                   <strong className="text-sm leading-natural text-foreground">{formatDate(e.date)}</strong>
                   {e.startTime && e.endTime && <span className="text-xs leading-natural text-muted-foreground">{e.startTime}–{e.endTime}</span>}
@@ -335,7 +342,7 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                   <strong className="text-sm leading-natural tabular-nums text-foreground">{e.areaHa ? `${fmtHa(e.areaHa)} ha` : '–'}</strong>
                   {e.telemetryAreaHa ? <span className="text-xs leading-natural tabular-nums text-muted-foreground">{fmtHa(e.telemetryAreaHa)} ha GPS</span> : null}
                 </div>
-                <div className="@max-[561px]:col-span-2 @max-[561px]:col-start-1 @max-[561px]:row-start-3">
+                <div className="@max-[561px]:col-span-full @max-[561px]:col-start-1 @max-[561px]:row-start-3">
                   {canManageFinance ? (
                     <Button
                       variant="plain"
@@ -353,18 +360,6 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                     <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>{FINANCE_LABEL[e.financeStatus]}</Badge>
                   )}
                 </div>
-                <span className="flex gap-0.5 empty:hidden @max-[561px]:col-start-3 @max-[561px]:row-start-3 @max-[561px]:justify-self-end">
-                  {!workLocked && (
-                    <>
-                      <Button type="button" variant="ghost" size="icon-sm" title="Muuda kannet" aria-label="Muuda kannet" onClick={() => setEntryDialog({ entry: e })}>
-                        <Edit2 size={14} />
-                      </Button>
-                      <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta kanne" aria-label="Kustuta kanne" onClick={() => deleteEntry(e)}>
-                        <Trash2 size={14} />
-                      </Button>
-                    </>
-                  )}
-                </span>
               </EntryRow>
             ))}
             {!workLocked && (
