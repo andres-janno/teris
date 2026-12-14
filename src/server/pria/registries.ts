@@ -13,7 +13,8 @@ export const REGISTRY_URLS = {
 } as const;
 export type RegistrySource = keyof typeof REGISTRY_URLS;
 
-const parser = new XMLParser({ ignoreAttributes: true, removeNSPrefix: true, parseTagValue: false, trimValues: true,
+// htmlEntities: sordiregister kodeerib täpitähed numbriliste viidetena (&#xF6; → ö); vaikimisi neid ei teisendata
+const parser = new XMLParser({ ignoreAttributes: true, removeNSPrefix: true, parseTagValue: false, trimValues: true, htmlEntities: true,
   isArray: (name) => ['Taimekaitsevahend', 'Toimeaine', 'row', 'koostisosa', 'osakaal'].includes(name) });
 const arr = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);

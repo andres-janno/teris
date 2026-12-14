@@ -1,1 +1,1 @@
-{"commit":"65f0181","date":"2026-12-14","type":"FEATURE","area":"Laoarvestus","text":"Seemneartikli vormis saab valida sordi PRIA Eesti sordiregistrist; sort seotakse kultuuride registri sordiga või lisatakse sinna valitud kultuuri alla"}
+{"commit":"197fbd1","date":"2026-12-14","type":"FIX","area":"Laoarvestus","text":"PRIA sordiregistri sortide ja liikide nimedes kuvatakse täpitähed õigesti (enne nt „s&#xF6;&#xF6;dakultuur“)"}

@@ -22,6 +22,10 @@ describe('parserid', () => {
   it('sordid', () => {
     expect(parseVarieties(fx('sordid.xml'))[1]).toEqual({ srid: 412, name: 'Sangaste', species: 'rukis', status: 'Sordilehes / Registered' });
   });
+  it('numbrilised märgiviited teisendatakse (sordiregister: &#xF6; → ö)', () => {
+    const xml = '<avaandmed_sordid_v><row><srid>2005</srid><sordinimi>J&#xF5;geva &amp; Co</sordinimi><liiginimi>harilik hernes (s&#xF6;&#xF6;dakultuur)</liiginimi></row></avaandmed_sordid_v>';
+    expect(parseVarieties(xml)[0]).toMatchObject({ name: 'Jõgeva & Co', species: 'harilik hernes (söödakultuur)' });
+  });
 });
 
 describe('syncRegistrySource', () => {
