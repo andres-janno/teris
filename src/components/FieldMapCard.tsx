@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { X, Pencil, ListChecks } from 'lucide-react';
 import type { FieldFeature } from '../types/field';
 import { formatQty } from '../services/units';
+import { showUsable, restrictionSummaryLine } from '../services/restrictionsFormat';
 import { Badge, Card, Button, KeyValueRow } from './ui';
 import { FieldNdviBlock } from './FieldNdviBlock';
 
@@ -37,6 +38,12 @@ export const FieldMapCard: React.FC<FieldMapCardProps> = ({ field, onClose, onOp
       </div>
       <div className="flex flex-col gap-1 text-base">
         <KeyValueRow label={`Pindala ${p.year}`}><strong>{formatQty(p.areaHa || 0)}</strong> ha</KeyValueRow>
+        {showUsable(p.areaHa || 0, p.restrictions) && (
+          <KeyValueRow label="Kasutatav"><strong>{formatQty(p.restrictions!.usableAreaHa!)}</strong> ha</KeyValueRow>
+        )}
+        {restrictionSummaryLine(p.restrictions) && (
+          <div className="text-sm text-muted-foreground">{restrictionSummaryLine(p.restrictions)}</div>
+        )}
         <KeyValueRow label="Kultuur">{hasCrop ? p.crop : 'Määramata'}{hasCrop && p.cropVariety ? ` (${p.cropVariety})` : ''}</KeyValueRow>
       </div>
       <FieldNdviBlock key={p.id} geometry={field.geometry} date={ndviDate} />

@@ -17,6 +17,7 @@ export interface HelpSpot {
 
 export const HELP_SPOTS = {
   'fields.register.export-csv': { area: 'Külvikord', label: 'CSV eksport', where: 'Külvikord → tööriistariba', guideLink: 'guide.rotation' },
+  'fields.restrictions': { area: 'Põllud', label: 'Piirangud', where: 'Põllud → põllu muutmise aken → Piirangud', guideLink: 'guide.fields' },
   'fields.register.import-soil-samples': { area: 'Põllud', label: 'Impordi mullaproovid', where: 'Põllud → tööriistariba', guideLink: 'guide.fields' },
   'fields.register.import-field-book': { area: 'Põllud', label: 'Impordi põlluraamat', where: 'Põllud → tööriistariba', guideLink: 'guide.fields' },
   'fields.register.import-pria-zip': { area: 'Põllud', label: 'Impordi PRIA ZIP', where: 'Põllud → tööriistariba', guideLink: 'guide.fields' },

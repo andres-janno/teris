@@ -17,6 +17,7 @@ import { FieldIdentityCell } from './FieldIdentityCell';
 import { api } from '../services/api';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { fmt0 } from '../services/weatherFormat';
+import { RESTRICTION_CSV_HEADERS, restrictionCsvColumns } from '../services/restrictionsFormat';
 import { Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Badge, ToggleGroup, ToggleGroupItem, SearchInput, HelpHint, PageHeader, cn } from './ui';
 import type { BadgeTone } from './ui';
 import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerIoButtonsClass, registerActionsBarClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellSubClass, cellSubStackedClass, tableMutedClass } from './ui/variants';
@@ -189,24 +190,25 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
   const totals = useMemo(() => filteredRows.reduce(
     (acc, r) => ({
       areaHa: acc.areaHa + (r.rec.areaHa || 0),
+      usableHa: acc.usableHa + (r.rec.restrictions?.usableAreaHa ?? r.rec.areaHa ?? 0),
       ownedHa: acc.ownedHa + r.ownedHa,
       rentedHa: acc.rentedHa + r.rentedHa,
       landTaxEur: acc.landTaxEur + r.landTaxEur,
       rentFeeEur: acc.rentFeeEur + r.rentFeeEur
     }),
-    { areaHa: 0, ownedHa: 0, rentedHa: 0, landTaxEur: 0, rentFeeEur: 0 }
+    { areaHa: 0, usableHa: 0, ownedHa: 0, rentedHa: 0, landTaxEur: 0, rentFeeEur: 0 }
   ), [filteredRows]);
 
   const handleExportCsv = () => {
     const esc = (v: string | number | undefined | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const headers = ['Nr', 'Põld', 'PRIA massiiv', `Pindala ${selectedYear} (ha)`, 'Kultuur', 'Sort', 'Planeeritud saak (t/ha)', 'Tegelik saak (t/ha)', 'Omandisuhe',
-      'Oma maa (ha)', 'Rendimaa (ha)', 'Omanik / rendileandja', 'Katastriüksused', 'Maamaks (€/a)', 'Rent (€/a)', 'Operaator'];
+      'Oma maa (ha)', 'Rendimaa (ha)', 'Omanik / rendileandja', 'Katastriüksused', 'Maamaks (€/a)', 'Rent (€/a)', 'Operaator', ...RESTRICTION_CSV_HEADERS];
     const lines = filteredRows.map((r) => [
       esc(r.field.num), esc(r.field.name), esc(r.field.fieldCode), r.rec.areaHa ?? '',
       esc(isCropUndetermined(r.rec.crop) ? '' : r.rec.crop), esc(r.rec.cropVariety), r.rec.targetYieldTonsHa ?? '', r.rec.actualYieldTonsHa ?? '', esc(TENURE_LABEL[r.tenure]),
       Math.round(r.ownedHa * 100) / 100, Math.round(r.rentedHa * 100) / 100, esc(r.owners.join('; ')),
       esc(r.parcels.map((p) => p.cadastralCode).join('; ')), Math.round(r.landTaxEur), Math.round(r.rentFeeEur),
-      esc(r.field.operatorName)
+      esc(r.field.operatorName), ...restrictionCsvColumns(r.rec.restrictions)
     ].join(','));
     const blob = new Blob(['﻿' + [headers.map(esc).join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -337,6 +339,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
               <TableHeader>
                 <TableRow>
                   <TableHead pin="start" className={PIN_NAME_CELL}>Põld</TableHead>
+                  <TableHead numeric title="Pindala miinus veekaitsevööndid ja keelualad">Kasutatav</TableHead>
                   <TableHead>Kultuur {selectedYear}</TableHead>
                   <TableHead>Sort</TableHead>
                   <TableHead numeric title="Planeeritud saagiootus (t/ha)">Planeeritud saak</TableHead>
@@ -375,6 +378,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                           onShowShape={() => setShapeView({ field, record: rec })}
                         />
                       </TableCell>
+                      <TableCell numeric>{rec.restrictions?.usableAreaHa != null ? fmtHa(rec.restrictions.usableAreaHa) : '—'}</TableCell>
                       <TableCell>
                         {hasCrop ? (
                           <span className="inline-flex items-center gap-1.5">
@@ -423,6 +427,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                         <strong className="tabular-nums">{fmtHa(totals.areaHa)} ha</strong>
                       </div>
                     </TableCell>
+                    <TableCell numeric><strong className="tabular-nums">{fmtHa(totals.usableHa)} ha</strong></TableCell>
                     <TableCell />
                     <TableCell />
                     <TableCell />

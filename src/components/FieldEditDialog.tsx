@@ -15,6 +15,7 @@ import type { SoilSample } from '../types/soilSample';
 import type { Polygon, MultiPolygon } from 'geojson';
 import { SoilSamplesSection } from './SoilSamplesSection';
 import { WeatherSeasonSection } from './WeatherSeasonSection';
+import { FieldRestrictionsSection } from './FieldRestrictionsSection';
 import { Button, Card, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, Badge, type BadgeTone, NumberInput, Field, FieldRow, FormGrid, Input, Select, SectionTitle } from './ui';
 
 // Automaatselt täidetavad väljad (vana .auto-field-icon, .auto-filled-input)
@@ -33,7 +34,7 @@ const UNDETERMINED_CROP = 'Määramata';
 
 // Väljad, mis hakkavad tulema Maa- ja Ruumiameti andmetest põllu kuju järgi (praegu ainult vaatamiseks).
 const SOIL_AUTO_HINT = 'Täidetakse hiljem automaatselt Maa- ja Ruumiameti mullastiku kaardi põhjal (põllu kuju järgi).';
-const DRAINAGE_AUTO_HINT = 'Täidetakse hiljem automaatselt Maa- ja Ruumiameti maaparandussüsteemide andmete põhjal (põllu kuju järgi).';
+const DRAINAGE_AUTO_HINT = 'Tuleb maaparandussüsteemide andmetest automaatselt (viimase hooaja põld, vähemalt 0,1 ha drenaažiga alal).';
 
 interface FieldEditDialogProps {
   field: MasterField;
@@ -427,9 +428,9 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
               type="text"
               readOnly
               tabIndex={-1}
-              placeholder="Täidetakse hiljem automaatselt"
+              placeholder="Ei"
               title={DRAINAGE_AUTO_HINT}
-              value={field.drainageSystem ? 'Jah' : ''}
+              value={field.drainageSystem ? 'Jah' : 'Ei'}
               className={AUTO_INPUT_CLASS}
             />
           </Field>
@@ -636,6 +637,10 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
           <WeatherSeasonSection fieldSeasonId={seasonRec?.fieldSeasonId} year={seasonRec?.year} crop={seasonRec?.crop} actualYieldTonsHa={seasonRec?.actualYieldTonsHa} />
         </div>
       )}
+
+      <div className={INSIGHTS_CLASS}>
+        <FieldRestrictionsSection fieldSeasonId={seasonRec?.fieldSeasonId} />
+      </div>
 
       {/* Cadastral Parcels Management for Selected Year */}
       <SectionTitle ruled spaced>
