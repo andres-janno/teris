@@ -1,5 +1,6 @@
 // src/admin/InterestView.tsx — „Tunnen huvi“ päringud: staatus, märkmed, kustutamine (GDPR).
 import { useCallback, useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { platformApi, INTEREST_STATUS_LABELS, type InterestRow, type InterestStatus } from './platformApi.ts';
 import { formatTallinn } from './format.ts';
 import { adminCardClass, adminFilterRowClass, adminH2Class } from './adminUi.ts';
@@ -90,7 +91,7 @@ export function InterestView() {
                   onBlur={() => (notes[r.id] ?? '') !== (r.notes ?? '') && void patch(r.id, { notes: notes[r.id] })}
                 />
               </TableCell>
-              <TableCell><Button size="sm" onClick={() => void remove(r)}>Kustuta</Button></TableCell>
+              <TableCell><Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={() => void remove(r)}><Trash2 size={14} /></Button></TableCell>
             </TableRow>
           ))}
         </TableBody>

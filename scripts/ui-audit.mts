@@ -95,7 +95,7 @@ const altEditIcons = files
   .flatMap((f) => [...(f.content.match(/import\s*\{[^}]*\}\s*from\s*'lucide-react'/g) ?? [])].flatMap((imp) => (imp.match(ALT_EDIT_ICONS) ?? []).map((n) => `${f.path}: ${n}`)));
 row('Muutmise ikoon pole Pencil (tsx)', altEditIcons.length, altEditIcons);
 
-// Ikoonnupud: muuda/kustuta ikoon 14 px; kustutamise ikoonnupp alati danger-ghost (punane).
+// Ikoonnupud: muuda/kustuta ikoon 14 px; muutmisnupp ghost (hall, oma värvita), kustutamisnupp danger-ghost (punane).
 const iconButtonIssues = files
   .filter((f) => f.path.endsWith('.tsx'))
   .flatMap((f) =>
@@ -107,6 +107,7 @@ const iconButtonIssues = files
       const issues: string[] = [];
       if (!/size=\{14\}/.test(m[0])) issues.push(`${f.path}: ${m[1]} pole 14 px`);
       if (m[1] === 'Trash2' && !chunk.includes('variant="danger-ghost"')) issues.push(`${f.path}: kustutamisnupp pole danger-ghost`);
+      if (m[1] === 'Pencil' && (!chunk.includes('variant="ghost"') || /className=/.test(chunk))) issues.push(`${f.path}: muutmisnupp pole ghost`);
       return issues;
     })
   );

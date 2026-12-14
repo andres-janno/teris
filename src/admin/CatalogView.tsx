@@ -1,4 +1,5 @@
 import { DEFAULT_CROP_COLOR } from '../lib/dataColors';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   CROP_GROUP_LABELS,
@@ -295,8 +296,8 @@ function VarietiesPanel({ crop, onChanged }: { crop: CatalogCrop; onChanged: () 
               <TableCell>{v.winterHardiness ?? '–'}</TableCell>
               <TableCell>{yesNo(v.isActive)}</TableCell>
               <TableCell><div className={adminRowActionsClass}>
-                <Button size="sm" onClick={() => setEditing(v)}>Muuda</Button>
-                <Button variant="danger" size="sm" onClick={() => void remove(v)}>Kustuta</Button>
+                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setEditing(v)}><Pencil size={14} /></Button>
+                <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={() => void remove(v)}><Trash2 size={14} /></Button>
               </div></TableCell>
             </TableRow>
           ))}
@@ -362,8 +363,8 @@ function CropsTab({ data, reload }: { data: CatalogData; reload: () => void }) {
                 <Button size="sm" onClick={() => setOpenId(openId === c.id ? null : c.id)}>
                   {openId === c.id ? 'Peida sordid' : 'Sordid'}
                 </Button>
-                <Button size="sm" onClick={() => setEditing(c)}>Muuda</Button>
-                <Button variant="danger" size="sm" onClick={() => void remove(c)}>Kustuta</Button>
+                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setEditing(c)}><Pencil size={14} /></Button>
+                <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={() => void remove(c)}><Trash2 size={14} /></Button>
               </div></TableCell>
             </TableRow>
           ))}
@@ -495,8 +496,8 @@ function WorkTypesTab({ data, reload }: { data: CatalogData; reload: () => void 
               <TableCell numeric>{w.sortOrder}</TableCell>
               <TableCell>{yesNo(w.isActive)}</TableCell>
               <TableCell><div className={adminRowActionsClass}>
-                <Button size="sm" onClick={() => setEditing(w)}>Muuda</Button>
-                <Button variant="danger" size="sm" onClick={() => void remove(w)}>Kustuta</Button>
+                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setEditing(w)}><Pencil size={14} /></Button>
+                <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={() => void remove(w)}><Trash2 size={14} /></Button>
               </div></TableCell>
             </TableRow>
           ))}
