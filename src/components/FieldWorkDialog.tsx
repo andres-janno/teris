@@ -242,11 +242,24 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
             )}
 
             <Card asChild variant="tile" padding="sm" className="relative flex shrink-0 flex-col gap-2"><section>
-              <div className={cn(subheadingClass, 'flex min-h-6.5 items-center', !workLocked && 'pr-8')}>Plaan</div>
+              <div className={cn(subheadingClass, 'flex min-h-6.5 items-center', !workLocked && 'pr-16')}>Plaan</div>
               {!workLocked && (
-                <Button type="button" variant="ghost" size="icon-sm" wrapperClassName={cornerActionClass} title="Muuda plaani" aria-label="Muuda plaani" onClick={() => setEditingPlan(true)}>
-                  <Pencil size={14} />
-                </Button>
+                <span className={cn(cornerActionClass, 'flex gap-0.5')}>
+                  <Button type="button" variant="ghost" size="icon-sm" title="Muuda plaani" aria-label="Muuda plaani" onClick={() => setEditingPlan(true)}>
+                    <Pencil size={14} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger-ghost"
+                    size="icon-sm"
+                    title={work.entries.length ? 'Kannetega tööd ei saa eemaldada' : 'Eemalda töö põllult'}
+                    aria-label="Eemalda töö põllult"
+                    disabled={busy || work.entries.length > 0}
+                    onClick={() => removeWork()}
+                  >
+                    <Trash2 size={14} />
+                  </Button>
+                </span>
               )}
               <FieldWorkPlanForm
                 key={work.id}
@@ -383,17 +396,6 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                   <span>Märgi lõpetatuks</span>
                 </Button>
               )}
-              {work.status !== 'DONE' && <Button
-                type="button"
-                variant="danger-ghost"
-                size="icon-sm"
-                title={work.entries.length ? 'Kannetega tööd ei saa eemaldada' : 'Eemalda töö põllult'}
-                aria-label="Eemalda töö põllult"
-                disabled={busy || work.entries.length > 0}
-                onClick={() => removeWork()}
-              >
-                <Trash2 size={16} />
-              </Button>}
             </div>
           )}
 
