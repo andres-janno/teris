@@ -68,7 +68,9 @@ describe('buildActivity — taimekaitse', () => {
     expect(blockers(buildActivity(tkv({ lines: [line()] }), cls))).toEqual(['Toode: puudub PRIA registrinumber (või märgi registriväliseks)']);
     expect(blockers(buildActivity(tkv({ season: { year: 2027, areaHa: 10 }, entry: { ...tkv().entry, date: new Date('2027-05-01T00:00:00Z'), priaGrowthStage: null },
       lines: [line({ article: { ...line().article!, plantProtectionRegNo: '792' } })] }), cls))).toEqual(['Kasvufaas puudub (kohustuslik alates hooajast 2027)']);
-    expect(blockers(buildActivity(tkv({ lines: [line({ unit: 't', article: { ...line().article!, plantProtectionRegNo: '792' } })] }), cls))).toEqual(['Toode: ühik „t“ ei sobi PRIA-sse (lubatud g, kg, l)']);
+    expect(blockers(buildActivity(tkv({ lines: [line({ unit: 't', article: { ...line().article!, plantProtectionRegNo: '792' } })] }), cls))).toEqual(['Toode: ühik „t“ ei sobi PRIA-sse (lubatud g, kg, l, ml)']);
+    const [ml] = parts(buildActivity(tkv({ lines: [line({ unit: 'ml', ratePerHa: 80, quantity: 800, article: { ...line().article!, plantProtectionRegNo: '203' } })] }), cls));
+    expect((ml.lisaomadused!.taimekaitsevahendiKasutamine as any).materjalid[0]).toMatchObject({ kogus: 80, kogusKokku: 800, yhik: 'MILLILIITER_HA', yhikKokku: 'MILLILIITER' });
   });
   it('kogus ha kohta arvutatakse, kui ratePerHa puudub', () => {
     const [p] = parts(buildActivity(tkv({ entry: { ...tkv().entry, areaHa: 8 }, lines: [line({ ratePerHa: null, quantity: 20, article: { ...line().article!, plantProtectionRegNo: '792' } })] }), cls));

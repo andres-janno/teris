@@ -1,1 +1,1 @@
-{"commit":"5df9644","date":"2026-12-14","type":"FIX","area":"Põllutööd","text":"PRIA saatmise vea korral näed PRIA põhjust ka siis, kui PRIA ei seo seda üksiku tööga; Eesti sordiregistri sort ilma registrikirjeta peatatakse enne saatmist"}
+{"commit":"efe063d","date":"2026-12-14","type":"FEATURE","area":"Laoarvestus","text":"Lisandus ühik ml (milliliiter): liitri ja milliliitri koguseid teisendatakse omavahel ning ml-is taimekaitsevahendeid saab saata PRIA-sse"}

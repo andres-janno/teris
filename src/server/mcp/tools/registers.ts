@@ -257,7 +257,7 @@ export const registryTools = [
     input: {
       name: z.string().min(1).max(160).describe('Artikli nimi'),
       category: z.string().min(1).describe('Artikli liik (nt Väetis, Seeme, Taimekaitsevahend, Kütus, Muu kulumaterjal, Terad, Töötaja tööaeg)'),
-      unit: z.string().min(1).max(16).describe('Ühik (nt kg, l, t, tk, h)'),
+      unit: z.string().min(1).max(16).describe('Ühik (nt kg, l, ml, t, tk, h)'),
       manufacturer: z.string().max(160).optional().describe('Tootja'),
       composition: z.string().max(4000).optional().describe('Koostis / toimeained'),
       notes: z.string().max(4000).optional().describe('Märkused'),

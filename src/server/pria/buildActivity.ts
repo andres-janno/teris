@@ -41,8 +41,8 @@ const fmtDay = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4
 const fmtNum = (n: number) => String(r2(n)).replace('.', ',');
 
 // Terise ühik → [PRIA ühik ha kohta, PRIA ühik kokku]
-const UNIT: Record<string, [string, string]> = { kg: ['KG_HA', 'KG'], l: ['LIITER_HA', 'LIITER'], t: ['TONN_HA', 'TONN'], g: ['G_HA', 'G'], tk: ['TK_HA', 'TK'] };
-const ALLOWED: Record<string, string[]> = { tkv: ['g', 'kg', 'l'], fert: ['kg', 'l', 't'], seed: ['kg', 't', 'tk'] };
+const UNIT: Record<string, [string, string]> = { kg: ['KG_HA', 'KG'], l: ['LIITER_HA', 'LIITER'], ml: ['MILLILIITER_HA', 'MILLILIITER'], t: ['TONN_HA', 'TONN'], g: ['G_HA', 'G'], tk: ['TK_HA', 'TK'] };
+const ALLOWED: Record<string, string[]> = { tkv: ['g', 'kg', 'l', 'ml'], fert: ['kg', 'l', 't'], seed: ['kg', 't', 'tk'] };
 const OBS_UNIT: Record<string, string> = { TAIMEHAIGUSED: 'PROTSENT_LEHEPINNAST', KAHJURID: 'TK_TAIME_KOHTA', UMBROHUD: 'TAIME_RUUT_MEETER' };
 const OBS_FIELD: Record<string, [string, string]> = { TAIMEHAIGUSED: ['taimehaigus', 'SEIRE_TAIMEHAIGUSED'], KAHJURID: ['kahjur', 'SEIRE_KAHJURID'], UMBROHUD: ['umbroht', 'SEIRE_UMBROHUD'], SUNDMUSED: ['syndmus', 'SEIRE_SYNDMUSED'] };
 

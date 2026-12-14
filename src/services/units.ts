@@ -1,5 +1,6 @@
 // src/services/units.ts — koguse teisendus materjali laoühikusse (kasutavad server ja klient)
 const MASS: Record<string, number> = { g: 0.001, kg: 1, t: 1000 };
+const VOLUME: Record<string, number> = { ml: 0.001, l: 1 }; // ml: PRIA registris osa taimekaitsevahendeid (nt Primus)
 
 const norm = (u: string) => u.trim().toLowerCase();
 
@@ -8,7 +9,7 @@ export function convertQty(qty: number, from: string, to: string): number | null
   const f = norm(from);
   const t = norm(to);
   if (f === t) return qty;
-  if (Object.hasOwn(MASS, f) && Object.hasOwn(MASS, t)) return Math.round(((qty * MASS[f]) / MASS[t]) * 1e9) / 1e9;
+  for (const k of [MASS, VOLUME]) if (Object.hasOwn(k, f) && Object.hasOwn(k, t)) return Math.round(((qty * k[f]) / k[t]) * 1e9) / 1e9;
   return null;
 }
 
