@@ -1,1 +1,1 @@
-{"commit":"f3ed16f","date":"2026-12-14","type":"FEATURE","area":"Laoarvestus","text":"Artiklite nimekirjas on veerg PRIA: näitab, kas väetisel ja taimekaitsevahendil on PRIA registrinumber ja seemnel Eesti sordiregistri sort; filtriga saab leida artiklid, millel vaste puudub"}
+{"commit":"36a30d7","date":"2026-12-14","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA-sse saatmisel kontrollitakse topeltkandeid: kui samal põllul ja päeval on sama töö sama pindala ja kogustega kanne juba olemas, jääb teine takistusega ootele"}

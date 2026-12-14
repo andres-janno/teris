@@ -46,6 +46,10 @@ describe('buildActivity — üldine', () => {
     expect(blockers(buildActivity(base({ entry: { ...base().entry, date: new Date('2025-06-30T00:00:00Z') } }), cls))).toEqual(['Kuupäev 30.06.2025 jääb väljapoole PRIA hooaja 2026 vahemikku 01.07.2025–09.02.2027']);
     expect(blockers(buildActivity(base({ entry: { ...base().entry, areaHa: 21 } }), cls))).toEqual(['Pindala 21 ha on üle kahe korra suurem kui PRIA põld (10 ha)']);
   });
+  it('topeltkanne on takistus koos jääva kande lisamise kuupäevaga (Tallinna päev)', () => {
+    const r = buildActivity(base({ entry: { ...base().entry, duplicateOf: { entryId: 'e0', createdAt: new Date('2026-10-21T22:30:00Z') } } }), cls);
+    expect(blockers(r)).toEqual(['Topeltkanne: samal põllul ja päeval on juba sama töö sama pindala ja kogustega (lisatud 22.10.2026). Kustuta üleliigne kanne; kui need on kaks eri tööd, märgi kannetele kellaajad']);
+  });
   it('märkused lühendatakse 1500 märgini', () => {
     const [p] = parts(buildActivity(base({ entry: { ...base().entry, notes: 'x'.repeat(1600) } }), cls));
     expect(p.markused).toHaveLength(1500);

@@ -2,7 +2,7 @@
 // Väetamine ja lupjamine lubavad PRIA-s ühte materjali → iga materjal on eraldi osa (partNo = järjekord).
 import type { ClassifierIndex } from './classifiers.ts';
 import type { PriaActivityDto, PriaExtras } from './types.ts';
-import { activityWindow, dayOf, tallinnMs } from './time.ts';
+import { activityWindow, dayOf, dayOfMs, tallinnMs } from './time.ts';
 import { toPriaTime } from './paths.ts';
 import { PRIA_ACTIVITY } from '../../services/pria.ts';
 import { PRIA_ENTRY_MSG } from '../../services/priaEntryChecks.ts';
@@ -19,7 +19,8 @@ export type BuildLine = {
 };
 export type BuildInput = {
   entry: { id: string; date: Date; dateTo: Date | null; areaHa: number | null; notes: string | null; method: string | null;
-    priaGrowthStage: string | null; priaHighPhosphorus: boolean | null; priaPhosphorusContent: number | null; priaSoilSampleYear: number | null; workerName: string | null };
+    priaGrowthStage: string | null; priaHighPhosphorus: boolean | null; priaPhosphorusContent: number | null; priaSoilSampleYear: number | null; workerName: string | null;
+    duplicateOf?: { entryId: string; createdAt: Date } | null }; // sama põllu, päeva, pindala ja kogustega kanne, mis jääb (duplicates.ts)
   activityName: string; // WorkType.priaCode
   season: { year: number; areaHa: number };
   priaField: { exchangeId: string; areaHa: number } | null;
@@ -53,6 +54,7 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
 
   const tegevus = cls.code('TEGEVUS', input.activityName);
   if (!input.priaField) block('Põld pole PRIA põlluga seotud', 'FIELD_LINK');
+  if (entry.duplicateOf) block(`Topeltkanne: samal põllul ja päeval on juba sama töö sama pindala ja kogustega (lisatud ${fmtDay(dayOfMs(entry.duplicateOf.createdAt.getTime()))}). Kustuta üleliigne kanne; kui need on kaks eri tööd, märgi kannetele kellaajad`);
   if (!tegevus) block(`PRIA tegevuse kood puudub: „${input.activityName}“ (PRIA klassifikaator laadimata)`, 'WORK_TYPE');
 
   const fromDay = dayOf(entry.date), toDay = dayOf(entry.dateTo ?? entry.date);
