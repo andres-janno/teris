@@ -5,7 +5,8 @@ import { applyModuleLimits, parseCollapsedPanels, restoreLayerVisibility, restor
 
 const DEFAULTS: LayerVisibility = {
   baseMap: 'maaamet-pohikaart', cadastre: false, fields: true, vehicles: false, cultivation: false, poi: false,
-  fieldLabels: false, blockLabels: false, swathTrails: true, soilSamples: false, photos: false, photosMonitoring: true, photosFleet: false, weatherRadar: false, satellite: false
+  fieldLabels: false, blockLabels: false, swathTrails: true, soilSamples: false, photos: false, photosMonitoring: true, photosFleet: false, weatherRadar: false, satellite: false,
+  restrictions: false, restrictionsWater: true, restrictionsGroundwater: true, restrictionsKarst: true, drainage: false, drainageAreas: true, drainageDitches: true
 };
 const BASE_MAPS = ['maaamet-pohikaart', 'maaamet-foto'];
 const restore = (saved: string | null) => restoreLayerVisibility(saved, DEFAULTS, BASE_MAPS);

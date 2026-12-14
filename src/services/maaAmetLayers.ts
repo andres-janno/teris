@@ -1,5 +1,5 @@
 // src/services/maaAmetLayers.ts
-import type { BaseMapConfig, BaseMapLayerId } from '../types/map';
+import type { BaseMapConfig, BaseMapLayerId, LayerVisibility } from '../types/map';
 
 export const BASE_MAPS: Record<BaseMapLayerId, BaseMapConfig> = {
   'maaamet-pohikaart': {
@@ -34,3 +34,32 @@ export const MAAAMET_CADASTRE_WMS = {
   minZoom: 10,
   attribution: '&copy; <a href="https://geoportaal.maaruum.ee" target="_blank" rel="noreferrer">Maa- ja Ruumiamet (Kataster)</a>'
 };
+
+/** Põllupiirangute ja maaparanduse WMS (sama server mis kataster ja serveri arvutus, src/server/restrictions/sources.ts). */
+export const RESTRICTION_WMS = {
+  url: 'https://gsavalik.envir.ee/geoserver/ows',
+  format: 'image/png',
+  transparent: true,
+  version: '1.1.1',
+  minZoom: 12,
+  maxZoom: 20,
+  attribution: '&copy; <a href="https://geoportaal.maaruum.ee" target="_blank" rel="noreferrer">Maa- ja Ruumiamet</a>, Keskkonnaagentuur'
+};
+
+const RESTRICTION_LAYERS: Record<'restrictions' | 'drainage', [keyof LayerVisibility, string[]][]> = {
+  restrictions: [
+    ['restrictionsWater', ['kitsendused:metsakas_kpois_RANNA_VOI_KALDA_VEEKAITSEVOOND', 'kitsendused:metsakas_kpois_VAETISTE_JA_TAIMEKAITSEV_KEELD']],
+    ['restrictionsGroundwater', ['maaamet:pv_kaitsmata']],
+    ['restrictionsKarst', ['maaamet:geol_hydrogeoloogia_allikadkarstivormid_karstivali']]
+  ],
+  drainage: [
+    ['drainageAreas', ['pta:msr_vork']],
+    ['drainageDitches', ['pta:msr_eesvool']]
+  ]
+};
+
+/** Rühma WMS `layers` parameeter; tühi string = kiht kaardilt maha. */
+export function wmsLayersFor(v: LayerVisibility, group: 'restrictions' | 'drainage'): string {
+  if (!v[group]) return '';
+  return RESTRICTION_LAYERS[group].filter(([k]) => v[k]).flatMap(([, l]) => l).join(',');
+}

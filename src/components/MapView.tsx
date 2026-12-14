@@ -10,7 +10,7 @@ import type { CultivationPass } from '../types/telemetry';
 import type { PointOfInterest } from '../types/poi';
 import type { SoilSample, SoilSampleMetricKey } from '../types/soilSample';
 import { getSoilMetricColor, getSoilMetricValue, SOIL_METRIC_CONFIG } from '../types/soilSample';
-import { BASE_MAPS, MAAAMET_CADASTRE_WMS } from '../services/maaAmetLayers';
+import { BASE_MAPS, MAAAMET_CADASTRE_WMS, RESTRICTION_WMS, wmsLayersFor } from '../services/maaAmetLayers';
 import { COPYRIGHT_TEXT } from '../copyright';
 import { createVehicleIcon, createPoiIcon, isVehicleRecentlyActive } from './MapMarkers';
 import { getVisibleElementsBounds, getBoundingBox, getGeometryLabelPoint, getGeometriesLabelPoint } from '../services/geometryEngine';
@@ -392,6 +392,46 @@ export const MapView: React.FC<MapViewProps> = ({
       }
     }
   }, [visibility.baseMap, visibility.cadastre]);
+
+  // Piirangute ja maaparanduse WMS: üks kiht rühma kohta, alamkihid ühendatakse `layers` parameetrisse
+  const restrictionWmsRef = useRef<Record<'restrictions' | 'drainage', L.TileLayer.WMS | null>>({ restrictions: null, drainage: null });
+  const restrictionLayers = wmsLayersFor(visibility, 'restrictions');
+  const drainageLayers = wmsLayersFor(visibility, 'drainage');
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    for (const [group, layers] of [['restrictions', restrictionLayers], ['drainage', drainageLayers]] as const) {
+      const cur = restrictionWmsRef.current[group];
+      if (!layers) { if (cur && map.hasLayer(cur)) map.removeLayer(cur); continue; }
+      if (!cur) {
+        restrictionWmsRef.current[group] = L.tileLayer.wms(RESTRICTION_WMS.url, { ...RESTRICTION_WMS, layers, zIndex: 290 }).addTo(map);
+      } else {
+        cur.setParams({ layers } as L.WMSParams);
+        if (!map.hasLayer(cur)) cur.addTo(map);
+      }
+    }
+  }, [restrictionLayers, drainageLayers, visibility.baseMap, mapInstance]);
+
+  // Valitud põllu hooaja mahaarvatavad alad (veekaitsevöönd, väetamis-/taimekaitsekeeld) viirutatult
+  const hatchLayerRef = useRef<L.GeoJSON | null>(null);
+  const selectedSeasonId = selectedField?.properties.restrictions?.fieldSeasonId ?? null;
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    hatchLayerRef.current?.remove();
+    hatchLayerRef.current = null;
+    if (!map || !selectedSeasonId || !visibility.fields) return;
+    let cancelled = false;
+    api.getSeasonRestrictions(selectedSeasonId).then((d) => {
+      if (cancelled) return;
+      const deducted = d.geometries.filter((g) => g.kind === 'WATER_PROTECTION' || g.kind === 'FERTILIZER_PPP_BAN');
+      if (!deducted.length) return;
+      hatchLayerRef.current = L.geoJSON({ type: 'FeatureCollection', features: deducted.map((g) => ({ type: 'Feature', geometry: g.geometry, properties: {} })) } as any, {
+        interactive: false,
+        style: { color: '#dc2626', weight: 1, dashArray: '3 3', fillColor: 'url(#restriction-hatch)', fillOpacity: 1 }
+      }).addTo(map);
+    }).catch(() => { /* viirutus on lisainfo; vea korral jääb ära */ });
+    return () => { cancelled = true; hatchLayerRef.current?.remove(); hatchLayerRef.current = null; };
+  }, [selectedSeasonId, visibility.fields, mapInstance]);
 
   // 3. Render PRIA Fields Layer
   useEffect(() => {
@@ -1163,6 +1203,14 @@ export const MapView: React.FC<MapViewProps> = ({
           {selectedFieldCard}
         </div>
       )}
+      <svg width="0" height="0" className="absolute" aria-hidden="true">
+        <defs>
+          <pattern id="restriction-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="rgba(220,38,38,0.12)" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#dc2626" strokeWidth="2" />
+          </pattern>
+        </defs>
+      </svg>
       <div
         ref={mapContainerRef}
         className={cn('leaflet-map-container h-full w-full', (isAddPoiMode || soilDraw) && 'cursor-crosshair')}

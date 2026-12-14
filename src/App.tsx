@@ -201,7 +201,14 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     photosMonitoring: true,
     photosFleet: false,
     weatherRadar: false,
-    satellite: false
+    satellite: false,
+    restrictions: false,
+    restrictionsWater: true,
+    restrictionsGroundwater: true,
+    restrictionsKarst: true,
+    drainage: false,
+    drainageAreas: true,
+    drainageDitches: true
   };
   const [rawVisibility, setVisibility] = useState<LayerVisibility>(() =>
     restoreLayerVisibility(readStorage(VISIBILITY_KEY), DEFAULT_VISIBILITY, Object.keys(BASE_MAPS))
@@ -1422,6 +1429,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
         photos: false,
         weatherRadar: false,
         satellite: false,
+        restrictions: false,
+        drainage: false,
         poi: true
       }));
     }

@@ -257,6 +257,26 @@ export const LayerControl: React.FC<LayerControlProps> = ({
               )}
             </LayerRow>
 
+            {/* Piirangud ja maaparandus — riigi WMS kihid */}
+            <LayerRow swatch={LAYER_SWATCH.restrictions} label="Piirangud" checked={visibility.restrictions} onToggle={() => onToggleLayer('restrictions')}>
+              {visibility.restrictions && (
+                <div className={LAYER_SUB_OPTIONS}>
+                  <CheckboxField className={LAYER_OPTION} checked={visibility.restrictionsWater} onCheckedChange={() => onToggleLayer('restrictionsWater')} label="Veekaitsevööndid ja keelualad" />
+                  <CheckboxField className={LAYER_OPTION} checked={visibility.restrictionsGroundwater} onCheckedChange={() => onToggleLayer('restrictionsGroundwater')} label="Kaitsmata põhjavesi" />
+                  <CheckboxField className={LAYER_OPTION} checked={visibility.restrictionsKarst} onCheckedChange={() => onToggleLayer('restrictionsKarst')} label="Karstiväljad" />
+                  <span className={LAYER_SUBTEXT}>Nähtav suurendusel 12+</span>
+                </div>
+              )}
+            </LayerRow>
+            <LayerRow swatch={LAYER_SWATCH.drainage} label="Maaparandus" checked={visibility.drainage} onToggle={() => onToggleLayer('drainage')}>
+              {visibility.drainage && (
+                <div className={LAYER_SUB_OPTIONS}>
+                  <CheckboxField className={LAYER_OPTION} checked={visibility.drainageAreas} onCheckedChange={() => onToggleLayer('drainageAreas')} label="Drenaažiga alad" />
+                  <CheckboxField className={LAYER_OPTION} checked={visibility.drainageDitches} onCheckedChange={() => onToggleLayer('drainageDitches')} label="Kraavid ja eesvoolud" />
+                </div>
+              )}
+            </LayerRow>
+
             {/* Machinery / Vehicles — masinate viimased teadaolevad asukohad */}
             {modules.telemetry && (
               <LayerRow swatch={LAYER_SWATCH.vehicles} label="Masinapark" checked={visibility.vehicles} onToggle={() => onToggleLayer('vehicles')} />

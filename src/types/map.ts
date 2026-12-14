@@ -31,6 +31,13 @@ export interface LayerVisibility {
   photosFleet: boolean;     // Pildipank → Tehnika pildid (masinad, haakeriistad)
   weatherRadar: boolean;    // Sajuradar (Keskkonnaagentuur, KAIA)
   satellite: boolean;       // Satelliidipilt (Maa- ja Ruumiamet, Satiladu: Sentinel-2)
+  restrictions: boolean;            // Piirangud (riigi kihid)
+  restrictionsWater: boolean;       // Piirangud → Veekaitsevööndid ja keelualad
+  restrictionsGroundwater: boolean; // Piirangud → Kaitsmata põhjavesi
+  restrictionsKarst: boolean;       // Piirangud → Karstiväljad
+  drainage: boolean;                // Maaparandus
+  drainageAreas: boolean;           // Maaparandus → Drenaažiga alad
+  drainageDitches: boolean;         // Maaparandus → Kraavid ja eesvoolud
 }
 
 export type VehicleDisplayFilter = 'active' | 'all';

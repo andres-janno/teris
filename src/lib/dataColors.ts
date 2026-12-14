@@ -30,6 +30,8 @@ export const LAYER_SWATCH = {
   cultivation: '#38bdf8',
   poi: '#ec4899',
   cadastre: '#f97316',
+  restrictions: '#0000ff', // riigi veekaitsevööndi WMS-i värv (kontrollitud GetMap pildilt)
+  drainage: '#1fe9f7',     // riigi eesvoolude WMS-i värv
   soil: '#a16207',
   photos: '#14b8a6',
   weather: '#1e6fff',
