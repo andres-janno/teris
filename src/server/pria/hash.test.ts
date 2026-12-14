@@ -20,6 +20,16 @@ describe('activityHash', () => {
     const k = { ...p, tegevus: 'KULVAMINE', lisaomadused: { kulvamine: { sordid: [{ sordiNimi: 'Cult', kogus: 4 }] } } };
     expect(activityHash({ ...k, lisaomadused: { kulvamine: { sordid: [{ sordiNimi: 'Cult', kogus: 4, materjalid: [] }] } } } as any)).toBe(activityHash(k as any));
   });
+  it('PRIA täidetud registritoode (nimi registrist, lupjamise ained) ei mõjuta', () => {
+    const sent = { ...p, tegevus: 'LUPJAMINE', lisaomadused: { lupjamine: { materjalid: [
+      { materjal: 'LUBIVAETIS', klfId: '2850', tooteNimi: 'Sopimetsa II lubiväetis (OSAÜHING MOREEN)', kogus: 3.9, kogusKokku: 90.71, yhik: 'TONN_HA', yhikKokku: 'TONN' }] } } };
+    const back = { ...sent, lisaomadused: { lupjamine: { materjalid: [{ ...sent.lisaomadused.lupjamine.materjalid[0], tooteNimi: 'Sopimetsa II lubiväetis',
+      vaetiseLiik: 'Lubjakivi sõelmed', neutraliseerimiseVoime: 36.4 }], ained: [{ aine: 'CAO', osakaal: 46.45, kogus: 1811.55, yhik: 'KG', kogusKokku: 42136.65, yhikKokku: 'KG', yhikOsakaal: 'PROTSENT' }] } } };
+    expect(activityHash(back as any)).toBe(activityHash(sent as any));
+    // registrivälise toote nimi loeb endiselt
+    const off = { ...p, lisaomadused: { vaetamine: { ...p.lisaomadused.vaetamine, materjalid: [{ ...p.lisaomadused.vaetamine.materjalid[0], tooteNimi: 'Teine' }] } } };
+    expect(activityHash(off)).not.toBe(activityHash(p));
+  });
   it('sisu muutus muudab', () => {
     expect(activityHash({ ...p, pindala: 9 })).not.toBe(activityHash(p));
   });
@@ -62,6 +72,7 @@ describe('hash katab kõik ehitaja väljad', () => {
         const clone = structuredClone(lis) as any;
         let o = clone; for (const seg of path.slice(0, -1)) o = o[seg];
         const last = path[path.length - 1]; const x = o[last];
+        if (last === 'tooteNimi' && o.klfId != null) continue; // registritoote nime määrab PRIA registrist (teadlik erand)
         o[last] = typeof x === 'number' ? x + 1 : typeof x === 'boolean' ? !x : x + 'x';
         expect(activityHash({ ...r.parts[0], lisaomadused: clone }), path.join('.')).not.toBe(activityHash(r.parts[0]));
       }

@@ -27,8 +27,27 @@ function canon(v: unknown): unknown {
   return v;
 }
 
+/** PRIA täidab registritoote ise (ee-dev 2026-12-14): nime registri järgi, lupjamisel lisab ained (CaO, MgO) ja muud omadused.
+ *  Registritootel (klfId) võrreldakse registrinumbrit, mitte nime; lupjamise aineid Teris ei saada, seega neid ei võrrelda. */
+function priaDerivedOut(lis: unknown): unknown {
+  if (!lis || typeof lis !== 'object') return lis;
+  const out: Record<string, unknown> = {};
+  for (const [type, v] of Object.entries(lis as Record<string, unknown>)) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) { out[type] = v; continue; }
+    const o = { ...(v as Record<string, unknown>) };
+    if (type === 'lupjamine') delete o.ained;
+    if (Array.isArray(o.materjalid)) o.materjalid = (o.materjalid as Record<string, unknown>[]).map((m) => {
+      if (m?.klfId == null) return m;
+      const { tooteNimi: _drop, ...rest } = m;
+      return rest;
+    });
+    out[type] = o;
+  }
+  return out;
+}
+
 export function activityHash(a: PriaPayload | PriaActivityDto): string {
   const top: Record<string, unknown> = {};
-  for (const k of TOP) { const v = (a as Record<string, unknown>)[k]; if (v !== null && v !== undefined) top[k] = k === 'lisaomadused' ? canon(v) : v; }
+  for (const k of TOP) { const v = (a as Record<string, unknown>)[k]; if (v !== null && v !== undefined) top[k] = k === 'lisaomadused' ? canon(priaDerivedOut(v)) : v; }
   return createHash('sha256').update(JSON.stringify(top)).digest('hex');
 }

@@ -1,1 +1,1 @@
-{"commit":"c886cc9","date":"2026-12-14","type":"FIX","area":"Põllutööd","text":"PRIA-sse saadetud väetamisel on nüüd toiteainete osakaal, külvikanne ei paista pärast saatmist muutununa ja suletud hooaja korral näed PRIA enda põhjendust"}
+{"commit":"fdce507","date":"2026-12-14","type":"FIX","area":"Põllutööd","text":"PRIA-sse saadetud registritoode (nt lubiväetis) ei paista enam muutununa, kui PRIA täiendab toote nime või toimeaineid oma registri järgi"}
