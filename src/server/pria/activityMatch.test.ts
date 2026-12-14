@@ -51,4 +51,11 @@ describe('matchActivities', () => {
     const fb = { poldAndmevahetuseId: F, tegevus: 'TAIMEKAITSEVAHENDI_KASUTAMINE', pindala: 0, algus: ms('2026-05-02'), lopp: ms('2026-05-02') } as any;
     expect(matchActivities([{ entryId: 'e1', partNo: 0, part: fb, date: '2026-05-02' }], [pria('a')]).matches).toHaveLength(0);
   });
+  it('registrinumbrita Terise toode seob PRIA registritootega nime järgi (tõstutundetu)', () => {
+    const v = (m: object) => ({ vaetamine: { materjalid: [m] } });
+    const fb = (name: string) => [{ entryId: 'e1', partNo: 0, part: part({ tegevus: 'VAETAMINE', lisaomadused: v({ tooteNimi: name }) }), date: '2026-05-02' }];
+    const p = pria('a', { tegevus: 'VAETAMINE', lisaomadused: v({ materjal: 'VAETIS_REGISTRIST', klfId: '2447', tooteNimi: 'AN 33,5' }) });
+    expect(matchActivities(fb('an  33,5'), [p]).matches).toHaveLength(1);
+    expect(matchActivities(fb('Bela Extran AN 33,5'), [p]).matches).toHaveLength(0);
+  });
 });
