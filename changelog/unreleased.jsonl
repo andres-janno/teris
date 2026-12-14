@@ -1,1 +1,1 @@
-{"commit":"79949ef","date":"2026-12-14","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA vahelehelt avatud töö aken avaneb otse PRIA vaate peal (enam ei vilguta vahepeal tööde tahvlit) ja sulgemisel värskendatakse PRIA koondvaadet"}
+{"commit":"d7d4550","date":"2026-12-14","type":"IMPROVEMENT","area":"Põllutööd","text":"Töö aken avaneb ka Tehnika sõidu aknast otse samas vaates (varem viis Põllutööde vaatesse)"}

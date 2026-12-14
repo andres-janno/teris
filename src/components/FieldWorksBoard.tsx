@@ -3,30 +3,28 @@
 // Sügisplokk: Ettevalmistus · Sügiskülv · Sügishooldus (jaotus külvi kuupäeva järgi, vt fieldWorksBoardColumns).
 import { DEFAULT_CROP_COLOR, UNDETERMINED_CROP_COLOR } from '../lib/dataColors';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Lock, Calendar, SquareKanban, Check, Edit2, Pencil, Trash2, RotateCcw, ListChecks, Sprout, Wheat, Euro, Info, ChevronDown, ChevronRight } from 'lucide-react';
+import { Plus, Lock, Calendar, SquareKanban, Check, Trash2, ListChecks, Sprout, Wheat, Euro, ChevronDown, ChevronRight } from 'lucide-react';
 import { api } from '../services/api';
 import { seasonRegistryCrop, isWinterSeason } from '../services/cropMatch';
 import { getCropColor } from '../services/cropColors';
-import { formatDate, formatDayMonth } from '../services/dateFormat';
-import { formatQty } from '../services/units';
+import { formatDayMonth } from '../services/dateFormat';
 import { isCropUndetermined, type FarmingSeason } from '../types/season';
 import type { MasterField, FieldYearlyRecord } from '../types/fieldRegister';
 import type { Crop } from '../types/crop';
 import type { RelatedParty } from '../types/party';
-import { WORK_PHASE_META, FINANCE_STATUS_BADGE, type FieldWork, type Article, type WorkEntry, type WorkPhase, type WorkType } from '../types/fieldWork';
+import { type FieldWork, type Article, type WorkEntry, type WorkPhase, type WorkType } from '../types/fieldWork';
 import { FieldWorkEntryDialog } from './FieldWorkEntryDialog';
-import { FieldWorkPlanForm } from './FieldWorkPlanForm';
+import { FieldWorkDialog, isUnplanned, STATUS_LABEL, DELETE_HOVER } from './FieldWorkDialog';
 import { AddFieldWorkDialog } from './AddFieldWorkDialog';
 import { FinanceModal } from './FinanceModal';
 import { FieldShapeModal } from './FieldShapeModal';
 import { FieldIdentityCell } from './FieldIdentityCell';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
-import { AttachmentCount } from './attachments/AttachmentCount';
-import { PRIA_ACTIVITIES, PRIA_ACTIVITY } from '../services/pria';
+import { PRIA_ACTIVITIES } from '../services/pria';
 import { autumnColumns, boardColumns, compareBoardWorks, type AutumnColumn, type BoardColumn } from '../services/fieldWorksBoardColumns';
-import { Alert, Badge, Button, Card, CardButton, Dialog, DialogContent, DialogHeader, DialogBody, ToggleGroup, ToggleGroupItem, type BadgeTone, type BadgeVariant, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, ProgressBar, cn, emptyBoxClass, subheadingClass } from './ui';
+import { Badge, Button, CardButton, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, cn } from './ui';
 import { usePriaMethodLabel } from './pria/usePriaClassifier';
-import { boardViewClass, boardMainClass, registerActionsBarClass, registerIoButtonsClass, yearSelectorGroupClass, yearLabelClass, phaseLabelClass } from './ui/variants';
+import { boardViewClass, boardMainClass, registerActionsBarClass, registerIoButtonsClass, yearSelectorGroupClass, yearLabelClass } from './ui/variants';
 
 interface Option {
   id: string;
@@ -47,9 +45,6 @@ interface FieldWorksBoardProps {
   onEditField?: (fieldId: number | string) => void;
   canManageFinance?: boolean;
   telemetryEnabled?: boolean;
-  initialWorkId?: string | null; // mujalt (sõidu aknast) avatud töö
-  onInitialWorkConsumed?: () => void;
-  onWorkDialogClosed?: () => void; // töö aken suleti (nt PRIA vaatest avatud töö → tagasi PRIA vaatesse)
   initialSearch?: string | null; // mujalt (kaardi põllukastist) antud otsing, rakendatakse ühe korra
   onInitialSearchConsumed?: () => void;
 }
@@ -80,9 +75,6 @@ interface Row {
 const NO_CROP = '__none__'; // kultuuri filtri väärtus valimata kultuuriga põldudele
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
 const fmtHa = (n: number) => n.toLocaleString('et-EE', { maximumFractionDigits: 2 });
-const fmtNum = (n: number | null | undefined, unit: string) =>
-  n == null ? null : `${n.toLocaleString('et-EE', { maximumFractionDigits: 2 })} ${unit}`;
-const fmtQtyUnit = (n: number | null | undefined, unit: string) => (n == null ? null : `${formatQty(n)} ${unit}`);
 function compareFieldNumbers(a: { num?: string | null; name: string }, b: { num?: string | null; name: string }): number {
   const numA = (a.num ?? '').trim();
   const numB = (b.num ?? '').trim();
@@ -97,13 +89,6 @@ function compareFieldNumbers(a: { num?: string | null; name: string }, b: { num?
   return a.name.localeCompare(b.name, 'et');
 }
 
-const STATUS_LABEL = { PLANNED: 'Planeeritud', IN_PROGRESS: 'Töös', DONE: 'Lõpetatud' } as const;
-const WORK_STATUS_TONE: Record<FieldWork['status'], { tone: BadgeTone; variant: BadgeVariant }> = {
-  PLANNED: { tone: 'neutral', variant: 'soft' },
-  IN_PROGRESS: { tone: 'success', variant: 'soft' },
-  DONE: { tone: 'success', variant: 'solid' }
-};
-const FINANCE_LABEL = { PENDING: 'Ootab finantsi', CONFIRMED: 'Finants kinnitatud', CHANGED: 'Muudetud – kinnita uuesti' } as const;
 
 /** Tahvli tühja lahtri „Lisa töö“ ruut (katkendjoon, hõljudes roheline). */
 const AddWorkButton: React.FC<{ onAdd: () => void }> = ({ onAdd }) => (
@@ -129,10 +114,6 @@ const StatusIcon: React.FC<{ status: FieldWork['status']; unplanned?: boolean }>
     ? <Check size={13} strokeWidth={3} className="shrink-0 text-success-text" />
     : <span className={cn(STATUS_DOT, status === 'IN_PROGRESS' && STATUS_DOT_DOING, unplanned && 'border-warning')} />;
 
-// Planeerimata: kandeid pole ja plaan on tühi (aega, materjale, töötajat ega märkusi pole)
-const isUnplanned = (w: FieldWork) =>
-  w.status === 'PLANNED' && w.entries.length === 0 && !w.plannedDateFrom && !w.plannedDateTo && !w.plannedText &&
-  w.lines.length === 0 && !w.plannedWorkerId && !w.notes;
 
 // Tahvli ruudustik: põllu veerg 256px (ühtne põllulahter), ülejäänud ruum jagatud 10 tööveeru vahel (sama päisel ja igal real).
 const BOARD_GRID = 'grid w-full grid-cols-[256px_repeat(10,minmax(0,1fr))]';
@@ -189,15 +170,6 @@ const CARD_STATUS: Record<string, string> = {
   done: 'text-muted-foreground',
 };
 const CARD_UNPLANNED = 'border border-dashed border-warning bg-warning-solid/8 hover:border-warning-solid hover:bg-warning-solid/8';
-/** Kustutusnupu hõljumine (plaanitud tööde kustutus ja „Eemalda kõik tööd“): sama toon kõigil. */
-const DELETE_HOVER = 'enabled:hover:bg-destructive/12 enabled:hover:text-danger-text';
-/** Töö paneeli kanderida: kitsas paneel (alla 560px) murrab rea kaheks, konteineri päring. */
-const EntryRow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="@container rounded-md border border-border bg-muted px-2.5 py-2">
-    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-4 gap-y-1.5 @max-[561px]:grid-cols-[auto_minmax(0,1fr)_auto]">{children}</div>
-  </div>
-);
-const ENTRY_WHEN = 'flex flex-col gap-0.5 whitespace-nowrap';
 const PCT = 'rounded-sm bg-primary-strong/12 px-1 text-2xs font-medium tabular-nums text-success-text';
 
 type GroupTone = 'winter' | 'spring' | 'undetermined'; // = group.className ja fieldNextClass väärtused
@@ -341,9 +313,6 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   onEditField,
   canManageFinance = false,
   telemetryEnabled = true,
-  initialWorkId = null,
-  onInitialWorkConsumed,
-  onWorkDialogClosed,
   initialSearch = null,
   onInitialSearchConsumed
 }) => {
@@ -351,7 +320,6 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   const [workTypes, setWorkTypes] = useState<WorkType[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadedYear, setLoadedYear] = useState<number | null>(null); // aasta, mille tööde laadimine on lõppenud (ka veaga)
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [activity, setActivity] = useState<string>('all'); // töötüübi id või 'all'
@@ -359,8 +327,6 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   const [hideDone, setHideDone] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [entryDialog, setEntryDialog] = useState<{ work: FieldWork; entry: WorkEntry | null } | null>(null);
-  const [editingPlan, setEditingPlan] = useState(false);
-  const [planBusy, setPlanBusy] = useState(false); // plaani salvestamine käib: Esc ei sulge
   const [addDialog, setAddDialog] = useState<{ row: Row; phase: WorkPhase; isNextCrop?: boolean; plannedText?: string } | null>(null);
   const [isFinanceOpen, setIsFinanceOpen] = useState(false);
   const [financeEntryId, setFinanceEntryId] = useState<string | null>(null);
@@ -381,11 +347,8 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   const season = seasons.find((s) => s.year === year);
   const locked = season?.isLocked ?? false;
 
-  // Töö valimisel algab planeerimata töö kohe plaani muutmisega (lukus hooajal ei saa muuta)
-  const selectWork = (w: FieldWork) => {
-    setSelectedId(w.id);
-    setEditingPlan(isUnplanned(w) && !locked);
-  };
+  // Töö aken (FieldWorkDialog) alustab planeerimata tööga kohe plaani muutmisest
+  const selectWork = (w: FieldWork) => setSelectedId(w.id);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -395,7 +358,6 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
       alertDialog(errorText(err));
     } finally {
       setLoading(false);
-      setLoadedYear(year);
     }
   }, [year]);
 
@@ -410,21 +372,6 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
     setSearch(initialSearch);
     onInitialSearchConsumed?.();
   }, [initialSearch, onInitialSearchConsumed]);
-
-  // Mujalt avatud töö valitakse, kui tööd on laetud (enne laadimist id-d loendis pole)
-  useEffect(() => {
-    if (!initialWorkId || loadedYear !== year) return;
-    if (fieldWorks.some((w) => w.id === initialWorkId)) {
-      // Tahvli enda filtrid ei tohi töö kaarti peita
-      setSearch('');
-      setActivity('all');
-      setCropFilter('all');
-      setHideDone(false);
-      setSelectedId(initialWorkId);
-    }
-    // Ootel id tühjendatakse ka siis, kui tööd ei leitud (kustutatud, teine aasta, laadimisviga)
-    onInitialWorkConsumed?.();
-  }, [initialWorkId, loadedYear, year, fieldWorks, onInitialWorkConsumed]);
 
   // Põldude muutus (nt kultuuri valik või põllu kustutamine registris) → laeme tööd veidi hiljem uuesti.
   // Esmalaadimine on ülal; siin ainult päris muutus pärast seda (mitte esimene renderdus ega
@@ -673,25 +620,8 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
 
   const workers = parties.filter((p) => p.roles.includes('DRIVER')).map((p) => ({ id: p.id, name: p.name }));
 
-  const deleteEntry = async (e: WorkEntry) => {
-    if (!await confirmDialog(`Kas soovid kindlasti kustutada kande ${formatDate(e.date)}?`)) return;
-    void run(() => api.deleteWorkEntry(e.id));
-  };
-  const removeWork = async (w: FieldWork) => {
-    if (!await confirmDialog(`Kas soovid kindlasti eemaldada töö "${w.workTypeName}" sellelt põllult?`)) return;
-    void run(async () => {
-      await api.deleteFieldWork(w.id);
-      setSelectedId(null);
-    });
-  };
 
-  // Nähtavad tööd sellel real (käesoleva hooaja tööd, sh eelmise aasta sügistööd, ja järgmise aasta sügistööd)
-  const getRowVisibleWorks = (r: Row): FieldWork[] => {
-    return [...r.works, ...r.nextWorks];
-  };
 
-  const hasAnyEntries = (r: Row) =>
-    r.works.some((w) => (w.entries?.length ?? 0) > 0) || r.nextWorks.some((w) => (w.entries?.length ?? 0) > 0);
 
   const hasCurrentEntries = (r: Row) =>
     r.works.some((w) => (w.entries?.length ?? 0) > 0);
@@ -733,18 +663,6 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
     });
   };
 
-  const clearFieldWorks = async (r: Row) => {
-    if (hasAnyEntries(r)) {
-      alertDialog(`Põllu "${r.field.name}" töödel on juba kandeid. Kandeid omavaid töid ei saa eemaldada.`);
-      return;
-    }
-    const visibleCount = getRowVisibleWorks(r).length;
-    if (!await confirmDialog(`Kas soovid kindlasti eemaldada põllult "${r.field.name}" kõik tööd (${visibleCount} tk)?`)) return;
-    void run(async () => {
-      await api.clearFieldWorks(r.fieldSeasonId, r.nextRec?.fieldSeasonId ?? null);
-      if (selectedRow?.fieldSeasonId === r.fieldSeasonId) setSelectedId(null);
-    });
-  };
 
   // Veergude kokkuvõtted
   const countPhase = (col: BoardColumn) => {
@@ -1151,251 +1069,23 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
         </div>
       </main>
 
-      {selected && selectedRow && (() => {
-        const isSelectedNext = selected.isNextSeasonWinterSowing || (selectedRow.nextRec?.fieldSeasonId === selected.fieldSeasonId);
-        const activeLabel = isSelectedNext
-          ? `Nr ${selectedRow.field.num ?? '–'} ${selectedRow.field.name} · ${selectedRow.nextCropName ?? 'Talivili'} (Sügiskülv ${year}, saak ${year + 1}) · ${fmtHa(selectedRow.nextRec?.areaHa ?? selectedRow.rec.areaHa)} ha`
-          : fieldLabel(selectedRow);
-        const activeArea = isSelectedNext ? (selectedRow.nextRec?.areaHa ?? selectedRow.rec.areaHa) : selectedRow.rec.areaHa;
-        const selectedSeedCheck = { seasonCrop: isSelectedNext ? selectedRow.nextCrop : selectedRow.crop, crops };
-        // Lõpetatud tööd ei saa muuta enne uuesti avamist
-        const workLocked = locked || selected.status === 'DONE';
-
-        return (
-          <Dialog open onOpenChange={(open) => { if (!open) { setSelectedId(null); onWorkDialogClosed?.(); } }}>
-            <DialogContent size="lg" dismissible={!busy}>
-              <DialogHeader
-                title={<span title={selected.priaName}>{selected.workTypeName}</span>}
-                description={activeLabel}
-              >
-                {/* Faasi märk paremal, sulgemisnupu ees */}
-                <span className={phaseLabelClass} data-tone={WORK_PHASE_META[selected.phase].tone}>{WORK_PHASE_META[selected.phase].label.toUpperCase()}</span>
-              </DialogHeader>
-
-              <DialogBody className="flex flex-1 flex-col gap-3 overflow-y-auto px-6 py-4">
-                <div className="flex items-center gap-2.5">
-                  {isUnplanned(selected) ? (
-                    <Badge tone="warning" size="md">Planeerimata</Badge>
-                  ) : (
-                    <Badge tone={WORK_STATUS_TONE[selected.status].tone} variant={WORK_STATUS_TONE[selected.status].variant} size="md">{STATUS_LABEL[selected.status]}</Badge>
-                  )}
-                  <span className={MUTED}>
-                    {selected.status === 'PLANNED' && (isUnplanned(selected) ? 'Lisa plaan: aeg, materjalid või töötaja.' : 'Esimene kanne muudab töö olekuks „Töös“.')}
-                    {selected.status === 'IN_PROGRESS' && 'Töö on pooleli, kuni see märgitakse lõpetatuks.'}
-                    {selected.status === 'DONE' && `Lõpetatud${selected.finishedAt ? ` ${formatDate(selected.finishedAt)}` : ''}${locked ? '' : ' · muutmiseks ava töö uuesti'}`}
-                  </span>
-                </div>
-
-                {selected.isNextSeasonWinterSowing && (
-                  <Alert>
-                    <Info size={14} />
-                    <span>See on {year}. a sügisene ettevalmistus/külv järgmise hooaja ({year + 1}) taliviljale {selectedRow.nextCropName ?? ''}.</span>
-                  </Alert>
-                )}
-                {selected.carriedOverFromYear && (
-                  <Alert>
-                    <Info size={14} />
-                    <span>See töö teostati eelmise aasta ({selected.carriedOverFromYear}) sügisel ja see on üle kantud käesolevasse hooaega.</span>
-                  </Alert>
-                )}
-                {selected.carriedOverToYear && !selected.isNextSeasonWinterSowing && (
-                  <Alert>
-                    <Info size={14} />
-                    <span>See töö kuulub talivilja {selected.carriedOverToYear}. a saagiaasta tsüklisse ning teostatakse {selected.carriedOverToYear}. a hooajal.</span>
-                  </Alert>
-                )}
-
-                <Card asChild variant="tile" padding="sm" className="flex shrink-0 flex-col gap-2"><section>
-                  <div className={cn(subheadingClass, 'flex min-h-6.5 items-center justify-between')}>
-                    <span>Plaan</span>
-                    {!workLocked && (
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setEditingPlan(true)}>
-                        <Pencil size={13} />
-                        <span>Muuda</span>
-                      </Button>
-                    )}
-                  </div>
-                  <FieldWorkPlanForm
-                    key={selected.id}
-                    fieldSeasonId={selected.fieldSeasonId}
-                    fieldAreaHa={activeArea}
-                    work={selected}
-                    workTypes={workTypes}
-                    articles={articles}
-                    workers={workers}
-                    seedCheck={selectedSeedCheck}
-                    mode="view"
-                    onSaved={() => undefined}
-                    onCancel={() => undefined}
-                  />
-                </section></Card>
-
-                {/* Plaani muutmine eraldi aknas (nagu kande lisamine); Esc sulgeb ainult selle akna */}
-                {editingPlan && !workLocked && (
-                  <Dialog open onOpenChange={(open) => { if (!open) setEditingPlan(false); }}>
-                    <DialogContent size="lg" dismissible={!planBusy}>
-                      <DialogHeader
-                        title={`${isUnplanned(selected) ? 'Lisa plaan' : 'Muuda plaani'}: ${selected.workTypeName}`}
-                        description={activeLabel}
-                      />
-                      <FieldWorkPlanForm
-                        key={`edit-${selected.id}`}
-                        fieldSeasonId={selected.fieldSeasonId}
-                        fieldAreaHa={activeArea}
-                        work={selected}
-                        workTypes={workTypes}
-                        articles={articles}
-                        workers={workers}
-                        seedCheck={selectedSeedCheck}
-                        mode="edit"
-                        layout="dialog"
-                        onBusyChange={setPlanBusy}
-                        onSaved={() => {
-                          setEditingPlan(false);
-                          void reload();
-                        }}
-                        onCancel={() => setEditingPlan(false)}
-                      />
-                    </DialogContent>
-                  </Dialog>
-                )}
-
-                {activeArea > 0 && (() => {
-                  const done = selected.entries.reduce((s, e) => s + (e.areaHa ?? 0), 0);
-                  const pct = Math.min(100, Math.round((done / activeArea) * 100));
-                  return (
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between text-xs leading-natural text-muted-foreground"><span>Tehtud pindala</span><strong className="text-foreground">{fmtHa(done)} / {fmtHa(activeArea)} ha ({pct}%)</strong></div>
-                      <ProgressBar value={pct} aria-label="Tehtud pindala" />
-                    </div>
-                  );
-                })()}
-
-                <div className={cn(subheadingClass, 'flex justify-between')}>
-                  <span>Kanded</span>
-                  <span className={MUTED}>{selected.entries.length || ''}</span>
-                </div>
-                {selected.entries.length === 0 && (
-                  <div className={emptyBoxClass}>Kandeid pole. Lisa iga tööpäeva kohta kanne koos kulunud aja ja materjalidega.</div>
-                )}
-                {selected.entries.map((e) => (
-                  <EntryRow key={e.id}>
-                    <div className={ENTRY_WHEN}>
-                      <strong className="text-sm leading-natural text-foreground">{formatDate(e.date)}</strong>
-                      {e.startTime && e.endTime && <span className="text-xs leading-natural text-muted-foreground">{e.startTime}–{e.endTime}</span>}
-                    </div>
-                    <div className="flex min-w-0 flex-col gap-0.5 @max-[561px]:col-span-full @max-[561px]:row-start-2">
-                      <div className="text-xs leading-natural text-foreground">
-                        {e.workerName ?? <span className="text-muted-foreground">Töötaja määramata</span>}
-                        {(e.vehicleName || e.implementName) && ` · ${[e.vehicleName, e.implementName].filter(Boolean).join(' + ')}`}
-                      </div>
-                      {(() => {
-                        const summary = [
-                          fmtNum(e.laborHours, 'h tööaeg'),
-                          fmtNum(e.equipmentHours, 'h masin'),
-                          fmtNum(e.fuelLiters, 'l kütust'),
-                          ...e.articles.map((m) => `${m.name} ${formatQty(m.quantity)} ${m.unit}`),
-                          fmtQtyUnit(e.harvestTonnes, 't saaki')
-                        ].filter(Boolean).join(' · ');
-                        // Tühja kokkuvõtte puhul meeldetuletus ainult siis, kui tööl on midagi sisestada (materjalid või saak)
-                        const missing = selected.priaName === PRIA_ACTIVITY.HARVEST ? 'saak sisestamata' : selected.usesMaterials ? 'kogused sisestamata' : '';
-                        return summary || missing ? <div className="text-xs leading-natural text-muted-foreground">{summary || missing}</div> : null;
-                      })()}
-                      {!!e.attachmentCount && <div><AttachmentCount count={e.attachmentCount} /></div>}
-                    </div>
-                    <div className={cn(ENTRY_WHEN, 'num tabular-nums items-end @max-[561px]:col-start-2 @max-[561px]:-col-end-1 @max-[561px]:row-start-1')}>
-                      <strong className="text-sm leading-natural tabular-nums text-foreground">{e.areaHa ? `${fmtHa(e.areaHa)} ha` : '–'}</strong>
-                      {e.telemetryAreaHa ? <span className="text-xs leading-natural tabular-nums text-muted-foreground">{fmtHa(e.telemetryAreaHa)} ha GPS</span> : null}
-                    </div>
-                    <div className="@max-[561px]:col-span-2 @max-[561px]:col-start-1 @max-[561px]:row-start-3">
-                      {canManageFinance ? (
-                        <Button
-                          variant="plain"
-                          size="inline"
-                          className="w-auto rounded-full enabled:hover:-translate-y-px enabled:hover:brightness-92 enabled:hover:shadow-sm"
-                          title="Ava kande finants ja määra ühikuhinnad"
-                          onClick={() => {
-                            setFinanceEntryId(e.id);
-                            setIsFinanceOpen(true);
-                          }}
-                        >
-                          <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>
-                            <Euro size={10} />
-                            {FINANCE_LABEL[e.financeStatus]}
-                          </Badge>
-                        </Button>
-                      ) : (
-                        <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>{FINANCE_LABEL[e.financeStatus]}</Badge>
-                      )}
-                    </div>
-                    <span className="flex gap-0.5 empty:hidden @max-[561px]:col-start-3 @max-[561px]:row-start-3 @max-[561px]:justify-self-end">
-                      {!workLocked && (
-                        <>
-                          <Button type="button" variant="ghost" size="icon-sm" title="Muuda kannet" aria-label="Muuda kannet" onClick={() => setEntryDialog({ work: selected, entry: e })}>
-                            <Edit2 size={14} />
-                          </Button>
-                          <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta kanne" aria-label="Kustuta kanne" onClick={() => deleteEntry(e)}>
-                            <Trash2 size={14} />
-                          </Button>
-                        </>
-                      )}
-                    </span>
-                  </EntryRow>
-                ))}
-                {!workLocked && (
-                  <Button type="button" onClick={() => openNewEntry(selected)}>
-                    <Plus size={13} />
-                    <span>Lisa kanne…</span>
-                  </Button>
-                )}
-              </DialogBody>
-
-              {!locked && (
-                <div className="flex items-center gap-2.5 border-t border-border px-6 py-3">
-                  {selected.status === 'DONE' ? (
-                    <Button type="button" className="flex-1 justify-center" disabled={busy} onClick={() => void run(() => api.updateFieldWork(selected.id, { status: 'REOPEN' }))}>
-                      <RotateCcw size={14} />
-                      <span>Ava uuesti</span>
-                    </Button>
-                  ) : (
-                    <Button type="button" variant="primary" className="flex-1 justify-center" disabled={busy} title="Töö on tehtud – rohkem kandeid ei oodata" onClick={() => void run(() => api.updateFieldWork(selected.id, { status: 'DONE' }))}>
-                      <Check size={14} />
-                      <span>Märgi lõpetatuks</span>
-                    </Button>
-                  )}
-                  {selected.status !== 'DONE' && <Button
-                    type="button"
-                    variant="danger-ghost"
-                    size="icon-sm"
-                    title={selected.entries.length ? 'Kannetega tööd ei saa eemaldada' : 'Eemalda töö põllult'}
-                    aria-label="Eemalda töö põllult"
-                    disabled={busy || selected.entries.length > 0}
-                    onClick={() => removeWork(selected)}
-                  >
-                    <Trash2 size={16} />
-                  </Button>}
-                </div>
-              )}
-
-              {!locked && !hasAnyEntries(selectedRow) && getRowVisibleWorks(selectedRow).length > 1 && (
-                <div className="flex justify-center px-6 pb-3">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className={cn('w-full justify-center text-xs text-subtle', DELETE_HOVER)}
-                    disabled={busy}
-                    onClick={() => clearFieldWorks(selectedRow)}
-                  >
-                    <Trash2 size={12} />
-                    <span>Eemalda kõik selle põllu tööd ({getRowVisibleWorks(selectedRow).length})</span>
-                  </Button>
-                </div>
-              )}
-            </DialogContent>
-          </Dialog>
-        );
-      })()}
+      {selectedId && (
+        <FieldWorkDialog
+          workId={selectedId}
+          year={year}
+          fieldId={selectedRow?.field.id ?? null}
+          seasons={seasons}
+          masterFields={masterFields}
+          crops={crops}
+          parties={parties}
+          vehicles={vehicles}
+          implementsList={implementsList}
+          canManageFinance={canManageFinance}
+          telemetryEnabled={telemetryEnabled}
+          onClose={() => setSelectedId(null)}
+          onChanged={() => void reload()}
+        />
+      )}
 
       {entryDialog && entryRow && (() => {
         const selectedRow = entryRow;

@@ -95,6 +95,7 @@ const WorkRegisterModal = lazy(() => import('./components/WorkRegisterModal').th
 const WeatherView = lazy(() => import('./components/WeatherView').then((m) => ({ default: m.WeatherView })));
 const ArticlesView = lazy(() => import('./components/ArticlesView').then((m) => ({ default: m.ArticlesView })));
 const GuideView = lazy(() => import('./components/GuideView').then((m) => ({ default: m.GuideView })));
+const FieldWorkDialog = lazy(() => import('./components/FieldWorkDialog').then((m) => ({ default: m.FieldWorkDialog })));
 const FieldWorksBoard = lazy(() => import('./components/FieldWorksBoard').then((m) => ({ default: m.FieldWorksBoard })));
 const CropRegisterModal = lazy(() => import('./components/CropRegisterModal').then((m) => ({ default: m.CropRegisterModal })));
 const UsersAdminModal = lazy(() => import('./components/UsersAdminModal').then((m) => ({ default: m.UsersAdminModal })));
@@ -602,7 +603,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   const changeMainView = (view: MainView) => {
     if (guideRoute) closeGuide(); // peamenüü valik sulgeb juhendi
     setMainView(view);
-    if (view !== 'works') { setWorksFocusId(null); setWorksSearch(null); } // ootel töö/otsing ei kehti pärast vaate vahetust
+    if (view !== 'works') setWorksSearch(null); // ootel otsing ei kehti pärast vaate vahetust
     try {
       localStorage.setItem(mainViewKey, view);
     } catch {
@@ -618,21 +619,15 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     changeMainView('stock');
   };
 
-  // Sõidu põllurea kande link (Tehnika → Sõidud): avab põllutööde vaate selle töö valikuga
-  const [worksFocusId, setWorksFocusId] = useState<string | null>(null);
-  const [priaReloadKey, setPriaReloadKey] = useState(0); // PRIA vaatest avatud töö aken suleti → koondvaade värskeks
+  // Töö aken vaatest sõltumatult (PRIA vaheleht, Tehnika → Sõidud): avaneb samas vaates, vaadet ei vahetata
+  const [workDialog, setWorkDialog] = useState<{ id: string; year: number } | null>(null);
+  const [priaReloadKey, setPriaReloadKey] = useState(0); // töö muutus PRIA vaatest avatud aknas → koondvaade värskeks
   const [worksTab, setWorksTab] = useState<WorksTab>('board');
-  const [worksReturnToPria, setWorksReturnToPria] = useState(false); // PRIA vaatest avatud töö: sulgemisel tagasi PRIA vaatesse
   const [personalCodeOpen, setPersonalCodeOpen] = useState(false);
-  const clearWorksFocus = React.useCallback(() => setWorksFocusId(null), []);
   // Kaardi põllukastist avatud põllutööde vaate otsing
   const [worksSearch, setWorksSearch] = useState<string | null>(null);
   const clearWorksSearch = React.useCallback(() => setWorksSearch(null), []);
-  const openFieldWork = (fieldWorkId: string, year: number) => {
-    setSelectedYear(year);
-    setWorksFocusId(fieldWorkId);
-    changeMainView('works');
-  };
+  const openFieldWork = (fieldWorkId: string, year: number) => setWorkDialog({ id: fieldWorkId, year });
 
   const handleSaveCrop = (cropToSave: Crop) => {
     setCrops((prev) => {
@@ -1948,8 +1943,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             user={user}
             onUserChange={onUserChange}
             tab={worksTab}
-            onTabChange={(t) => { setWorksTab(t); setWorksReturnToPria(false); }}
-            onOpenWork={(id) => { setWorksReturnToPria(true); setWorksFocusId(id); }}
+            onTabChange={setWorksTab}
+            onOpenWork={(id) => setWorkDialog({ id, year: selectedYear })}
             priaReloadKey={priaReloadKey}
             board={
               <FieldWorksBoard
@@ -1966,9 +1961,6 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
                 onEditField={(id) => setEditFieldId(Number(id))}
                 canManageFinance={user.isAdmin || user.isFinanceManager}
                 telemetryEnabled={modules.telemetry}
-                initialWorkId={worksFocusId}
-                onInitialWorkConsumed={clearWorksFocus}
-                onWorkDialogClosed={() => { if (worksReturnToPria) { setWorksReturnToPria(false); setPriaReloadKey((k) => k + 1); } }}
                 initialSearch={worksSearch}
                 onInitialSearchConsumed={clearWorksSearch}
               />
@@ -2266,6 +2258,27 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             onSaved={() => {
               setEntryDialog(null);
             }}
+          />
+        </Suspense>
+      )}
+
+      {/* Töö aken PRIA vahelehelt ja sõidu aknast: avaneb samas vaates */}
+      {workDialog && (
+        <Suspense fallback={null}>
+          <FieldWorkDialog
+            key={workDialog.id}
+            workId={workDialog.id}
+            year={workDialog.year}
+            seasons={seasons}
+            masterFields={masterFields}
+            crops={crops}
+            parties={parties}
+            vehicles={rawVehicles.map((v) => ({ id: v.id, name: v.name }))}
+            implementsList={implementsList.map((i) => ({ id: i.id, name: i.name }))}
+            canManageFinance={user.isAdmin || user.isFinanceManager}
+            telemetryEnabled={modules.telemetry}
+            onClose={() => setWorkDialog(null)}
+            onChanged={() => setPriaReloadKey((k) => k + 1)}
           />
         </Suspense>
       )}
