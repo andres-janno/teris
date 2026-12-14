@@ -3,7 +3,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { prisma, authDb, runAsTenant } from '../db';
 import { MockPriaTransport } from './mockTransport';
 import { PriaUnavailableError } from './types';
-import { fetchPriaData, fallbackPart } from './fetchPria';
+import { fetchPriaData, fallbackPart, priaPhosphorus } from './fetchPria';
+import type { BuildLine } from './buildActivity';
 
 const T = `test-tenant-priafetch-${process.pid}`;
 const run = <R>(fn: () => Promise<R>) => runAsTenant(T, fn);
@@ -123,10 +124,38 @@ describe('fetchPriaData', () => {
   });
 });
 
+type Art = NonNullable<BuildLine['article']>;
+const ART: Art = { name: 'X', offRegister: false, plantProtectionRegNo: null, fertilizerRegNo: null, priaRegister: null, priaSpec: null, variety: null };
+const line = (o: { label?: string; article?: Partial<Art> }): BuildLine => ({
+  kind: 'MATERIAL', articleId: null, label: o.label ?? 'X', quantity: 1, unit: 'kg', ratePerHa: null, priaRegister: null, priaKind: null, priaSpec: null,
+  nKgHa: null, pKgHa: null, kKgHa: null, priaSeedCertificate: null, priaTreated: null, priaResown: null, priaCatchCrop: null, priaUndersown: null,
+  article: o.article ? { ...ART, ...o.article } : null
+});
+
 describe('fallbackPart', () => {
-  it('tootega tegevuse tüübil puudub fallback (ei seo kunagi automaatselt)', () => {
-    expect(fallbackPart(F1, 'TAIMEKAITSEVAHENDI_KASUTAMINE', '2026-05-02')).toEqual([]);
-    expect(fallbackPart(F1, 'VAETAMINE', '2026-05-02')).toEqual([]);
+  it('tooteta tüüp: ainult põld, tegevus ja kuupäev', () => {
     expect(fallbackPart(F1, 'SAAGIKORISTUS', '2026-05-02')).toHaveLength(1);
+    expect(fallbackPart(undefined, 'SAAGIKORISTUS', '2026-05-02')).toEqual([]);
+  });
+  it('tootega tüüp: ridadeta pole kandidaati, ridadega toote võti (registrinumber või nimi)', () => {
+    expect(fallbackPart(F1, 'VAETAMINE', '2026-05-02')).toEqual([]);
+    const parts = fallbackPart(F1, 'VAETAMINE', '2026-05-02', [line({ article: { name: 'NPK', fertilizerRegNo: '123' } }), line({ label: 'Sõnnik' })]);
+    expect(parts.map((p) => p.lisaomadused)).toEqual([{ vaetamine: { materjalid: [{ klfId: '123' }] } }, { vaetamine: { materjalid: [{ tooteNimi: 'Sõnnik' }] } }]);
+    const sow = fallbackPart(F1, 'KULVAMINE', '2026-05-02', [line({ article: { name: 'Nisu', variety: { name: 'Troy', srid: null } } })]);
+    expect(sow[0].lisaomadused).toEqual({ kulvamine: { sordid: [{ sordiNimi: 'Troy' }] } });
+  });
+});
+
+describe('priaPhosphorus', () => {
+  const act = (tegevus: string, v?: object) => ({ aasta: 2026, andmevahetuseId: 'a', poldAndmevahetuseId: F1, tegevus, pindala: 1, algus: 0, lopp: 0, ...(v ? { lisaomadused: { vaetamine: v } } : {}) }) as any;
+  it('võtab PRIA väärtuse, mitmest osast võidab „jah“, muud tegevused ja tühi väli vahele', () => {
+    const m = priaPhosphorus([
+      { workEntryId: 'e1', activity: act('VAETAMINE', { suurFosforiKogus: false }) },
+      { workEntryId: 'e2', activity: act('VAETAMINE', { suurFosforiKogus: false }) },
+      { workEntryId: 'e2', activity: act('VAETAMINE', { suurFosforiKogus: true, fosforiSisaldus: 120, mullaprooviAasta: 2024 }) },
+      { workEntryId: 'e3', activity: act('VAETAMINE', {}) },
+      { workEntryId: 'e4', activity: act('KULVAMINE') }
+    ]);
+    expect([...m]).toEqual([['e1', { high: false, content: null, year: null }], ['e2', { high: true, content: 120, year: 2024 }]]);
   });
 });

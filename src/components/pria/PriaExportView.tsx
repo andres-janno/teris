@@ -175,7 +175,7 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
                 </div>
               </Alert>
             )}
-            {fetchResult && <Alert tone="success"><span>Põlde {fetchResult.fields}, automaatselt seotud {fetchResult.autoLinked}, olemasolevaid tegevusi seotud {fetchResult.activitiesLinked}, ainult PRIA-s {fetchResult.priaOnly}</span></Alert>}
+            {fetchResult && <Alert tone="success"><span>Põlde {fetchResult.fields}, automaatselt seotud {fetchResult.autoLinked}, olemasolevaid tegevusi seotud {fetchResult.activitiesLinked}, ainult PRIA-s {fetchResult.priaOnly}{fetchResult.phosphorusFilled ? `, fosfori märge PRIA-st ${fetchResult.phosphorusFilled} väetamisele` : ''}</span></Alert>}
             {sendResult && (sendResult.aborted
               ? <Alert tone="error"><span>{sendResult.aborted}</span></Alert>
               : <Alert tone={sendResult.failed ? 'warning' : 'success'}><span>Lisatud {sendResult.added}, üle kirjutatud {sendResult.updated}, kustutatud {sendResult.deleted}, vigaseid {sendResult.failed}, vahele jäetud (puuduvad andmed) {sendResult.skipped}</span></Alert>)}

@@ -8,7 +8,7 @@ export type PriaOverviewRow = { key: string; entryId: string | null; fieldWorkId
   areaHa: number | null; parts: number; status: PriaEntryStatus; blockers: PriaBlocker[]; errors: string[]; sentAt: string | null; adjusted: boolean };
 export type PriaOnlyActivity = { exchangeId: string; fieldExchangeId: string; fieldNo: string | null; tegevus: string; tegevusName: string | null; date: string; pindala: number };
 export type PriaOverview = { rows: PriaOverviewRow[]; fetchedAt: string | null; fetchedBy: string | null; needsLink: number; priaOnly: PriaOnlyActivity[] };
-export type PriaFetchSummary = { fields: number; autoLinked: number; unlinkedRemoved: number; needsLink: number; activitiesLinked: number; priaOnly: number };
+export type PriaFetchSummary = { fields: number; autoLinked: number; unlinkedRemoved: number; needsLink: number; activitiesLinked: number; priaOnly: number; phosphorusFilled: number };
 export type PriaSendResult = { added: number; updated: number; deleted: number; failed: number; skipped: number; aborted: string | null; errors: { workEntryId: string | null; message: string }[] };
 export type PriaFieldLinks = {
   seasons: { seasonId: number; fieldName: string; num: string | null; fieldCode: string; areaHa: number; geometry: GeoJSON.Geometry; priaFieldId: string | null; linkMode: 'AUTO' | 'CONFIRMED' | 'MANUAL' | null }[];

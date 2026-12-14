@@ -7,14 +7,14 @@ import { MockPriaTransport } from './mockTransport.ts';
 import { lestToWgs, priaGeometry } from './geometry.ts';
 import { refreshClassifiersFromPria, loadClassifierIndex, CLASSIFIERS_EMPTY_ERROR } from './classifiers.ts';
 import { loadEntryContexts } from './context.ts';
-import { buildActivity, type PriaPayload } from './buildActivity.ts';
+import { buildActivity, type BuildLine, type PriaPayload } from './buildActivity.ts';
 import { matchFields } from './fieldMatch.ts';
 import { matchActivities, PRODUCT_ACTIVITIES } from './activityMatch.ts';
 import { activityHash } from './hash.ts';
 import { tallinnMs, dayOfMs } from './time.ts';
 
 export type PriaOnlyActivity = { exchangeId: string; fieldExchangeId: string; fieldNo: string | null; tegevus: string; tegevusName: string | null; date: string; pindala: number };
-export type FetchSummary = { fields: number; autoLinked: number; unlinkedRemoved: number; needsLink: number; activitiesLinked: number; priaOnly: number };
+export type FetchSummary = { fields: number; autoLinked: number; unlinkedRemoved: number; needsLink: number; activitiesLinked: number; priaOnly: number; phosphorusFilled: number };
 
 export type FetchDeps = {
   refreshClassifiers: (t: PriaTransport, u: PriaUser, now: Date) => Promise<number>;
@@ -83,7 +83,7 @@ export async function fetchPriaData(o: { year: number; user: PriaUser; userName:
       const pf = byId.get(finalLink.get(c.seasonId) ?? '');
       const input = { ...c.input, priaField: pf ? { exchangeId: pf.exchangeId, areaHa: pf.areaHa } : null };
       const built = buildActivity(input, cls);
-      const parts: PriaPayload[] = 'parts' in built ? built.parts : fallbackPart(input.priaField?.exchangeId, cls.code('TEGEVUS', input.activityName), c.date);
+      const parts: PriaPayload[] = 'parts' in built ? built.parts : fallbackPart(input.priaField?.exchangeId, cls.code('TEGEVUS', input.activityName), c.date, input.lines);
       return parts.map((part, partNo) => ({ entryId: c.entryId, partNo, part, date: c.date })).filter((x) => !linkedParts.has(`${x.entryId}:${x.partNo}`));
     });
     const { matches, unmatched } = matchActivities(candidates, fresh);
@@ -92,6 +92,16 @@ export async function fetchPriaData(o: { year: number; user: PriaUser; userName:
         workEntryId: m.entryId, partNo: m.partNo, exchangeId: m.activity.andmevahetuseId, year, priaFieldExchangeId: m.activity.poldAndmevahetuseId,
         status: 'SENT', sentPayload: m.activity as unknown as object, sentHash: activityHash(m.activity), sentAt: now, lastResponse: m.activity as unknown as object
       } });
+    }
+    // Väetamise „suur fosfori kogus“ PRIA-st, kui Terises märkimata (PRIA väljavõtte import seda ei loe)
+    const priaById = new Map(pria.map((p) => [p.andmevahetuseId, p]));
+    const links = (await tx.priaActivitySync.findMany({ where: { year, workEntryId: { not: null } }, select: { workEntryId: true, exchangeId: true } }))
+      .flatMap((l) => { const activity = priaById.get(l.exchangeId); return activity && l.workEntryId ? [{ workEntryId: l.workEntryId, activity }] : []; });
+    let phosphorusFilled = 0;
+    for (const [id, p] of priaPhosphorus(links)) {
+      const r = await tx.workEntry.updateMany({ where: { id, priaHighPhosphorus: null }, data: {
+        priaHighPhosphorus: p.high, ...(p.high ? { priaPhosphorusContent: p.content, priaSoilSampleYear: p.year } : {}) } });
+      phosphorusFilled += r.count;
     }
     const fieldNo = new Map(priaFields.map((p) => [p.exchangeId, p.fieldNo]));
     const priaOnly = unmatched.map((p: PriaActivityDto) => ({
@@ -103,13 +113,41 @@ export async function fetchPriaData(o: { year: number; user: PriaUser; userName:
       update: { fetchedAt: now, fetchedBy: o.userName, priaOnly },
       create: { year, fetchedAt: now, fetchedBy: o.userName, priaOnly }
     });
-    return { fields: dtos.length, autoLinked: auto.length, unlinkedRemoved: unlinked.count + stale.length, needsLink, activitiesLinked: matches.length, priaOnly: priaOnly.length };
+    return { fields: dtos.length, autoLinked: auto.length, unlinkedRemoved: unlinked.count + stale.length, needsLink, activitiesLinked: matches.length, priaOnly: priaOnly.length, phosphorusFilled };
   }, { timeout: 60_000 });
 }
 
-/** Takistusega kande sidumiskandidaat: ainult põld, tegevus ja kuupäev. Tootega tüübil (taimekaitse, väetis, lubi, külv) fallbacki pole:
- *  toodet ei saa võrrelda, seega ei seota kunagi automaatselt (muidu märgitaks saatmata kanne SENT-iks vale toote alusel). */
-export function fallbackPart(fieldExchangeId: string | undefined, tegevus: string | null, date: string): PriaPayload[] {
-  if (!fieldExchangeId || !tegevus || PRODUCT_ACTIVITIES.has(tegevus)) return [];
-  return [{ poldAndmevahetuseId: fieldExchangeId, tegevus, pindala: 0, algus: tallinnMs(date, 0, 0), lopp: tallinnMs(date, 23, 59) }];
+/** Takistusega kande sidumiskandidaat: põld, tegevus, kuupäev ja tootega tüübil toote võti (registrinumber või nimi), nii et
+ *  activityMatch võrdleb tooteid samamoodi nagu täielikul kandel. Osad nagu buildActivity's: väetis ja lubi materjali kaupa. */
+export function fallbackPart(fieldExchangeId: string | undefined, tegevus: string | null, date: string, lines: BuildLine[] = []): PriaPayload[] {
+  if (!fieldExchangeId || !tegevus) return [];
+  const common = { poldAndmevahetuseId: fieldExchangeId, tegevus, pindala: 0, algus: tallinnMs(date, 0, 0), lopp: tallinnMs(date, 23, 59) };
+  if (!PRODUCT_ACTIVITIES.has(tegevus)) return [common];
+  const mats = lines.filter((l) => l.kind === 'MATERIAL');
+  const name = (l: BuildLine) => l.article?.name ?? l.label;
+  const mat = (l: BuildLine, regNo: string | null | undefined) => (regNo ? { klfId: regNo } : { tooteNimi: name(l) });
+  const extras = (type: string, item: Record<string, unknown>) => ({ ...common, lisaomadused: { [type]: item } as PriaPayload['lisaomadused'] });
+  switch (tegevus) {
+    case 'VAETAMINE': return mats.map((l) => extras('vaetamine', { materjalid: [mat(l, l.article?.fertilizerRegNo)] }));
+    case 'LUPJAMINE': return mats.map((l) => extras('lupjamine', { materjalid: [mat(l, l.article?.fertilizerRegNo)] }));
+    case 'TAIMEKAITSEVAHENDI_KASUTAMINE': return mats.length ? [extras('taimekaitsevahendiKasutamine', { materjalid: mats.map((l) => mat(l, l.article?.plantProtectionRegNo)) })] : [];
+    case 'KULVAMINE': return mats.length ? [extras('kulvamine', { sordid: mats.map((l) => (l.article?.variety?.srid ? { klfSortId: l.article.variety.srid } : { sordiNimi: l.article?.variety?.name ?? name(l) })) })] : [];
+    default: return [];
+  }
+}
+
+type FertExtras = { suurFosforiKogus?: boolean | null; fosforiSisaldus?: number | null; mullaprooviAasta?: number | null };
+/** PRIA väetamise fosforiandmed seotud tegevustest: kanne → { suur kogus, sisaldus, proovi aasta }. Mitmest osast võidab „jah“. */
+export function priaPhosphorus(links: { workEntryId: string; activity: PriaActivityDto }[]) {
+  const out = new Map<string, { high: boolean; content: number | null; year: number | null }>();
+  for (const { workEntryId, activity } of links) {
+    if (activity.tegevus !== 'VAETAMINE') continue;
+    const v = activity.lisaomadused?.vaetamine as FertExtras | FertExtras[] | undefined;
+    const x = Array.isArray(v) ? v[0] : v;
+    if (typeof x?.suurFosforiKogus !== 'boolean') continue;
+    const prev = out.get(workEntryId);
+    if (prev?.high) continue;
+    out.set(workEntryId, { high: x.suurFosforiKogus, content: x.fosforiSisaldus ?? null, year: x.mullaprooviAasta ?? null });
+  }
+  return out;
 }
