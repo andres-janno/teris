@@ -33,6 +33,7 @@ describe('XRoadTransport', () => {
   it('VIGA_037 → PriaUnavailableError', async () => {
     const t = new XRoadTransport(cfg, fakeFetch(200, { success: false, veateated: [{ kood: 'VIGA_037', kirjeldus: 'suletud' }] }));
     await expect(t.fields(user, 1, 2026)).rejects.toBeInstanceOf(PriaUnavailableError);
+    await expect(t.fields(user, 1, 2026)).rejects.toThrow('PRIA: suletud');
   });
 
   it('HTTP 503 ja võrguviga → PriaUnavailableError', async () => {

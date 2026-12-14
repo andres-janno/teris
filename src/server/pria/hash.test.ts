@@ -16,6 +16,10 @@ describe('activityHash', () => {
       lisaomadused: { vaetamine: { ...p.lisaomadused.vaetamine, materjalid: [{ ...p.lisaomadused.vaetamine.materjalid[0], vaetiseLiik: 'X', lisamisAeg: 5 }] } } };
     expect(activityHash(fromPria as any)).toBe(activityHash(p));
   });
+  it('PRIA lisatud tühi loend (sordi materjalid: []) ei mõjuta', () => {
+    const k = { ...p, tegevus: 'KULVAMINE', lisaomadused: { kulvamine: { sordid: [{ sordiNimi: 'Cult', kogus: 4 }] } } };
+    expect(activityHash({ ...k, lisaomadused: { kulvamine: { sordid: [{ sordiNimi: 'Cult', kogus: 4, materjalid: [] }] } } } as any)).toBe(activityHash(k as any));
+  });
   it('sisu muutus muudab', () => {
     expect(activityHash({ ...p, pindala: 9 })).not.toBe(activityHash(p));
   });

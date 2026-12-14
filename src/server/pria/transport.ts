@@ -30,7 +30,6 @@ function queryString(q: Query): string {
   return s ? `?${s}` : '';
 }
 
-const isClosed = (errs: PriaError[] | undefined) => !!errs?.some((e) => e.kood === 'VIGA_037');
 
 export class XRoadTransport implements PriaTransport {
   private cfg: PriaSettings;
@@ -64,7 +63,9 @@ export class XRoadTransport implements PriaTransport {
       if (res.status >= 400) throw httpError();
       throw new PriaUnavailableError('PRIA vastus oli loetamatu, proovi hiljem', { cause });
     }
-    if (isClosed(data.veateated)) throw new PriaUnavailableError();
+    // VIGA_037 tähendab ka möödunud hooaega (ee-dev 2026-12-14) — siis „proovi hiljem“ eksitaks, näita PRIA põhjust
+    const closed = data.veateated?.find((e) => e.kood === 'VIGA_037');
+    if (closed) throw new PriaUnavailableError(closed.kirjeldus ? `PRIA: ${closed.kirjeldus}` : undefined);
     if (res.status >= 400) throw data.veateated?.length ? new PriaRequestError(data.veateated) : httpError();
     if (opts.throwOnFailure && data.success === false) throw new PriaRequestError(data.veateated ?? []);
     return data;

@@ -14,7 +14,8 @@ export type BuildLine = {
   priaRegister: string | null; priaKind: string | null; priaSpec: string | null;
   nKgHa: number | null; pKgHa: number | null; kKgHa: number | null;
   priaSeedCertificate: string | null; priaTreated: boolean | null; priaResown: boolean | null; priaCatchCrop: boolean | null; priaUndersown: boolean | null;
-  article: { name: string; offRegister: boolean; plantProtectionRegNo: string | null; fertilizerRegNo: string | null; priaRegister: string | null; priaSpec: string | null; variety: { name: string; srid: number | null } | null } | null;
+  article: { name: string; offRegister: boolean; plantProtectionRegNo: string | null; fertilizerRegNo: string | null; priaRegister: string | null; priaSpec: string | null; variety: { name: string; srid: number | null } | null;
+    nPct?: number | null; pPct?: number | null; kPct?: number | null } | null;
 };
 export type BuildInput = {
   entry: { id: string; date: Date; dateTo: Date | null; areaHa: number | null; notes: string | null; method: string | null;
@@ -67,6 +68,21 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
     const total = l.quantity * factor;
     const rate = l.ratePerHa != null ? l.ratePerHa * factor : area > 0 ? total / area : 0;
     return { kogus: r2(rate), kogusKokku: r2(total) };
+  };
+  // PRIA: aine osakaal (%) on kohustuslik ja aine kogus = toote kogus × osakaal (ee-dev 2026-12-14, VIGA_011 „Aine osakaal täitmata“).
+  // Osakaal artiklilt; puudumisel tuletatakse rea kg/ha-st. Vedela (l) toote aine kogust kaalust ei arvuta: kasutatakse rea kg/ha-d.
+  const nutrients = (l: BuildLine) => {
+    const kgFactor = l.unit === 't' ? 1000 : l.unit === 'kg' ? 1 : null;
+    const rateKg = kgFactor ? amounts(l, kgFactor).kogus : null;
+    const totalKg = kgFactor ? l.quantity * kgFactor : null;
+    return ([['N', l.article?.nPct, l.nKgHa], ['P', l.article?.pPct, l.pKgHa], ['K', l.article?.kPct, l.kKgHa]] as const).flatMap(([aine, pctRaw, kgHa]) => {
+      const pct = pctRaw != null && pctRaw > 0 ? pctRaw : kgHa != null && kgHa > 0 && rateKg ? r2((kgHa / rateKg) * 100) : null;
+      if (pct == null) return [];
+      const kogus = rateKg != null ? r2((rateKg * pct) / 100) : kgHa != null ? r2(kgHa) : null;
+      if (!kogus) return [];
+      const kogusKokku = totalKg != null ? r2((totalKg * pct) / 100) : r2(kogus * area);
+      return [{ aine, osakaal: pct, yhikOsakaal: 'PROTSENT', kogus, kogusKokku, yhik: 'KG', yhikKokku: 'KG' }];
+    });
   };
   const units = (l: BuildLine, allowed: string[]) => {
     const name = l.article?.name ?? l.label;
@@ -125,8 +141,7 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
       extrasList = materials.map((l) => {
         const m = material(l, 'VAETAMISE_MATERJAL', 'VAETIS_REGISTRIST', l.article?.fertilizerRegNo ?? null, null);
         const u = units(l, ALLOWED.fert);
-        const ained = ([['N', l.nKgHa], ['P', l.pKgHa], ['K', l.kKgHa]] as const).filter(([, v]) => v != null && v > 0)
-          .map(([aine, v]) => ({ aine, kogus: r2(v!), kogusKokku: r2(v! * area), yhik: 'KG', yhikKokku: 'KG' }));
+        const ained = nutrients(l);
         return wrapExtras('vaetamine', {
           vaetamisviis: viis, suurFosforiKogus: entry.priaHighPhosphorus ?? false,
           ...(entry.priaHighPhosphorus ? { fosforiSisaldus: entry.priaPhosphorusContent, mullaprooviAasta: entry.priaSoilSampleYear } : {}),

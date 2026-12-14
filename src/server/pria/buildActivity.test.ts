@@ -96,9 +96,14 @@ describe('buildActivity — väetamine ja lupjamine', () => {
     const ps = parts(r);
     expect(ps).toHaveLength(2);
     expect(ps[0].lisaomadused).toEqual({ vaetamine: { vaetamisviis: 'PINDLAOTAMINE', suurFosforiKogus: false,
-      ained: [{ aine: 'N', kogus: 68, kogusKokku: 680, yhik: 'KG', yhikKokku: 'KG' }],
+      ained: [{ aine: 'N', osakaal: 34, yhikOsakaal: 'PROTSENT', kogus: 68, kogusKokku: 680, yhik: 'KG', yhikKokku: 'KG' }],
       materjalid: [{ materjal: 'VAETIS_REGISTRIST', klfId: '16', tooteNimi: 'AN', kogus: 200, kogusKokku: 2000, yhik: 'KG_HA', yhikKokku: 'KG' }] } });
     expect((ps[1].lisaomadused!.vaetamine! as any).materjalid[0]).toEqual({ materjal: 'VEDELSONNIK', tooteNimi: 'Läga', kogus: 30, kogusKokku: 300, yhik: 'TONN_HA', yhikKokku: 'TONN' });
+  });
+  it('aine osakaal artiklilt; aine kogus = toote kogus × osakaal (PRIA kontroll)', () => {
+    const r = buildActivity(fert({ lines: [line({ label: 'AN', unit: 't', ratePerHa: 0.2, quantity: 2, nKgHa: 68, priaRegister: 'VAETIS_REGISTRIST',
+      article: { ...line().article!, name: 'AN', fertilizerRegNo: '16', nPct: 34.4, pPct: null, kPct: 0 } })] }), cls);
+    expect((parts(r)[0].lisaomadused!.vaetamine as any).ained).toEqual([{ aine: 'N', osakaal: 34.4, yhikOsakaal: 'PROTSENT', kogus: 68.8, kogusKokku: 688, yhik: 'KG', yhikKokku: 'KG' }]);
   });
   it('takistused: väetamisviis, suur fosfori kogus ja sellega seotud väljad', () => {
     const l = [line({ unit: 'kg', priaRegister: 'Tahesõnnik sh töödeldult' })];
