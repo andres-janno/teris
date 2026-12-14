@@ -64,7 +64,9 @@ Allikate kirjeldus elab koodis ühes kohas (`src/server/restrictions/sources.ts`
 - `usableAreaHa Float?` — `areaHa − (WATER_PROTECTION ∪ FERTILIZER_PPP_BAN)` (kahe liigi ühend, mitte summa).
 - `restrictionsComputedAt DateTime?` — viimane õnnestunud arvutus; `NULL` = aegunud/arvutamata.
 - `restrictionsError String?`, `restrictionsErrorAt DateTime?` — viimane ebaõnnestumine (tühjendatakse õnnestumisel).
-- `restrictionsStale Boolean @default(true)` — kuju muutus, vajab arvutust.
+- `restrictionsGeomHash String?` — viimati arvutatud kuju + pindala sõrmejälg (sha1). Hooaja kirjet salvestatakse iga põllu salvestusega uuesti (`updatedAt` muutub ka siis, kui kuju ei muutunud); sõrmejälg eristab päris muutust.
+
+Tulemuse veerud kirjutatakse toore `UPDATE`-iga (nagu ilmapunkti seos), et `updatedAt`/`updatedBy` ei muutuks.
 
 **`Field.drainageSystem`** muutub tuletatuks: `true`, kui põllu viimase (suurima aastaga) hooaja `DRAINAGE_AREA.areaHa ≥ 0,1`. Käsitsi muutmine UI-s ja API-s kaob.
 
@@ -82,7 +84,7 @@ Allikate kirjeldus elab koodis ühes kohas (`src/server/restrictions/sources.ts`
 3. Alad: lõikus põlluga (`turf.intersect`), sama liigi tükid liidetakse (`turf.union`), pindala `turf.area`.
 4. Kraavid: loetakse objektid, mis on põllu sees või ≤ 10 m põllu servast (põllu 10 m puhver); `lengthM` = põllu 10 m puhvri sisse jääva joone pikkus.
 5. `usableAreaHa` = hooaja pindala − kahe lahutatava liigi ühendi pindala.
-6. Ühes transaktsioonis: hooaja read kustutatakse ja kirjutatakse uuesti, `restrictionsComputedAt = now`, `restrictionsStale = false`, viga tühjaks.
+6. Ühes transaktsioonis: hooaja read kustutatakse ja kirjutatakse uuesti, `restrictionsComputedAt = now`, `restrictionsGeomHash` uueks, viga tühjaks.
 7. Kui hooaeg on põllu viimane, uuendatakse `Field.drainageSystem`.
 
 **Vead**
@@ -90,11 +92,11 @@ Allikate kirjeldus elab koodis ühes kohas (`src/server/restrictions/sources.ts`
 - Vigane põllu kuju: proovitakse parandada (`turf.cleanCoords`, null-puhver); ebaõnnestumisel viga hooajale.
 
 **Käivitajad**
-- Kuju muutub (käsitsi muutmine, põldude üleslaadimine, PRIA import, hooaja kopeerimine) → `restrictionsStale = true`.
-- Järjekord: iga 2 min käiakse läbi kehtiva (mitte ainult-lugemise) litsentsiga ettevõtted, töödeldakse `restrictionsStale = true` hooajad (vea korral arvestades 1 h pausi).
+- Aegunud hooaeg = `restrictionsComputedAt IS NULL` või `updatedAt > restrictionsComputedAt` (iga kirjutaja: käsitsi muutmine, üleslaadimine, PRIA import, kopeerimine, AI ühendus — ükski ei pea eraldi märkima). Kui sõrmejälg on sama, uuendatakse ainult `restrictionsComputedAt` (päringuid ei tehta).
+- Järjekord: iga 2 min käiakse läbi kehtiva (mitte ainult-lugemise) litsentsiga ettevõtted, töödeldakse aegunud hooajad (vea korral arvestades 1 h pausi).
 - Nädalane uuendus: esmaspäeval Tallinna aja järgi 3–6 märgitakse aegunuks jooksva ja eelmise aasta hooajad, mille `restrictionsComputedAt` on vanem kui 7 päeva.
-- Käsitsi: põllu muutmise aknas „Arvuta uuesti“ (märgib aegunuks ja käivitab kohe).
-- CLI esimeseks täitmiseks: `npm run restrictions -- --tenant <id> [--year <a>] [--all]`.
+- Käsitsi: põllu muutmise aknas „Arvuta uuesti“ (tühjendab arvutuse aja ja vea, arvutab kohe).
+- CLI esimeseks täitmiseks: `npm run tenant -- restrictions:run [<ettevõtte-id>] [--all]` (`--all` = kõik hooajad, mitte ainult aegunud).
 
 Eraldi moodulit litsentsis ei ole (põldude osa).
 
@@ -112,7 +114,7 @@ Eraldi moodulit litsentsis ei ole (põldude osa).
 
 **Põllu muutmise aken** (`FieldEditDialog`), plokk **Piirangud**
 - Tabel liigi kaupa: ha või m (numbrid paremale, `formatQty`), allikas (süsteemi nimi + kood, vööndi laius, veekogu/eesvoolu nimi).
-- „Arvutatud pp.kk.aaaa HH:MM“; vea korral veateade ja viimase õnnestunud arvutuse aeg; aegunud olekus „Arvutamisel…“.
+- „Arvutatud pp.kk.aaaa HH:MM“; vea korral veateade ja viimase õnnestunud arvutuse aeg; arvutamata olekus „Arvutamata — tulemus tekib mõne minuti jooksul“.
 - Nupp „Arvuta uuesti“.
 - Drenaaži väli ainult loetav, vihje: „Tuleb maaparandussüsteemide andmetest automaatselt (viimase hooaja põld, vähemalt 0,1 ha drenaažiga alal).“
 
