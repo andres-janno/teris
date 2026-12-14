@@ -112,6 +112,7 @@ describe('põllud', () => {
     expect(r.soilType).toBe('Leostunud liivsavi');
     expect(r.works[0].entries[0].articles[0]).toMatchObject({ name: 'Ammooniumnitraat', quantity: 150, unit: 'kg' });
     expect(r.works[0].entries[0].articles[0].unitPrice).toBeUndefined();
+    expect(r.restrictions).toEqual({ usableAreaHa: null, computedAt: null, error: null, items: [] });
   });
   it('get_field: finantsjuht näeb hinda', async () => {
     const r = (await call(A.financeKey, 'get_field', { field: '4', year: 2026 })).data;

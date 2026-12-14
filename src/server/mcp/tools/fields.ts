@@ -4,8 +4,10 @@ import { prisma, tenantTransaction } from '../../db.ts';
 import { workTypeDisplayName } from '../../../services/workTypeName.ts';
 import { soilSampleMcpRow } from '../soilSampleRow.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
-import { pickOne, fieldLabel, fmtDate, round2, limitRows, tallinnYear, ToolInputError } from '../format.ts';
+import { pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, tallinnYear, ToolInputError } from '../format.ts';
 import { loadClassifierIndex } from '../../pria/classifiers.ts';
+import { RESTRICTIONS_SELECT, seasonRestrictionsSummary } from '../../restrictions/restrictionsApi.ts';
+import { RESTRICTION_LABEL } from '../../../types/restrictions.ts';
 
 const canWrite = (ctx: McpContext): boolean => !ctx.license.readOnly;
 const year = z.number().int().min(1990).max(2100).optional().describe('Hooaja aasta; vaikimisi jooksev aasta');
@@ -59,7 +61,7 @@ export const fieldTools = [
           ...(a.search ? { field: { OR: [{ name: { contains: a.search, mode: 'insensitive' as const } }, { num: { contains: a.search, mode: 'insensitive' as const } }] } } : {})
         },
         select: {
-          num: true, areaHa: true, eligibleAreaHa: true, workedAreaHa: true, crop: true, priaCropName: true, cropVariety: true, undersowing: true,
+          num: true, areaHa: true, eligibleAreaHa: true, usableAreaHa: true, workedAreaHa: true, crop: true, priaCropName: true, cropVariety: true, undersowing: true,
           status: true, workProgress: true, seedingDate: true, harvestDate: true, targetYieldTonsHa: true, actualYieldTonsHa: true,
           operator: { select: { name: true } },
           field: { select: { num: true, name: true, operator: { select: { name: true } } } }
@@ -74,7 +76,7 @@ export const fieldTools = [
         totalAreaHa: round2(rows.reduce((s, r) => s + r.areaHa, 0)),
         rows: out.rows.map((r) => ({
           field: fieldLabel({ num: r.num ?? r.field.num, name: r.field.name }),
-          areaHa: round2(r.areaHa), eligibleAreaHa: round2(r.eligibleAreaHa), workedAreaHa: round2(r.workedAreaHa),
+          areaHa: round2(r.areaHa), eligibleAreaHa: round2(r.eligibleAreaHa), usableAreaHa: round2(r.usableAreaHa), workedAreaHa: round2(r.workedAreaHa),
           crop: r.crop, priaCrop: r.priaCropName, variety: r.cropVariety, undersowing: r.undersowing,
           operator: r.operator?.name ?? r.field.operator?.name ?? null,
           status: r.status, progressPct: round2(r.workProgress), seeded: fmtDate(r.seedingDate), harvested: fmtDate(r.harvestDate),
@@ -97,6 +99,7 @@ export const fieldTools = [
         where: { id: fs.id },
         include: {
           operator: { select: { name: true } },
+          restrictions: RESTRICTIONS_SELECT.restrictions,
           field: { include: { operator: { select: { name: true } } } },
           cadastralParcels: { orderBy: { id: 'asc' }, include: { cadastralParcel: { select: { cadastralCode: true, name: true } } } },
           fieldWorks: {
@@ -127,6 +130,13 @@ export const fieldTools = [
         status: s.status, progressPct: round2(s.workProgress), seeded: fmtDate(s.seedingDate), harvested: fmtDate(s.harvestDate),
         targetYieldTHa: round2(s.targetYieldTonsHa), actualYieldTHa: round2(s.actualYieldTonsHa),
         priaCode: s.field.fieldCode, soilType: s.field.soilType, drainage: s.field.drainageSystem,
+        restrictions: (() => {
+          const r = seasonRestrictionsSummary(s);
+          return {
+            usableAreaHa: round2(r.usableAreaHa), computedAt: r.computedAt ? fmtDateTime(new Date(r.computedAt)) : null, error: r.error,
+            items: r.items.map((i) => ({ kind: i.kind, label: RESTRICTION_LABEL[i.kind], areaHa: round2(i.areaHa), lengthM: i.lengthM, sources: i.sources }))
+          };
+        })(),
         operator: s.operator?.name ?? s.field.operator?.name ?? null, notes: s.notes ?? s.field.notes,
         cadastralParcels: s.cadastralParcels.map((p) => ({
           // name = katastriüksuse (kinnistu) nimi; owner = maaomanik/rendileandja sellel hooajal. Sama üksus võib korduda eri omanikega.
