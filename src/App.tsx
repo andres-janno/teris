@@ -620,6 +620,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
   // Sõidu põllurea kande link (Tehnika → Sõidud): avab põllutööde vaate selle töö valikuga
   const [worksFocusId, setWorksFocusId] = useState<string | null>(null);
+  const [priaReloadKey, setPriaReloadKey] = useState(0); // PRIA vaatest avatud töö aken suleti → koondvaade värskeks
   const [worksTab, setWorksTab] = useState<WorksTab>('board');
   const [worksReturnToPria, setWorksReturnToPria] = useState(false); // PRIA vaatest avatud töö: sulgemisel tagasi PRIA vaatesse
   const [personalCodeOpen, setPersonalCodeOpen] = useState(false);
@@ -1948,7 +1949,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             onUserChange={onUserChange}
             tab={worksTab}
             onTabChange={(t) => { setWorksTab(t); setWorksReturnToPria(false); }}
-            onOpenWork={(id) => { setWorksTab('board'); setWorksReturnToPria(true); setWorksFocusId(id); }}
+            onOpenWork={(id) => { setWorksReturnToPria(true); setWorksFocusId(id); }}
+            priaReloadKey={priaReloadKey}
             board={
               <FieldWorksBoard
                 year={selectedYear}
@@ -1966,7 +1968,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
                 telemetryEnabled={modules.telemetry}
                 initialWorkId={worksFocusId}
                 onInitialWorkConsumed={clearWorksFocus}
-                onWorkDialogClosed={() => { if (worksReturnToPria) { setWorksReturnToPria(false); setWorksTab('pria'); } }}
+                onWorkDialogClosed={() => { if (worksReturnToPria) { setWorksReturnToPria(false); setPriaReloadKey((k) => k + 1); } }}
                 initialSearch={worksSearch}
                 onInitialSearchConsumed={clearWorksSearch}
               />

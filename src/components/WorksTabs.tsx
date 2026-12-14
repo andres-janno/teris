@@ -8,9 +8,9 @@ const PriaExportView = lazy(() => import('./pria/PriaExportView').then((m) => ({
 
 export type WorksTab = 'board' | 'pria';
 
-// Vahelehe olek on App-is: PRIA vaatest avatud töö aken viib sulgemisel tagasi PRIA vaatesse.
-export function WorksTabs({ board, tab, onTabChange, year, availableYears, onSelectYear, onOpenWork, user, onUserChange }: {
-  board: ReactNode; tab: WorksTab; onTabChange: (t: WorksTab) => void;
+// Tahvel jääb PRIA vahelehel peidetult alles: PRIA vaatest avatud töö aken (tahvli oma) avaneb otse PRIA vaate peal.
+export function WorksTabs({ board, tab, onTabChange, year, availableYears, onSelectYear, onOpenWork, priaReloadKey = 0, user, onUserChange }: {
+  board: ReactNode; tab: WorksTab; onTabChange: (t: WorksTab) => void; priaReloadKey?: number;
   year: number; availableYears: number[]; onSelectYear: (y: number) => void; onOpenWork: (fieldWorkId: string) => void;
   user: AuthUser; onUserChange: (u: AuthUser) => void;
 }) {
@@ -26,11 +26,11 @@ export function WorksTabs({ board, tab, onTabChange, year, availableYears, onSel
         </TabsList>
       </Tabs>
       <div className="flex min-h-0 flex-1 flex-col [&>*]:!h-auto [&>*]:min-h-0 [&>*]:flex-1">
-        {tab === 'board' && board}
+        <div className={tab === 'board' ? 'flex min-h-0 flex-1 flex-col [&>*]:!h-auto [&>*]:min-h-0 [&>*]:flex-1' : 'hidden'}>{board}</div>
         {tab === 'pria' && (
           <Suspense fallback={null}>
             <PriaExportView year={year} availableYears={availableYears} onSelectYear={onSelectYear} user={user} onUserChange={onUserChange}
-              onOpenWork={onOpenWork} />
+              onOpenWork={onOpenWork} reloadKey={priaReloadKey} />
           </Suspense>
         )}
       </div>

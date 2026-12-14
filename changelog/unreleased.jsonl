@@ -1,1 +1,1 @@
-{"commit":"26a6c04","date":"2026-12-14","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA andmete toomisel seotakse ka puudulikud väetamise, külvi, lupjamise ja taimekaitse kanded PRIA kannetega ning väetamise „suure fosfori kogus“ märge täidetakse PRIA-st, kui Terises on see märkimata"}
+{"commit":"79949ef","date":"2026-12-14","type":"IMPROVEMENT","area":"Põllutööd","text":"PRIA vahelehelt avatud töö aken avaneb otse PRIA vaate peal (enam ei vilguta vahepeal tööde tahvlit) ja sulgemisel värskendatakse PRIA koondvaadet"}

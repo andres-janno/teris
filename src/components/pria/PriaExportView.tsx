@@ -21,8 +21,8 @@ const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.messag
 const errDetails = (e: unknown): string[] => (e as { details?: string[] } | null)?.details ?? [];
 const STATUS_ORDER = Object.keys(PRIA_STATUS_META) as PriaEntryStatus[];
 
-export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork, user, onUserChange }: {
-  year: number; availableYears: number[]; onSelectYear: (y: number) => void; onOpenWork: (fieldWorkId: string) => void;
+export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork, reloadKey = 0, user, onUserChange }: {
+  year: number; availableYears: number[]; onSelectYear: (y: number) => void; onOpenWork: (fieldWorkId: string) => void; reloadKey?: number;
   user: AuthUser; onUserChange: (u: AuthUser) => void;
 }) {
   const [access, setAccess] = useState<PriaAccess | null>(null);
@@ -59,6 +59,8 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
   useEffect(() => { void loadAccess(); }, [loadAccess]);
   useEffect(() => () => { reqRef.current++; }, []);
   useEffect(() => { setOverview(null); setSelected(new Set()); setFetchResult(null); setSendResult(null); setActionError(null); void loadOverview(); }, [loadOverview]);
+  // Töö aken suleti (kanne võis muutuda): koondvaade värskeks, valik ja tulemused jäävad
+  useEffect(() => { if (reloadKey) void loadOverview(); }, [reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const connected = access?.state === 'OK' || access?.state === 'VIEW_ONLY';
   const canSend = access?.state === 'OK' && overview?.fetchedAt != null && busy === null;
