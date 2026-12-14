@@ -2,6 +2,7 @@ import { UNDETERMINED_CROP_COLOR } from '../lib/dataColors';
 import type { Polygon, MultiPolygon } from 'geojson';
 import type { FieldFeature, FieldCollection } from './field';
 import type { FieldCadastralLink } from './cadastre';
+import type { SeasonRestrictions } from './restrictions';
 import type { Undersowing } from '../services/priaCropName';
 
 /**
@@ -34,6 +35,7 @@ export interface FieldYearlyRecord {
   perimeterM?: number | null;   // Ümbermõõt meetrites
   notes?: string | null;        // Hooaja märkmed (väetised, taimekaitse, PRIA toetuskood)
   cadastralParcels?: FieldCadastralLink[]; // Selle konkreetse hooaja koosseisu kuuluvad katastriüksused
+  restrictions?: SeasonRestrictions; // põllupiirangud ja kasutatav pindala (serverist; ainult lugemiseks)
   geometry?: Polygon | MultiPolygon; // Selle konkreetse hooaja/aasta põllupiirid
 }
 
@@ -112,6 +114,7 @@ export function getFieldFeatureForYear(field: MasterField, selectedYear: number)
       crop: yearRecord.crop,
       cropColor: yearRecord.cropColor,
       year: yearRecord.year,
+      restrictions: yearRecord.restrictions,
       workedAreaHa: yearRecord.workedAreaHa || 0,
       workProgress: yearRecord.workProgress || 0,
       status: (yearRecord.status as any) || 'not_started',

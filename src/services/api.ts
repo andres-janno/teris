@@ -1,5 +1,6 @@
 // src/services/api.ts
 import type { MasterField } from '../types/fieldRegister';
+import type { SeasonRestrictionsDetail } from '../types/restrictions';
 import type { FarmingSeason } from '../types/season';
 import type { YearReplacementPlan } from './fieldYearReplace';
 import type { Vehicle, Implement, TelemetryDevice, ImplementAssignment, DeviceAssignment, DeviceAssignmentInput, Trip, TripTrack, TripImportStatus, TripFilter, TripGap } from '../types/fleet';
@@ -390,6 +391,18 @@ export const api = {
   async getWeatherSeason(fieldSeasonId: number): Promise<WeatherSeasonReport> {
     const res = await apiFetch(`/api/weather/season/${fieldSeasonId}`);
     if (!res.ok) throw new Error(await errorMessage(res, 'Ilmakokkuvõte pole saadaval'));
+    return res.json();
+  },
+
+  async getSeasonRestrictions(fieldSeasonId: number): Promise<SeasonRestrictionsDetail> {
+    const res = await apiFetch(`/api/field-seasons/${fieldSeasonId}/restrictions`);
+    if (!res.ok) throw new Error(await errorMessage(res, 'Piirangud pole saadaval'));
+    return res.json();
+  },
+
+  async recomputeSeasonRestrictions(fieldSeasonId: number): Promise<SeasonRestrictionsDetail> {
+    const res = await apiFetch(`/api/field-seasons/${fieldSeasonId}/restrictions/recompute`, { method: 'POST' });
+    if (!res.ok) throw new Error(await errorMessage(res, 'Ümberarvutus ebaõnnestus'));
     return res.json();
   },
 

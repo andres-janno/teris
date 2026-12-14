@@ -47,3 +47,9 @@ export interface SeasonRestrictions {
   errorAt: string | null;    // ISO
   items: RestrictionItem[];
 }
+
+/** Ühe hooaja piirangud koos põllu sisse jäävate tükkidega (põllu muutmise aken, kaardi viirutus). */
+export interface SeasonRestrictionsDetail {
+  summary: SeasonRestrictions;
+  geometries: { kind: RestrictionKind; geometry: import('geojson').Geometry }[];
+}

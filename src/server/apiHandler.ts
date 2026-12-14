@@ -16,6 +16,7 @@ import { handleStock } from './stockApi.ts';
 import { handleHarvestLots } from './harvestLotApi.ts';
 import { handleTrips } from './tripsApi.ts';
 import { handleWeather } from './weather/weatherApi.ts';
+import { handleRestrictions, seasonRestrictionsSummary, RESTRICTIONS_SELECT } from './restrictions/restrictionsApi.ts';
 import { handleAttachments } from './attachmentsApi.ts';
 import { handlePriaApi } from './pria/priaApi.ts';
 import { resourceCostIn, resourceCostOut } from './entryArticles.ts';
@@ -340,7 +341,6 @@ async function saveMasterFieldItem(item: any, db: TxClient) {
       name: item.name,
       cadastralCode: item.cadastralCode ?? null,
       soilType: item.soilType ?? null,
-      drainageSystem: Boolean(item.drainageSystem),
       notes: item.notes ?? null
     };
     const upsertedField = existingField
@@ -482,6 +482,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
     if (await handleHarvestLots(req, res, pathname, method, url)) return;
     if (await handleTrips(req, res, pathname, method, url)) return;
     if (await handleWeather(req, res, pathname, method, url)) return;
+    if (await handleRestrictions(req, res, pathname, method)) return;
     if (await handleAttachments(req, res, pathname, method, url)) return;
     if (await handlePriaApi(req, res, pathname, method, url)) return;
 
@@ -596,6 +597,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
             include: {
               _count: { select: { fieldWorks: true } },
               operator: { select: { name: true } },
+              restrictions: RESTRICTIONS_SELECT.restrictions,
               cadastralParcels: { include: { cadastralParcel: true }, orderBy: { id: 'asc' } }
             }
           },
@@ -653,6 +655,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
           boundaryPointsCount: fs.boundaryPointsCount,
           perimeterM: fs.perimeterM,
           notes: fs.notes,
+          restrictions: seasonRestrictionsSummary(fs),
           geometry: fs.geometry
         }))
       }));

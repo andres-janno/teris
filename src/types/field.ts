@@ -1,5 +1,6 @@
 // src/types/field.ts
 import type { Feature, Polygon, MultiPolygon } from 'geojson';
+import type { SeasonRestrictions } from './restrictions';
 
 /**
  * Põllu püsivad ja muutumatud põhiandmed
@@ -42,6 +43,7 @@ export interface FieldProperties extends BaseFieldProperties {
   workedAreaHa?: number;      // Haritud pindala (arvutatud telemeetria järgi)
   workProgress?: number;      // 0 - 100%
   status?: 'not_started' | 'in_progress' | 'completed';
+  restrictions?: SeasonRestrictions; // põllupiirangud (hooaja kokkuvõte)
 }
 
 export type FieldFeature = Feature<Polygon | MultiPolygon, FieldProperties>;
