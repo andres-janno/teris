@@ -487,7 +487,8 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       orderBy: [{ category: { sortOrder: 'asc' } }, { name: 'asc' }],
       include: {
         _count: { select: { entryLines: true } }, category: { select: { id: true, name: true, group: true, systemKind: true } },
-        priaPlantProtection: { select: { name: true, regNo: true, activeInRegister: true } }, priaFertilizer: { select: { name: true, regNo: true, activeInRegister: true } }
+        priaPlantProtection: { select: { name: true, regNo: true, activeInRegister: true } }, priaFertilizer: { select: { name: true, regNo: true, activeInRegister: true } },
+        cropVariety: { select: { priaVariety: { select: { srid: true } } } }
       }
     });
     const year = int(url.searchParams.get('year'));
@@ -511,11 +512,12 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
     }
     json(
       res,
-      rows.map(({ _count, createdAt, updatedAt, priaPlantProtection, priaFertilizer, ...m }) => ({
+      rows.map(({ _count, createdAt, updatedAt, priaPlantProtection, priaFertilizer, cropVariety, ...m }) => ({
         ...m,
         priaRegistryName: priaPlantProtection?.name ?? priaFertilizer?.name ?? null,
         priaRegNo: priaPlantProtection?.regNo ?? priaFertilizer?.regNo ?? null,
         priaRegistryActive: priaPlantProtection?.activeInRegister ?? priaFertilizer?.activeInRegister ?? null,
+        priaVarietySrid: cropVariety?.priaVariety?.srid ?? null,
         // teenuse hinda näeb ainult finantsõigusega
         price: m.price === null ? null : (finance ? Number(m.price) : null),
         // valitud hooaja korral kannete arv selle hooaja kohta, muidu kõik kanded

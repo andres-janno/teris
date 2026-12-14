@@ -20,13 +20,15 @@ import { HarvestLotsPanel } from './HarvestLotsPanel';
 import { WarehousesPanel } from './WarehousesPanel';
 
 import { formatQty } from '../services/units';
-import { Badge, Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, PageHeader } from './ui';
+import { articlePriaMatch, ARTICLE_PRIA_STATE_LABEL, type ArticlePriaState } from '../services/articlePria';
+import { Badge, type BadgeTone, Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, PageHeader } from './ui';
 import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellBadgeClass, overuseClass, stockQtyClass } from './ui/variants';
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
 
 const fmtQty = formatQty;
 const fmtEur = (n: number) => n.toLocaleString('et-EE', { style: 'currency', currency: 'EUR' });
 const hasQty = (m: Article) => !!(m.plannedQty || m.usedQty);
+const PRIA_TONE: Record<ArticlePriaState, BadgeTone> = { linked: 'success', inactive: 'warning', notNeeded: 'neutral', missing: 'danger' };
 const diffQty = (m: Article) => Math.round(((m.plannedQty ?? 0) - (m.usedQty ?? 0)) * 100) / 100;
 
 interface ArticlesViewProps {
@@ -51,6 +53,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
   const [categoryId, setCategoryId] = useState('');
   const [showCategories, setShowCategories] = useState(false);
   const [showPriaMatch, setShowPriaMatch] = useState(false);
+  const [priaState, setPriaState] = useState<ArticlePriaState | ''>(''); // PRIA vaste filter
   const reloadCategories = useCallback(() => {
     api.getArticleCategories().then(setCategories).catch((err) => alertDialog(errorText(err)));
   }, []);
@@ -102,9 +105,10 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
     return articles
       .filter((m) => group === 'all' || m.category.group === group)
       .filter((m) => !categoryId || m.categoryId === categoryId)
+      .filter((m) => !priaState || articlePriaMatch(m)?.state === priaState)
       .filter((m) => !q || m.name.toLowerCase().includes(q) || (m.manufacturer ?? '').toLowerCase().includes(q) || (m.composition ?? '').toLowerCase().includes(q) || (m.notes ?? '').toLowerCase().includes(q) || (m.priaKind ?? '').toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, 'et'));
-  }, [articles, group, categoryId, search]);
+  }, [articles, group, categoryId, search, priaState]);
 
   const totalStockValue = useMemo(() => {
     const sum = filtered.reduce((acc, m) => acc + (isGoods(m.category.group) ? (m.stockValue ?? 0) : 0), 0);
@@ -123,11 +127,12 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
   };
 
   const exportCsv = () => {
-    const headers = ['ID', 'Kategooria', 'Täpsustus', 'Nimetus', 'Tootja', 'Ühik', 'Laoseis', ...(canManageFinance ? ['Laoväärtus'] : []), 'Planeeritud', 'Kasutatud', 'Ala/ülekulu', 'Aktiivne', 'Kandeid', 'Märkus'];
+    const headers = ['ID', 'Kategooria', 'Täpsustus', 'PRIA vaste', 'Nimetus', 'Tootja', 'Ühik', 'Laoseis', ...(canManageFinance ? ['Laoväärtus'] : []), 'Planeeritud', 'Kasutatud', 'Ala/ülekulu', 'Aktiivne', 'Kandeid', 'Märkus'];
     const rows = filtered.map((m) => [
       `"${m.id}"`,
       `"${m.category.name}"`,
       `"${refinement(m)}"`,
+      `"${articlePriaMatch(m)?.label ?? ''}"`,
       `"${m.name}"`,
       `"${m.manufacturer ?? ''}"`,
       `"${m.unit}"`,
@@ -239,6 +244,10 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                 <FilterSelect ariaLabel="Kategooria" value={categoryId} onChange={setCategoryId}
                   options={[{ value: '', label: 'Kõik kategooriad' }, ...categories.filter((c) => group === 'all' || c.group === group).map((c) => ({ value: c.id, label: c.name }))]} />
               </FilterClear>
+              <FilterClear active={!!priaState} onClear={() => setPriaState('')}>
+                <FilterSelect ariaLabel="PRIA vaste" value={priaState} onChange={(v) => setPriaState(v as ArticlePriaState | '')}
+                  options={[{ value: '', label: 'Kõik PRIA vasted' }, ...(Object.keys(ARTICLE_PRIA_STATE_LABEL) as ArticlePriaState[]).map((s) => ({ value: s, label: ARTICLE_PRIA_STATE_LABEL[s] }))]} />
+              </FilterClear>
             </div>
 
             <Table scroll="fill" bordered className="[&>tfoot>tr>td]:border-t">
@@ -247,6 +256,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                   <TableHead actions pin="start"><span className="sr-only">Muuda</span></TableHead>
                   <TableHead>Kategooria</TableHead>
                   <TableHead title="Terade kultuur, väetise ja taimekaitsevahendi täpsustus (PRIA)">Täpsustus</TableHead>
+                  <TableHead title="PRIA registri vaste: registrinumber (väetis, taimekaitsevahend) või Eesti sordiregistri sort (seeme)">PRIA</TableHead>
                   <TableHead>Nimetus</TableHead>
                   <TableHead>Tootja</TableHead>
                   <TableHead>Ühik</TableHead>
@@ -263,7 +273,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
               </TableHeader>
               <TableBody>
                 {!loading && filtered.length === 0 && (
-                  <TableEmpty colSpan={canManageFinance ? 15 : 12}>
+                  <TableEmpty colSpan={canManageFinance ? 16 : 13}>
                     {articles.length === 0
                       ? 'Artikleid pole. Lisa seemned, väetised, taimekaitsevahendid ja teenused.'
                       : 'Otsingule vastavaid artikleid ei leitud.'}
@@ -278,6 +288,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                     </TableCell>
                     <TableCell wrap>{m.category.name}</TableCell>
                     <TableCell wrap>{refinement(m)}</TableCell>
+                    <TableCell>{(() => { const p = articlePriaMatch(m); return p ? <Badge tone={PRIA_TONE[p.state]} title={p.title}>{p.label}</Badge> : null; })()}</TableCell>
                     <TableCell wrap title={m.notes ?? undefined}>
                       <span>{m.name}</span>
                       {m.isDefaultService && <Badge className={cellBadgeClass} title="Tööaja kategooria vaikimisi teenus">vaikimisi</Badge>}
@@ -318,7 +329,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                 <TableFooter sticky>
                   <TableRow>
                     <TableCell actions pin="start" className="z-3!" />
-                    <TableCell colSpan={7}><strong>Kokku</strong></TableCell>
+                    <TableCell colSpan={8}><strong>Kokku</strong></TableCell>
                     <TableCell numeric><strong>{fmtEur(totalStockValue)}</strong></TableCell>
                     <TableCell colSpan={5} />
                     <TableCell actions className="z-3!" />

@@ -88,6 +88,7 @@ export interface Article {
   priaRegistryName?: string | null; // registri kirje nimi (ainult väljundis)
   priaRegNo?: string | null; // registri number (ainult väljundis)
   priaRegistryActive?: boolean | null; // kas registri kirje on registris alles (ainult väljundis)
+  priaVarietySrid?: number | null; // seemne sordi Eesti sordiregistri ID (ainult väljundis)
   nPct?: number | null; // N, P, K sisaldus %
   pPct?: number | null;
   kPct?: number | null;
