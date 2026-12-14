@@ -8,7 +8,8 @@ export type PriaRepresented = {
 };
 
 export type PriaFieldDto = {
-  aasta: number; andmevahetuseId: string; geom: GeoJSON.Geometry | GeoJSON.Feature; // päris PRIA: Feature L-EST97-s massiivXyId: string | null;
+  aasta: number; andmevahetuseId: string; massiivXyId: string | null;
+  geom: GeoJSON.Geometry | GeoJSON.Feature; // päris PRIA: Feature L-EST97-s, mock: paljas geomeetria
   poldNr: string; poldPindala: number; pollukultuur: string | null; muutmisAeg?: number;
 };
 
