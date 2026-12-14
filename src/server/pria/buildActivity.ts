@@ -31,7 +31,7 @@ export type BuildResult = { parts: PriaPayload[] } | { blockers: Blocker[] };
 
 export const SOWING_VARIETIES_KEY = 'sordid';
 /** Lisaomaduste ümbris — PRIA kuju kinnitatakse ee-testis; muuda ainult siin. */
-export const wrapExtras = (type: keyof PriaExtras, items: Record<string, unknown>[]): PriaExtras => ({ [type]: items });
+export const wrapExtras = (type: keyof PriaExtras, item: Record<string, unknown>): PriaExtras => ({ [type]: item });
 
 const MAX_NOTES = 1500;
 const MAX_NAME = 256;
@@ -43,7 +43,7 @@ const fmtNum = (n: number) => String(r2(n)).replace('.', ',');
 const UNIT: Record<string, [string, string]> = { kg: ['KG_HA', 'KG'], l: ['LIITER_HA', 'LIITER'], t: ['TONN_HA', 'TONN'], g: ['G_HA', 'G'], tk: ['TK_HA', 'TK'] };
 const ALLOWED: Record<string, string[]> = { tkv: ['g', 'kg', 'l'], fert: ['kg', 'l', 't'], seed: ['kg', 't', 'tk'] };
 const OBS_UNIT: Record<string, string> = { TAIMEHAIGUSED: 'PROTSENT_LEHEPINNAST', KAHJURID: 'TK_TAIME_KOHTA', UMBROHUD: 'TAIME_RUUT_MEETER' };
-const OBS_FIELD: Record<string, [string, string]> = { TAIMEHAIGUSED: ['taimeHaigus', 'SEIRE_TAIMEHAIGUSED'], KAHJURID: ['kahjur', 'SEIRE_KAHJURID'], UMBROHUD: ['umbroht', 'SEIRE_UMBROHUD'], SUNDMUSED: ['syndmus', 'SEIRE_SYNDMUSED'] };
+const OBS_FIELD: Record<string, [string, string]> = { TAIMEHAIGUSED: ['taimehaigus', 'SEIRE_TAIMEHAIGUSED'], KAHJURID: ['kahjur', 'SEIRE_KAHJURID'], UMBROHUD: ['umbroht', 'SEIRE_UMBROHUD'], SUNDMUSED: ['syndmus', 'SEIRE_SYNDMUSED'] };
 
 export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildResult {
   const { entry, season } = input;
@@ -109,11 +109,11 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
         const u = units(l, ALLOWED.tkv);
         return m && u ? { ...m, tooteNimi: productName(l), ...amounts(l), ...u } : null;
       });
-      extrasList = [wrapExtras('taimekaitsevahendiKasutamine', [{
+      extrasList = [wrapExtras('taimekaitsevahendiKasutamine', {
         ...(entry.priaGrowthStage ? { kasvufaas: cls.code('KASVUFAAS', entry.priaGrowthStage) ?? entry.priaGrowthStage } : {}),
         teostaja: (entry.workerName ?? input.tenantName).slice(0, MAX_NAME),
         materjalid: mats.filter(Boolean) as Record<string, unknown>[]
-      }])];
+      })];
       break;
     }
     case PRIA_ACTIVITY.FERTILIZING: {
@@ -127,12 +127,12 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
         const u = units(l, ALLOWED.fert);
         const ained = ([['N', l.nKgHa], ['P', l.pKgHa], ['K', l.kKgHa]] as const).filter(([, v]) => v != null && v > 0)
           .map(([aine, v]) => ({ aine, kogus: r2(v!), kogusKokku: r2(v! * area), yhik: 'KG', yhikKokku: 'KG' }));
-        return wrapExtras('vaetamine', [{
+        return wrapExtras('vaetamine', {
           vaetamisviis: viis, suurFosforiKogus: entry.priaHighPhosphorus ?? false,
           ...(entry.priaHighPhosphorus ? { fosforiSisaldus: entry.priaPhosphorusContent, mullaprooviAasta: entry.priaSoilSampleYear } : {}),
           ...(ained.length ? { ained } : {}),
           materjalid: m && u ? [{ ...m, tooteNimi: productName(l), ...amounts(l), ...u }] : []
-        }]);
+        });
       });
       break;
     }
@@ -142,7 +142,7 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
         const m = material(l, 'LUPJAMISE_MATERJAL', 'LUBIVAETIS', l.article?.fertilizerRegNo ?? null, null);
         if (!['kg', 't'].includes(l.unit)) block(`${l.article?.name ?? l.label}: ühik „${l.unit}“ ei sobi PRIA-sse (lubatud kg, t)`, 'ARTICLE', l.articleId ?? undefined);
         const factor = l.unit === 'kg' ? 0.001 : 1;
-        return wrapExtras('lupjamine', [{ materjalid: m ? [{ ...m, tooteNimi: productName(l), ...amounts(l, factor), yhik: 'TONN_HA', yhikKokku: 'TONN' }] : [] }]);
+        return wrapExtras('lupjamine', { materjalid: m ? [{ ...m, tooteNimi: productName(l), ...amounts(l, factor), yhik: 'TONN_HA', yhikKokku: 'TONN' }] : [] });
       });
       break;
     }
@@ -164,10 +164,10 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
           sordiRegister: reg, ...(reg === 'SORT_EST' && l.article?.variety?.srid ? { klfSortId: l.article.variety.srid } : {}),
           sordiNimi: (l.article?.variety?.name ?? name).slice(0, MAX_NAME), seemneSertifikaat: cert,
           puhis: !!l.priaTreated, umberkulv: !!l.priaResown, allakulv: !!l.priaUndersown, vahekultuur: !!l.priaCatchCrop,
-          kogus: Math.round(a.kogus), kogusKokku: Math.round(a.kogusKokku), yhik: u.yhik, kogusKokkuYhik: u.yhikKokku
+          kogus: Math.round(a.kogus), kogusKokku: Math.round(a.kogusKokku), yhik: u.yhik, yhikKokku: u.yhikKokku
         };
       });
-      extrasList = [wrapExtras('kulvamine', [{ [SOWING_VARIETIES_KEY]: sordid.filter(Boolean) }])];
+      extrasList = [wrapExtras('kulvamine', { [SOWING_VARIETIES_KEY]: sordid.filter(Boolean) })];
       break;
     }
     case PRIA_ACTIVITY.HARVEST: {
@@ -175,13 +175,13 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
       if (!h) { block('Saagi kogus puudub'); break; }
       const cropRaw = h.priaSpec?.trim() || h.priaRegister?.trim() || null;
       const kultuuriTyyp = cls.code('KULTUURI_TYYP', cropRaw);
-      const saagityyp = cls.code('SAAGI_TYYP', h.priaKind);
+      const saagiTyyp = cls.code('SAAGI_TYYP', h.priaKind);
       if (!kultuuriTyyp) block(cropRaw ? `Kultuuri tüüp „${cls.label(cropRaw)}“ puudub PRIA nimekirjast` : 'Kultuuri tüüp puudub');
       if (!(h.quantity > 0)) block('Saagi kogus puudub (kanne peab sisaldama koguse > 0)');
       if (!['kg', 't'].includes(h.unit)) block('Saagi ühik peab olema kg või t');
-      if (!saagityyp) block(h.priaKind ? `Saagi tüüp „${cls.label(h.priaKind)}“ puudub PRIA nimekirjast` : 'Saagi tüüp puudub');
+      if (!saagiTyyp) block(h.priaKind ? `Saagi tüüp „${cls.label(h.priaKind)}“ puudub PRIA nimekirjast` : 'Saagi tüüp puudub');
       const factor = h.unit === 'kg' ? 0.001 : 1;
-      extrasList = [wrapExtras('saagikoristus', [{ kultuuriTyyp, saagityyp, ...amounts({ ...h, ratePerHa: null }, factor), yhik: 'TONN_HA', yhikKokku: 'TONN' }])];
+      extrasList = [wrapExtras('saagikoristus', { kultuuriTyyp, saagiTyyp, ...amounts({ ...h, ratePerHa: null }, factor), yhik: 'TONN_HA', yhikKokku: 'TONN' })];
       break;
     }
     case PRIA_ACTIVITY.MONITORING: {
@@ -195,13 +195,13 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
         if (!code) { block(`${l.label}: puudub PRIA klassifikaatorist`); return null; }
         return { seireLiik: liik, [field]: code, ...(OBS_UNIT[liik] ? { esinemine: Math.round(l.quantity), yhik: OBS_UNIT[liik] } : {}) };
       });
-      extrasList = [wrapExtras('seire', [{ tulemid: tulemid.filter(Boolean) }])];
+      extrasList = [wrapExtras('seire', { tulemid: tulemid.filter(Boolean) })];
       break;
     }
     case 'Mullaproovi võtmine': {
       const labor = cls.code('LABOR', entry.method);
       if (!labor) block(PRIA_ENTRY_MSG.lab);
-      extrasList = [wrapExtras('mullaprooviVotmine', [{ labor, tooTeostaja: (entry.workerName ?? input.tenantName).slice(0, MAX_NAME) }])];
+      extrasList = [wrapExtras('mullaprooviVotmine', { labor, tooTeostaja: (entry.workerName ?? input.tenantName).slice(0, MAX_NAME) })];
       break;
     }
   }

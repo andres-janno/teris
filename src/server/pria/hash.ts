@@ -8,8 +8,8 @@ const TOP = ['poldAndmevahetuseId', 'tegevus', 'pindala', 'algus', 'lopp', 'mark
 export const SENT_KEYS = new Set<string>([
   'kasvufaas', 'teostaja', 'materjalid', 'materjal', 'klfId', 'tooteNimi', 'kogus', 'kogusKokku', 'yhik', 'yhikKokku',
   'vaetamisviis', 'suurFosforiKogus', 'fosforiSisaldus', 'mullaprooviAasta', 'ained', 'aine',
-  SOWING_VARIETIES_KEY, 'sordiRegister', 'klfSortId', 'sordiNimi', 'seemneSertifikaat', 'puhis', 'umberkulv', 'allakulv', 'vahekultuur', 'kogusKokkuYhik',
-  'kultuuriTyyp', 'saagityyp', 'tulemid', 'seireLiik', 'umbroht', 'kahjur', 'taimeHaigus', 'syndmus', 'esinemine', 'labor', 'tooTeostaja',
+  SOWING_VARIETIES_KEY, 'sordiRegister', 'klfSortId', 'sordiNimi', 'seemneSertifikaat', 'puhis', 'umberkulv', 'allakulv', 'vahekultuur',
+  'kultuuriTyyp', 'saagiTyyp', 'tulemid', 'seireLiik', 'umbroht', 'kahjur', 'taimehaigus', 'syndmus', 'esinemine', 'labor', 'tooTeostaja',
   'vaetamine', 'lupjamine', 'kulvamine', 'saagikoristus', 'seire', 'taimekaitsevahendiKasutamine', 'mullaprooviVotmine'
 ]);
 

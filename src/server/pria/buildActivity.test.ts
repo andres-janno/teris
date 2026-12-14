@@ -56,12 +56,12 @@ describe('buildActivity — taimekaitse', () => {
   const tkv = (over: Partial<BuildInput> = {}) => base({ activityName: 'Taimekaitsevahendi kasutamine', entry: { ...base().entry, workerName: 'Jaan Tamm', priaGrowthStage: 'BBCH_31' }, ...over });
   it('registritoode: TKV_REGISTRIST + klfId, ühikud, teostaja', () => {
     const [p] = parts(buildActivity(tkv({ lines: [line({ article: { ...line().article!, plantProtectionRegNo: '792' } })] }), cls));
-    expect(p.lisaomadused).toEqual({ taimekaitsevahendiKasutamine: [{ kasvufaas: 'BBCH_31', teostaja: 'Jaan Tamm', materjalid: [
-      { materjal: 'TKV_REGISTRIST', klfId: '792', tooteNimi: 'Toode', kogus: 2, kogusKokku: 20, yhik: 'LIITER_HA', yhikKokku: 'LIITER' }] }] });
+    expect(p.lisaomadused).toEqual({ taimekaitsevahendiKasutamine: { kasvufaas: 'BBCH_31', teostaja: 'Jaan Tamm', materjalid: [
+      { materjal: 'TKV_REGISTRIST', klfId: '792', tooteNimi: 'Toode', kogus: 2, kogusKokku: 20, yhik: 'LIITER_HA', yhikKokku: 'LIITER' }] } });
   });
   it('registriväline → TKV_MUU vaba nimega; teostajata → ettevõtte nimi', () => {
     const r = buildActivity(tkv({ entry: { ...tkv().entry, workerName: null }, lines: [line({ label: 'Kodune segu', article: { ...line().article!, name: 'Kodune segu', offRegister: true } })] }), cls);
-    const m = (parts(r)[0].lisaomadused!.taimekaitsevahendiKasutamine![0] as any);
+    const m = (parts(r)[0].lisaomadused!.taimekaitsevahendiKasutamine! as any);
     expect([m.teostaja, m.materjalid[0].materjal, m.materjalid[0].tooteNimi, m.materjalid[0].klfId]).toEqual(['Talu OÜ', 'TKV_MUU', 'Kodune segu', undefined]);
   });
   it('takistused: registrinumber puudub; kasvufaas alates 2027; ühik ei sobi', () => {
@@ -72,7 +72,7 @@ describe('buildActivity — taimekaitse', () => {
   });
   it('kogus ha kohta arvutatakse, kui ratePerHa puudub', () => {
     const [p] = parts(buildActivity(tkv({ entry: { ...tkv().entry, areaHa: 8 }, lines: [line({ ratePerHa: null, quantity: 20, article: { ...line().article!, plantProtectionRegNo: '792' } })] }), cls));
-    expect((p.lisaomadused!.taimekaitsevahendiKasutamine![0] as any).materjalid[0].kogus).toBe(2.5);
+    expect((p.lisaomadused!.taimekaitsevahendiKasutamine! as any).materjalid[0].kogus).toBe(2.5);
   });
 });
 
@@ -95,10 +95,10 @@ describe('buildActivity — väetamine ja lupjamine', () => {
     ] }), cls);
     const ps = parts(r);
     expect(ps).toHaveLength(2);
-    expect(ps[0].lisaomadused).toEqual({ vaetamine: [{ vaetamisviis: 'PINDLAOTAMINE', suurFosforiKogus: false,
+    expect(ps[0].lisaomadused).toEqual({ vaetamine: { vaetamisviis: 'PINDLAOTAMINE', suurFosforiKogus: false,
       ained: [{ aine: 'N', kogus: 68, kogusKokku: 680, yhik: 'KG', yhikKokku: 'KG' }],
-      materjalid: [{ materjal: 'VAETIS_REGISTRIST', klfId: '16', tooteNimi: 'AN', kogus: 200, kogusKokku: 2000, yhik: 'KG_HA', yhikKokku: 'KG' }] }] });
-    expect((ps[1].lisaomadused!.vaetamine![0] as any).materjalid[0]).toEqual({ materjal: 'VEDELSONNIK', tooteNimi: 'Läga', kogus: 30, kogusKokku: 300, yhik: 'TONN_HA', yhikKokku: 'TONN' });
+      materjalid: [{ materjal: 'VAETIS_REGISTRIST', klfId: '16', tooteNimi: 'AN', kogus: 200, kogusKokku: 2000, yhik: 'KG_HA', yhikKokku: 'KG' }] } });
+    expect((ps[1].lisaomadused!.vaetamine! as any).materjalid[0]).toEqual({ materjal: 'VEDELSONNIK', tooteNimi: 'Läga', kogus: 30, kogusKokku: 300, yhik: 'TONN_HA', yhikKokku: 'TONN' });
   });
   it('takistused: väetamisviis, suur fosfori kogus ja sellega seotud väljad', () => {
     const l = [line({ unit: 'kg', priaRegister: 'Tahesõnnik sh töödeldult' })];
@@ -109,7 +109,7 @@ describe('buildActivity — väetamine ja lupjamine', () => {
   });
   it('lupjamine: kg teisendatakse tonnideks, materjal LUBIVAETIS registrist', () => {
     const [p] = parts(buildActivity(base({ activityName: 'Lupjamine', lines: [line({ unit: 'kg', ratePerHa: 3000, quantity: 30000, priaRegister: 'Lubiväetis registrist', article: { ...line().article!, name: 'Dolokivi', fertilizerRegNo: '2001' } })] }), cls));
-    expect(p.lisaomadused).toEqual({ lupjamine: [{ materjalid: [{ materjal: 'LUBIVAETIS', klfId: '2001', tooteNimi: 'Dolokivi', kogus: 3, kogusKokku: 30, yhik: 'TONN_HA', yhikKokku: 'TONN' }] }] });
+    expect(p.lisaomadused).toEqual({ lupjamine: { materjalid: [{ materjal: 'LUBIVAETIS', klfId: '2001', tooteNimi: 'Dolokivi', kogus: 3, kogusKokku: 30, yhik: 'TONN_HA', yhikKokku: 'TONN' }] } });
   });
   it('materjalideta väetamine on takistus', () => {
     expect(blockers(buildActivity(fert(), cls))).toEqual(['Kandel pole ühtegi materjali']);
@@ -120,8 +120,8 @@ describe('buildActivity — külv, koristus, seire, mullaproov', () => {
   it('külv: sordiregistri sort, sertifikaat, täisarvuline kogus', () => {
     const [p] = parts(buildActivity(base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', ratePerHa: 180.4, quantity: 1804, priaRegister: 'Eesti sordiregister', priaSeedCertificate: 'C1', priaTreated: true,
       article: { ...line().article!, name: 'Rukis Sangaste', variety: { name: 'Sangaste', srid: 412 } } })] }), cls));
-    expect(p.lisaomadused).toEqual({ kulvamine: [{ sordid: [{ sordiRegister: 'SORT_EST', klfSortId: 412, sordiNimi: 'Sangaste', seemneSertifikaat: 'C1',
-      puhis: true, umberkulv: false, allakulv: false, vahekultuur: false, kogus: 180, kogusKokku: 1804, yhik: 'KG_HA', kogusKokkuYhik: 'KG' }] }] });
+    expect(p.lisaomadused).toEqual({ kulvamine: { sordid: [{ sordiRegister: 'SORT_EST', klfSortId: 412, sordiNimi: 'Sangaste', seemneSertifikaat: 'C1',
+      puhis: true, umberkulv: false, allakulv: false, vahekultuur: false, kogus: 180, kogusKokku: 1804, yhik: 'KG_HA', yhikKokku: 'KG' }] } });
   });
   it('külv: ümberkülv ja sertifikaadita sort on takistused', () => {
     expect(blockers(buildActivity(base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', priaRegister: 'Muu', priaResown: true })] }), cls)))
@@ -129,16 +129,16 @@ describe('buildActivity — külv, koristus, seire, mullaproov', () => {
   });
   it('saagikoristus', () => {
     const [p] = parts(buildActivity(base({ activityName: 'Saagikoristus', lines: [line({ kind: 'HARVEST', label: 'Saak', unit: 't', ratePerHa: null, quantity: 55, priaRegister: 'Põhikultuur', priaKind: 'Terad', article: null })] }), cls));
-    expect(p.lisaomadused).toEqual({ saagikoristus: [{ kultuuriTyyp: 'POHIKULTUUR', saagityyp: 'TERAD', kogus: 5.5, kogusKokku: 55, yhik: 'TONN_HA', yhikKokku: 'TONN' }] });
+    expect(p.lisaomadused).toEqual({ saagikoristus: { kultuuriTyyp: 'POHIKULTUUR', saagiTyyp: 'TERAD', kogus: 5.5, kogusKokku: 55, yhik: 'TONN_HA', yhikKokku: 'TONN' } });
   });
   it('seire: umbrohu leid', () => {
     const [p] = parts(buildActivity(base({ activityName: 'Seire', lines: [line({ kind: 'OBSERVATION', label: 'Rukkilill', unit: 'taime/m2', quantity: 12, priaRegister: 'Umbrohud', article: null })] }), cls));
-    expect(p.lisaomadused).toEqual({ seire: [{ tulemid: [{ seireLiik: 'UMBROHUD', umbroht: 'RUKKILILL', esinemine: 12, yhik: 'TAIME_RUUT_MEETER' }] }] });
+    expect(p.lisaomadused).toEqual({ seire: { tulemid: [{ seireLiik: 'UMBROHUD', umbroht: 'RUKKILILL', esinemine: 12, yhik: 'TAIME_RUUT_MEETER' }] } });
   });
   it('mullaproovi võtmine: labor kande viisist', () => {
     const cls2 = buildClassifierIndex([{ group: 'TEGEVUS', code: 'MULLAPROOVI_VOTMINE', name: 'Mullaproovi võtmine' }, ...CLASSIFIER_SEED.LABOR.map((i) => ({ group: 'LABOR', ...i }))]);
     const [p] = parts(buildActivity(base({ activityName: 'Mullaproovi võtmine', entry: { ...base().entry, method: 'EMÜ', workerName: 'Mari' } }), cls2));
-    expect(p.lisaomadused).toEqual({ mullaprooviVotmine: [{ labor: 'EMU', tooTeostaja: 'Mari' }] });
+    expect(p.lisaomadused).toEqual({ mullaprooviVotmine: { labor: 'EMU', tooTeostaja: 'Mari' } });
   });
 });
 
@@ -168,25 +168,25 @@ describe('buildActivity — register artiklilt', () => {
   const tkv = (over: Partial<BuildLine>) => base({ activityName: 'Taimekaitsevahendi kasutamine', entry: { ...base().entry, workerName: 'Mari' }, lines: [line(over)] });
   it('artikli register võidab rea vana väärtuse', () => {
     const r = buildActivity(tkv({ priaRegister: 'Kasvuinhibiitor', article: { ...line().article!, priaRegister: 'Taimekaitsevahendid registrist', plantProtectionRegNo: '0123' } }), cls);
-    const m = (parts(r)[0].lisaomadused as any).taimekaitsevahendiKasutamine[0].materjalid[0];
+    const m = (parts(r)[0].lisaomadused as any).taimekaitsevahendiKasutamine.materjalid[0];
     expect(m).toMatchObject({ materjal: 'TKV_REGISTRIST', klfId: '0123' });
   });
   it('artiklil register tühi → rea vana väärtus jääb varuks', () => {
     const r = buildActivity(tkv({ priaRegister: 'Kasvuinhibiitor', article: { ...line().article!, priaRegister: null, plantProtectionRegNo: null } }), cls);
-    const m = (parts(r)[0].lisaomadused as any).taimekaitsevahendiKasutamine[0].materjalid[0];
+    const m = (parts(r)[0].lisaomadused as any).taimekaitsevahendiKasutamine.materjalid[0];
     expect(m).toMatchObject({ materjal: 'KASVUINH' });
     expect(blockers(r)).toEqual([]);
   });
   it('külv: sordiregistri register artiklilt võidab rea väärtuse', () => {
     const seed = (l: Partial<BuildLine>) => base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', quantity: 2000, ratePerHa: 200, ...l })] });
     const art = { ...line().article!, priaRegister: 'EL ühtne sordileht', priaSpec: 'C1', variety: { name: 'Sangaste', srid: null } };
-    const sordid = (r: ReturnType<typeof buildActivity>) => (parts(r)[0].lisaomadused as any).kulvamine[0].sordid;
+    const sordid = (r: ReturnType<typeof buildActivity>) => (parts(r)[0].lisaomadused as any).kulvamine.sordid;
     expect(sordid(buildActivity(seed({ priaRegister: 'Eesti sordiregister', article: art }), cls))[0].sordiRegister).toBe('SORT_EL');
   });
   it('külv: sertifikaat realt, muidu rea vana kategooria, muidu artikli kategooria', () => {
     const seed = (l: Partial<BuildLine>) => base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', quantity: 2000, ratePerHa: 200, ...l })] });
     const art = { ...line().article!, priaRegister: 'Eesti sordiregister', priaSpec: 'C1' };
-    const sordid = (r: ReturnType<typeof buildActivity>) => (parts(r)[0].lisaomadused as any).kulvamine[0].sordid;
+    const sordid = (r: ReturnType<typeof buildActivity>) => (parts(r)[0].lisaomadused as any).kulvamine.sordid;
     const cert = (l: Partial<BuildLine>) => sordid(buildActivity(seed({ article: art, ...l }), cls))[0].seemneSertifikaat;
     expect(cert({})).toBe('C1');
     expect(cert({ priaSpec: 'C2' })).toBe('C2');

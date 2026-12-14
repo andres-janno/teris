@@ -12,10 +12,10 @@ export type PriaFieldDto = {
   poldNr: string; poldPindala: number; pollukultuur: string | null; muutmisAeg?: number;
 };
 
-/** Lisaomadused töötüübi kaupa; iga väärtus on PRIA objektide massiiv. */
+/** Lisaomadused töötüübi kaupa; iga väärtus on üks PRIA objekt (päris vastus ee-dev 2026-12-14, mitte massiiv). */
 export type PriaExtras = Partial<Record<
   'kulvamine' | 'lupjamine' | 'mullaprooviVotmine' | 'saagikoristus' | 'seire' | 'taimekaitsevahendiKasutamine' | 'vaetamine',
-  Record<string, unknown>[]
+  Record<string, unknown>
 >>;
 
 export type PriaActivityDto = {

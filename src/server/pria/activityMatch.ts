@@ -12,7 +12,8 @@ export const PRODUCT_ACTIVITIES = new Set(['KULVAMINE', 'VAETAMINE', 'LUPJAMINE'
 /** Toote võti: registrinumber või nimi; tooteta tegevusel tühi. */
 function products(a: Pick<PriaActivityDto, 'lisaomadused'>): string[] {
   const out: string[] = [];
-  for (const items of Object.values(a.lisaomadused ?? {})) for (const it of items ?? []) {
+  // PRIA annab iga tüübi all ühe objekti; massiivi talutakse igaks juhuks (OpenAPI on siin mitmetähenduslik)
+  for (const v of Object.values(a.lisaomadused ?? {})) for (const it of (Array.isArray(v) ? v : v ? [v] : []) as Record<string, unknown>[]) {
     for (const m of (it.materjalid as Record<string, unknown>[] | undefined) ?? []) out.push(String(m.klfId ?? nameKey(String(m.tooteNimi ?? ''))));
     for (const s of (it.sordid as Record<string, unknown>[] | undefined) ?? []) out.push(String(s.klfSortId ?? nameKey(String(s.sordiNimi ?? ''))));
   }
