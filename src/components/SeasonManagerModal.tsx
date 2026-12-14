@@ -256,7 +256,7 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
                           onClick={() => handleStartEdit(season)}
                           title={season.isLocked ? 'Vaata hooaja andmeid' : 'Muuda hooaja parameetreid'}
                         >
-                          <Pencil size={15} />
+                          <Pencil size={14} />
                         </Button>
                         {season.isLocked ? (
                           <Button

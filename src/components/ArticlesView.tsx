@@ -283,7 +283,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                   <TableRow key={m.id} tone={m.isActive ? undefined : 'muted'} onClick={() => (isGoods(m.category.group) ? setStockCard(m) : setForm(m))}>
                     <TableCell actions pin="start">
                       <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm(m); }}>
-                        <Pencil size={15} />
+                        <Pencil size={14} />
                       </Button>
                     </TableCell>
                     <TableCell wrap>{m.category.name}</TableCell>
@@ -319,7 +319,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                         <GitMerge size={15} />
                       </Button>
                       <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(m); }}>
-                        <Trash2 size={15} />
+                        <Trash2 size={14} />
                       </Button>
                     </TableCell>
                   </TableRow>

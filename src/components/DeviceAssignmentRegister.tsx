@@ -323,7 +323,7 @@ export const DeviceAssignmentRegister: React.FC<DeviceAssignmentRegisterProps> =
                         variant="danger-ghost" size="icon-sm"
                         title="Kustuta seose kirje"
                         onClick={() => handleDelete(a.id)}>
-                        <Trash2 size={13} />
+                        <Trash2 size={14} />
                       </Button>
                     </TableCell>
                   </TableRow>

@@ -95,7 +95,7 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
           {shown.map((l) => (
             <TableRow key={l.id} onClick={() => setDialog({ lotId: l.id })}>
               <TableCell actions pin="start">
-                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setDialog({ lotId: l.id }); }}><Pencil size={15} /></Button>
+                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setDialog({ lotId: l.id }); }}><Pencil size={14} /></Button>
               </TableCell>
               <TableCell wrap>{l.name}</TableCell>
               <TableCell>{l.cropName}</TableCell>
@@ -106,7 +106,7 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
               <TableCell>{HARVEST_LOT_STATUS_LABEL[l.status]}</TableCell>
               <TableCell numeric>{l.entryCount}</TableCell>
               <TableCell actions>
-                {l.entryCount === 0 && <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(l); }}><Trash2 size={15} /></Button>}
+                {l.entryCount === 0 && <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(l); }}><Trash2 size={14} /></Button>}
               </TableCell>
             </TableRow>
           ))}

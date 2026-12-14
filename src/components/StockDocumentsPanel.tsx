@@ -106,7 +106,7 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
           {docs.map((d) => (
             <TableRow key={d.id} onClick={() => setForm({ kind: d.kind, initial: d })}>
               <TableCell actions pin="start">
-                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm({ kind: d.kind, initial: d }); }}><Pencil size={15} /></Button>
+                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm({ kind: d.kind, initial: d }); }}><Pencil size={14} /></Button>
               </TableCell>
               <TableCell>{formatDate(d.date)}</TableCell>
               <TableCell>{d.documentNo ?? ''}</TableCell>
@@ -119,7 +119,7 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
               </TableCell>
               <TableCell wrap>{d.kind === 'TRANSFER' ? `${d.warehouseName} → ${d.toWarehouseName}` : d.warehouseName}</TableCell>
               <TableCell actions>
-                <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(d); }}><Trash2 size={15} /></Button>
+                <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(d); }}><Trash2 size={14} /></Button>
               </TableCell>
             </TableRow>
           ))}

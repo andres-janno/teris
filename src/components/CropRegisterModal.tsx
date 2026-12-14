@@ -858,7 +858,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                             onClick={() => startEditVariety(crop, variety)}
                                             title="Muuda sordi andmeid"
                                           >
-                                            <Pencil size={12} />
+                                            <Pencil size={14} />
                                           </Button>
                                           <Button
                                             type="button"
@@ -867,7 +867,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                             onClick={() => handleDeleteVariety(crop, variety.id, variety.name)}
                                             title="Kustuta sort"
                                           >
-                                            <Trash2 size={12} />
+                                            <Trash2 size={14} />
                                           </Button>
 </TableCell>
                                     </TableRow>

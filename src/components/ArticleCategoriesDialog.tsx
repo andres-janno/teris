@@ -83,7 +83,7 @@ export const ArticleCategoriesDialog: React.FC<Props> = ({ onClose, onChanged })
                       <TableCell actions>
                         {c.systemKind
                           ? <span title="Süsteemne kategooria: süsteem kasutab seda (PRIA, laoarvestus, kanded)"><Lock size={14} /></span>
-                          : <Button type="button" variant="ghost" size="icon-sm" title="Kustuta kategooria" onClick={() => void remove(c)} disabled={(c.articleCount ?? 0) > 0}><Trash2 size={14} /></Button>}
+                          : <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta kategooria" onClick={() => void remove(c)} disabled={(c.articleCount ?? 0) > 0}><Trash2 size={14} /></Button>}
                       </TableCell>
                     </TableRow>
                   ))}

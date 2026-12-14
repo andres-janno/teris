@@ -185,7 +185,7 @@ export const StockDocumentDialog: React.FC<Props> = ({ kind, initial, warehouses
                     <TableCell actions>
                       {/* Tab jätab kustutamisnupu vahele */}
                       <Button type="button" tabIndex={-1} variant="danger-ghost" size="icon-sm" title="Eemalda rida" aria-label="Eemalda rida" onClick={() => setRows(rows.length > 1 ? rows.filter((_, j) => j !== i) : [{ ...emptyRow }])}>
-                        <Trash2 size={15} />
+                        <Trash2 size={14} />
                       </Button>
                     </TableCell>
                   </TableRow>

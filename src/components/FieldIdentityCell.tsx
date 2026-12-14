@@ -47,7 +47,7 @@ export const FieldIdentityCell: React.FC<FieldIdentityCellProps> = ({
               }}
               title="Muuda põllu andmeid"
             >
-              <Pencil size={13} />
+              <Pencil size={14} />
             </Button>
           )}
           {showShape && (

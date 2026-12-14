@@ -407,7 +407,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                       <TableCell numeric>{r.rentFeeEur > 0 ? fmtEur(r.rentFeeEur) : <span className={tableMutedClass}>–</span>}</TableCell>
                       <TableCell actions>
                         <Button variant="danger-ghost" size="icon-sm" onClick={() => handleDelete(field)} title="Kustuta">
-                          <Trash2 size={15} />
+                          <Trash2 size={14} />
                         </Button>
                       </TableCell>
                     </TableRow>

@@ -228,7 +228,7 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                         <TableCell actions>
                           {!closed && (
                             <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta kaalumine" disabled={busy}
-                              onClick={() => void run(async () => { await api.deleteHarvestLotWeighing(lot.id, w.id); })}><Trash2 size={15} /></Button>
+                              onClick={() => void run(async () => { await api.deleteHarvestLotWeighing(lot.id, w.id); })}><Trash2 size={14} /></Button>
                           )}
                         </TableCell>
                       </TableRow>
@@ -271,7 +271,7 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                         <TableCell numeric>{c.total == null ? <span className={tableMutedClass}>hindamata</span> : fmtEur(c.total)}</TableCell>
                         <TableCell actions>
                           <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta kuivatuskulu" disabled={busy}
-                            onClick={() => void run(async () => { await api.deleteHarvestLotCost(lot.id, c.id); })}><Trash2 size={15} /></Button>
+                            onClick={() => void run(async () => { await api.deleteHarvestLotCost(lot.id, c.id); })}><Trash2 size={14} /></Button>
                         </TableCell>
                       </TableRow>
                     ))}

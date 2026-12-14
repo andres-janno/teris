@@ -225,7 +225,7 @@ export const UiGallery: React.FC = () => {
             </TableHeader>
             <TableBody>
               <TableRow onClick={() => undefined}><TableCell>Klõpsatav rida</TableCell><TableCell numeric>12,40</TableCell>
-                <TableCell actions><Button variant="ghost" size="icon-sm" aria-label="Muuda"><Pencil size={15} /></Button></TableCell></TableRow>
+                <TableCell actions><Button variant="ghost" size="icon-sm" aria-label="Muuda"><Pencil size={14} /></Button></TableCell></TableRow>
               <TableRow selected><TableCell>Valitud rida</TableCell><TableCell numeric>8,05</TableCell><TableCell actions /></TableRow>
               <TableRow tone="muted"><TableCell>Mitteaktiivne</TableCell><TableCell numeric>0,00</TableCell><TableCell actions /></TableRow>
               <TableRow tone="group"><TableCell colSpan={3}>Grupi vahepealkiri</TableCell></TableRow>
@@ -337,8 +337,8 @@ export const UiGallery: React.FC = () => {
               {Array.from({ length: 30 }, (_, i) => <DropdownMenuItem key={i}>Kirje {i + 1}</DropdownMenuItem>)}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button id="gallery-icon-tip" variant="ghost" size="icon-sm" title="Muuda"><Pencil size={16} /></Button>
-          <Button id="gallery-icon-tip-disabled" variant="ghost" size="icon-sm" title="Kustutamine pole võimalik" disabled><Trash2 size={16} /></Button>
+          <Button id="gallery-icon-tip" variant="ghost" size="icon-sm" title="Muuda"><Pencil size={14} /></Button>
+          <Button id="gallery-icon-tip-disabled" variant="danger-ghost" size="icon-sm" title="Kustutamine pole võimalik" disabled><Trash2 size={14} /></Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button id="gallery-icon-menu" variant="ghost" size="icon-sm" title="Rohkem"><Copy size={16} /></Button></DropdownMenuTrigger>
             <DropdownMenuContent>
@@ -411,8 +411,8 @@ export const UiGallery: React.FC = () => {
             <CardHeader align="start">
               <h3 className="m-0 text-base font-semibold">Kaart (surface)</h3>
               <CardActions>
-                <Button variant="ghost" size="icon-sm" title="Muuda"><Pencil size={16} /></Button>
-                <Button variant="danger-ghost" size="icon-sm" title="Kustuta"><Trash2 size={16} /></Button>
+                <Button variant="ghost" size="icon-sm" title="Muuda"><Pencil size={14} /></Button>
+                <Button variant="danger-ghost" size="icon-sm" title="Kustuta"><Trash2 size={14} /></Button>
               </CardActions>
             </CardHeader>
             <p className="mt-2 text-sm text-muted-foreground">Tahke taust, 16px nurk, kaardi vari, polster md (16px).</p>

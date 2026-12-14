@@ -1958,7 +1958,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                             variant="danger-ghost" size="icon-sm"
                             title="Kustuta logikirje"
                             onClick={() => handleDeleteAssignment(a.id)}>
-                            <Trash2 size={13} />
+                            <Trash2 size={14} />
                           </Button>
                         </TableCell>
                       </TableRow>

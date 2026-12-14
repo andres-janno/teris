@@ -119,10 +119,10 @@ export const WorkRegisterModal: React.FC<WorkRegisterModalProps> = ({ isOpen, on
                       <TableCell numeric>{w.fieldWorkCount ?? 0}</TableCell>
                       <TableCell actions>
                           <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={() => setWorkForm(w)}>
-                            <Pencil size={15} />
+                            <Pencil size={14} />
                           </Button>
                           <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" disabled={busy} onClick={() => deleteWork(w)}>
-                            <Trash2 size={15} />
+                            <Trash2 size={14} />
                           </Button>
                       </TableCell>
                     </TableRow>

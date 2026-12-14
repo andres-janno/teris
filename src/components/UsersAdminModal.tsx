@@ -202,7 +202,7 @@ export const UsersAdminModal: React.FC<UsersAdminModalProps> = ({ isOpen, onClos
                       <TableCell actions>
                           {!readOnly && (
                           <Button type="button" variant="ghost" size="icon-sm" title="Muuda" disabled={busy} onClick={() => openForm({ kind: 'edit', user: u })}>
-                            <Pencil size={15} />
+                            <Pencil size={14} />
                           </Button>
                           )}
                           {!readOnly && !self && (
@@ -219,7 +219,7 @@ export const UsersAdminModal: React.FC<UsersAdminModalProps> = ({ isOpen, onClos
                                 {u.isActive ? <Ban size={15} /> : <CheckCircle2 size={15} />}
                               </Button>
                               <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta" disabled={busy} onClick={() => remove(u)}>
-                                <Trash2 size={15} />
+                                <Trash2 size={14} />
                               </Button>
                             </>
                           )}

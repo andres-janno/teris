@@ -151,8 +151,8 @@ export const AiConnectionModal: React.FC<AiConnectionModalProps> = ({ isOpen, on
                   <TableCell className={hideNarrowClass}>{formatDateTimeTallinn(k.createdAt)}</TableCell>
                   <TableCell>{formatDateTimeTallinn(k.lastUsedAt)}</TableCell>
                   <TableCell actions>
-                    <Button type="button" variant="ghost" size="icon-sm" title="Tühista" aria-label={`Tühista ${k.name}`} onClick={() => void revoke(k)}>
-                      <Trash2 size={16} />
+                    <Button type="button" variant="danger-ghost" size="icon-sm" title="Tühista" aria-label={`Tühista ${k.name}`} onClick={() => void revoke(k)}>
+                      <Trash2 size={14} />
                     </Button>
                   </TableCell>
                 </TableRow>

@@ -525,7 +525,7 @@ export function ReleaseNotesView() {
                                           <Button size="icon-sm" variant="ghost" title="Liiguta alla" disabled={pos === g.items.length - 1} onClick={() => moveItem(it.idx, 1)}>
                                             <ArrowDown size={14} />
                                           </Button>
-                                          <Button size="icon-sm" variant="ghost" title="Eemalda" onClick={() => removeItem(it.idx)}>
+                                          <Button size="icon-sm" variant="danger-ghost" title="Eemalda" onClick={() => removeItem(it.idx)}>
                                             <Trash2 size={14} />
                                           </Button>
                                         </div>
