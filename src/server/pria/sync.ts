@@ -13,6 +13,8 @@ import { planEntry, type PlannedOp, type SyncRow } from './plan.ts';
 export type SendResult = { added: number; updated: number; deleted: number; failed: number; skipped: number; aborted: string | null; errors: { workEntryId: string | null; message: string }[] };
 const BATCH = 50;
 const NOT_FOUND = new Set(['VIGA_018', 'VIGA_035']); // kustutatav puudub PRIA-s → loeme kustutatuks
+/** Tegevuse vead; kui PRIA jättis tegevuse veateated tühjaks, on põhjus vastuse üldosas (ee-dev 2026-12-14, VIGA_011). */
+const errsOf = (own: PriaError[] | undefined, top: PriaError[] | undefined): PriaError[] => (own?.length ? own : top ?? []);
 const text = (errs: PriaError[] | undefined) => (errs ?? []).map((e) => e.kirjeldus).join('; ') || 'PRIA ei salvestanud (põhjus teadmata)';
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
@@ -89,11 +91,11 @@ async function sendLocked(o: { year: number; entryIds: string[]; syncIds: string
           if (!replaced) await prisma.priaActivitySync.update({ where: { id: d.syncId! }, data: { status: 'DELETED', sentHash: null, lastErrors: Prisma.DbNull, sentAt: new Date(), sentById: o.userId } });
         } else {
           result.failed++;
-          result.errors.push({ workEntryId: d.workEntryId, message: text(failed?.veateated ?? r.veateated) });
+          result.errors.push({ workEntryId: d.workEntryId, message: text(errsOf(failed?.veateated, r.veateated)) });
           // PENDING_DELETE ja SENDING jäävad (muidu läheks rida kaotsi: kordust ei tehtaks / PRIA-s olemine ununeks); ERROR ainult PRIA-le teadaoleval mitte-PENDING_DELETE real.
           const row = syncs.find((x) => x.id === d.syncId);
           const toError = !!row && row.sentHash !== null && row.status !== 'PENDING_DELETE' && row.status !== 'SENDING';
-          await prisma.priaActivitySync.update({ where: { id: d.syncId! }, data: { ...(toError ? { status: 'ERROR' as const } : {}), lastErrors: json(failed?.veateated ?? r.veateated ?? []) } });
+          await prisma.priaActivitySync.update({ where: { id: d.syncId! }, data: { ...(toError ? { status: 'ERROR' as const } : {}), lastErrors: json(errsOf(failed?.veateated, r.veateated)) } });
           if (replaced) ops.splice(ops.findIndex((x) => x.kind === 'POST' && x.syncId === d.syncId), 1); // vana jäi PRIA-sse → uut ei lisa
         }
       }
@@ -129,7 +131,8 @@ async function sendLocked(o: { year: number; entryIds: string[]; syncIds: string
           } else {
             result.failed++;
             // Tegevust pole vastuses üldse (ei salvestatud ega vigane) → tulemus teadmata, rida jääb SENDING (järgmine kord VERIFY). ERROR+null räsi ainult PRIA selgel keelul.
-            const errs = failed?.veateated ?? r.veateated ?? [{ kood: 'TERIS', kirjeldus: 'PRIA ei tagastanud selle tegevuse tulemust' }];
+            const own = errsOf(failed?.veateated, r.veateated);
+            const errs = own.length ? own : [{ kood: 'TERIS', kirjeldus: 'PRIA ei tagastanud selle tegevuse tulemust' }];
             result.errors.push({ workEntryId: p.workEntryId, message: text(errs) });
             // Kontrolli järel PUT-i viga: PRIA-s on tegevus olemas, aga sentHash on null → ERROR+null annaks järgmisel korral POST-i (duplikaat). Jääme SENDING-isse (→ uuesti VERIFY → PUT).
             // Räsiga PUT: selge viga → ERROR, vastuseta → staatus jääb (vana sisu on PRIA-s, järgmine kord PUT).

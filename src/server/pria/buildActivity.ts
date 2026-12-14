@@ -168,11 +168,13 @@ export function buildActivity(input: BuildInput, cls: ClassifierIndex): BuildRes
         const register = l.article?.priaRegister ?? l.priaRegister;
         const reg = cls.code('SORDIREGISTER', register) ?? (l.article?.variety?.srid ? 'SORT_EST' : null);
         if (!reg) block(`${name}: sordiregister puudub`, 'ARTICLE', l.articleId ?? undefined);
+        // PRIA: Eesti sordiregistri sordil on sordi ID kohustuslik (ee-dev 2026-12-14: „Külvamise sordi ID-ks valitud sobimatu väärtus“)
+        if (reg === 'SORT_EST' && !l.article?.variety?.srid) block(`${name}: sort pole seotud Eesti sordiregistri kirjega (seo sort sordiregistriga või vali teine register)`, 'ARTICLE', l.articleId ?? undefined);
         const cert = cls.code('SERTIFIKAAT', l.priaSeedCertificate ?? l.priaSpec ?? l.article?.priaSpec ?? null);
         if (!cert) block(`${name}: seemne sertifikaat puudub`, 'ENTRY');
         if (l.priaResown) block(`${name}: ümberkülvi põhjus (seire) tuleb PRIA-s märkida käsitsi`, 'ENTRY');
         const u = units(l, ALLOWED.seed);
-        if (!reg || !cert || !u) return null;
+        if (!reg || !cert || !u || (reg === 'SORT_EST' && !l.article?.variety?.srid)) return null;
         const a = amounts(l);
         if (a.kogus > 0 && Math.round(a.kogus) === 0) { block(`${name}: külvinorm ${fmtNum(a.kogus)} ${u.yhik === 'KG_HA' ? 'kg' : l.unit}/ha ümardub PRIA täisarvuna nulliks`, 'ENTRY'); return null; }
         return {

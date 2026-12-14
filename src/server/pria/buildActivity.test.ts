@@ -182,6 +182,11 @@ describe('buildActivity — register artiklilt', () => {
     expect(m).toMatchObject({ materjal: 'KASVUINH' });
     expect(blockers(r)).toEqual([]);
   });
+  it('külv: Eesti sordiregistri sort ilma registriviiteta → takistus', () => {
+    const r = buildActivity(base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', quantity: 2000, ratePerHa: 200, priaSeedCertificate: 'C1',
+      article: { ...line().article!, name: 'WPB Troy', priaRegister: 'Eesti sordiregister', variety: { name: 'WPB Troy', srid: null } } })] }), cls);
+    expect(blockers(r)).toEqual(['WPB Troy: sort pole seotud Eesti sordiregistri kirjega (seo sort sordiregistriga või vali teine register)']);
+  });
   it('külv: sordiregistri register artiklilt võidab rea väärtuse', () => {
     const seed = (l: Partial<BuildLine>) => base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', quantity: 2000, ratePerHa: 200, ...l })] });
     const art = { ...line().article!, priaRegister: 'EL ühtne sordileht', priaSpec: 'C1', variety: { name: 'Sangaste', srid: null } };
@@ -190,7 +195,7 @@ describe('buildActivity — register artiklilt', () => {
   });
   it('külv: sertifikaat realt, muidu rea vana kategooria, muidu artikli kategooria', () => {
     const seed = (l: Partial<BuildLine>) => base({ activityName: 'Külvamine/istutamine', lines: [line({ unit: 'kg', quantity: 2000, ratePerHa: 200, ...l })] });
-    const art = { ...line().article!, priaRegister: 'Eesti sordiregister', priaSpec: 'C1' };
+    const art = { ...line().article!, priaRegister: 'Eesti sordiregister', priaSpec: 'C1', variety: { name: 'Sangaste', srid: 412 } };
     const sordid = (r: ReturnType<typeof buildActivity>) => (parts(r)[0].lisaomadused as any).kulvamine.sordid;
     const cert = (l: Partial<BuildLine>) => sordid(buildActivity(seed({ article: art, ...l }), cls))[0].seemneSertifikaat;
     expect(cert({})).toBe('C1');
