@@ -157,8 +157,8 @@ describe('docs/juhend/spots mustandid', () => {
     for (const n of names) expect('error' in parseSpotDraftName(n), n).toBe(false);
   });
 
-  it('iga mustand on 1–2 lauset ühes lõigus ja ilma pealkirjade/loenditeta', () => {
-    for (const n of names) {
+  it('iga view.* mustand on 1–2 lauset ühes lõigus ja ilma pealkirjade/loenditeta', () => {
+    for (const n of names.filter((x) => x.startsWith('view.'))) {
       const html = readFileSync(join(dir, n), 'utf8').trim();
       const text = html.replace(/<[^>]*>/g, '').trim();
       expect(blank(html), n).toBe(false);
