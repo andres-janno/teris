@@ -4,10 +4,12 @@
 //   npm run tenant -- license <ettevõtte-id> --until YYYY-MM-DD --modules TELEMETRY,SATELLITE,WEATHER
 //   npm run tenant -- trips:import        (sõitude import kõigile TELEMETRY ettevõtetele kohe)
 //   npm run tenant -- weather:load [--force]  (ilmapunktide sidumine ja laadimine kohe)
+//   npm run tenant -- restrictions:run [<ettevõtte-id>] [--all]  (põllupiirangud: aegunud hooajad; --all = kõik)
 // --modules "" eemaldab kõik lisamoodulid.
 import { authDb } from './db';
 import { runTripImport } from './tripImport';
 import { runWeatherLoad } from './weather/loader';
+import { runRestrictionsPass } from './restrictions/runner';
 import { LICENSE_MODULES, parseLicenseDate, type LicenseModule } from './license';
 
 const db = authDb();
@@ -72,7 +74,13 @@ async function main(): Promise<void> {
     console.log('Ilmaandmete laadimine tehtud');
     return;
   }
-  throw new Error('Kasutus: npm run tenant -- <list | license <id> --until YYYY-MM-DD [--modules A,B] | trips:import | weather:load [--force]>');
+  if (command === 'restrictions:run') {
+    const id = tenantId && !tenantId.startsWith('--') ? tenantId : undefined;
+    const r = await runRestrictionsPass(undefined, { tenantId: id, all: process.argv.includes('--all') });
+    console.log(`Piirangud: ${r.seasons} hooaega, ${r.errors} viga`);
+    return;
+  }
+  throw new Error('Kasutus: npm run tenant -- <list | license <id> --until YYYY-MM-DD [--modules A,B] | trips:import | weather:load [--force] | restrictions:run [<id>] [--all]>');
 }
 
 main()

@@ -13,6 +13,7 @@ import { decideLandingRoute, needsSessionCheck, PUBLIC_ONLY_FILES } from './land
 import { recordHit, startLandingRetention } from './landing/landingEvents';
 import { startTripImportScheduler } from './tripImport';
 import { startWeatherScheduler } from './weather/loader';
+import { startRestrictionsScheduler } from './restrictions/runner';
 import { startPriaRegistryScheduler } from './pria/registries';
 import { startReleaseNoteMailScheduler } from './releaseNoteMailer';
 import { startAttachmentCleanupScheduler } from './attachmentCleanup';
@@ -75,6 +76,7 @@ server.listen(PORT, HOST, () => {
   startLandingRetention();
   startTripImportScheduler();
   startWeatherScheduler();
+  startRestrictionsScheduler();
   startPriaRegistryScheduler();
   startReleaseNoteMailScheduler();
   startAttachmentCleanupScheduler();
