@@ -199,6 +199,11 @@ model FieldSeason {
   weatherPointId      Int? // lähim ERA5-Landi ruut (öine sidumine, src/server/weather/points.ts)
   priaFieldId         String?       @map("pria_field_id") // seotud PRIA põld (pria_fields)
   priaLinkMode        PriaLinkMode? @map("pria_link_mode")
+  usableAreaHa           Float?    @map("usable_area_ha") // pindala − (veekaitsevöönd ∪ keeluala); src/server/restrictions
+  restrictionsComputedAt DateTime? @map("restrictions_computed_at") // viimane õnnestunud piirangute arvutus; NULL = arvutamata
+  restrictionsGeomHash   String?   @map("restrictions_geom_hash") // arvutatud kuju + pindala sõrmejälg (sha1)
+  restrictionsError      String?   @map("restrictions_error") // viimase ebaõnnestunud arvutuse viga
+  restrictionsErrorAt    DateTime? @map("restrictions_error_at")
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
   createdBy           String? // looja kasutajatunnus (täidetakse automaatselt)
@@ -214,6 +219,7 @@ model FieldSeason {
   priaField        PriaField?             @relation(fields: [priaFieldId], references: [id], onDelete: SetNull)
   fieldWorks       FieldWork[]
   tripFields       VehicleTripField[]
+  restrictions     FieldSeasonRestriction[]
 
   @@unique([fieldId, year])
   @@index([fieldId])
@@ -301,6 +307,35 @@ model FieldCadastralParcel {
   @@index([ownerPartyId])
   @@index([tenantId])
   @@map("field_cadastral_parcels")
+}
+
+// Põllupiirangu liik (riigi avalikud kihid, src/server/restrictions/sources.ts)
+enum RestrictionKind {
+  WATER_PROTECTION        // ranna või kalda veekaitsevöönd — lahutatakse
+  FERTILIZER_PPP_BAN      // väetise ja taimekaitsevahendi keeluala — lahutatakse
+  UNPROTECTED_GROUNDWATER // kaitsmata põhjavesi
+  KARST                   // karstiväli
+  DRAINAGE_AREA           // maaparandussüsteemi reguleeriv võrk
+  DITCH                   // eesvool / kraav (joon)
+}
+
+// Hooaja põllu piirangud: üks rida liigi kohta; read kirjutab ainult src/server/restrictions/runner.ts
+model FieldSeasonRestriction {
+  id            Int             @id @default(autoincrement())
+  tenantId      String          @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id")
+  fieldSeasonId Int             @map("field_season_id")
+  kind          RestrictionKind
+  areaHa        Float           @map("area_ha") // pindala põllu sees (DITCH: 0)
+  lengthM       Float?          @map("length_m") // ainult DITCH: pikkus põllu 10 m puhvri sees
+  geometry      Json // põllu sisse jääv osa, GeoJSON WGS84
+  sources       Json // RestrictionSourceInfo[]
+  computedAt    DateTime        @map("computed_at")
+
+  fieldSeason FieldSeason @relation(fields: [fieldSeasonId], references: [id], onDelete: Cascade)
+
+  @@unique([fieldSeasonId, kind])
+  @@index([tenantId])
+  @@map("field_season_restrictions")
 }
 
 // ============================================================================
