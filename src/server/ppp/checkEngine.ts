@@ -18,9 +18,10 @@ export interface PppProduct {
   uses: PppUse[];
 }
 /** Sama hooaja ja põllu teine taimekaitsekanne või kandeta plaan (kordade ja vahe loenduseks). */
-export interface PppHistoryItem { key: string; date: string; dateTo: string | null; regNos: string[] }
+export interface PppHistoryItem { key: string; kind: 'entry' | 'plan'; workId: string; date: string; dateTo: string | null; regNos: string[] }
 export interface PppCheckSelf {
   mode: 'entry' | 'plan';
+  workId: string | null;              // töö, mille kanne/plaan see on (plaani kontrollil jäetakse töö enda kanded välja)
   key: string;                        // järjestuse viigilahendus: 'e:<id>', 'w:<id>', uuel '~'
   date: string | null;                // kande kuupäev / plaani algus (YYYY-MM-DD); null = kuupäevast sõltuvaid reegleid ei kontrollita
   dateTo: string | null;
@@ -41,9 +42,16 @@ export interface PppCheckContext {
 const EPS = 1e-6;
 const DAY = 86_400_000;
 const LICENSE_WARN_DAYS = 60;
+const LICENSE_GRACE_MONTHS = 18; // müügiloa lõppemise järel kasutamise ajapikenduse eeldatav pikkus
 const STALE_DAYS = 14;
 const dayNo = (iso: string) => Math.round(Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) / DAY);
 const addDays = (iso: string, n: number) => new Date((dayNo(iso) + n) * DAY).toISOString().slice(0, 10);
+const addMonths = (iso: string, n: number) => {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`), day = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d.toISOString().slice(0, 10);
+};
 const fmtDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 const fmtN = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', ',');
 /** HH:MM → minutid (24:00 lubatud); vigane aeg → null (käsitletakse puuduvana). */
@@ -74,6 +82,8 @@ export function checkPlantProtection(self: PppCheckSelf, ctx: PppCheckContext): 
     out.push({ severity, code, productId: product?.id ?? null, productName: product?.name ?? null, message, basis });
   const { date } = self;
   const labelSet = ctx.cropLabels && ctx.cropLabels.length ? new Set(ctx.cropLabels.map(nameKey)) : null;
+  // kanne loeb ainult tehtud töid; plaan loeb ka teisi plaane, aga mitte oma töö kandeid
+  const history = ctx.history.filter((h) => (self.mode === 'entry' ? h.kind === 'entry' : !(h.kind === 'entry' && self.workId != null && h.workId === self.workId)));
   const isBefore = (h: PppHistoryItem) => !!date && (h.date < date || (h.date === date && h.key < self.key));
   let unlinkedReported = false;
 
@@ -86,7 +96,11 @@ export function checkPlantProtection(self: PppCheckSelf, ctx: PppCheckContext): 
           product.inactiveSince ? `Registrist väljas alates ${fmtDate(product.inactiveSince)}` : "Registrist väljas");
       } else if (product.authorizationEndsAt) {
         const end = product.authorizationEndsAt;
-        if (date > end) add("error", "LICENSE_EXPIRED", product, `„${product.name}“ müügiluba oli ${fmtDate(date)} lõppenud`, `Müügiloa lõpptähtaeg ${fmtDate(end)}`);
+        if (date > end) {
+          // turulelaskmise loa lõpp ≠ kasutuskeeld: ajapikendus lubab tavaliselt kasutada veel kuni 18 kuud
+          if (date <= addMonths(end, LICENSE_GRACE_MONTHS)) add("warning", "LICENSE_EXPIRED", product, `Toote turulelaskmise luba lõppes ${fmtDate(end)} — kasutamise ajapikendus võib kehtida, kontrolli PMA registrist`, `„${product.name}“ turulelaskmise loa lõpptähtaeg ${fmtDate(end)}`);
+          else add("error", "LICENSE_EXPIRED", product, `„${product.name}“ müügiluba lõppes ${fmtDate(end)}, ajapikendus (${LICENSE_GRACE_MONTHS} kuud) on möödas`, `Müügiloa lõpptähtaeg ${fmtDate(end)}`);
+        }
         else if (dayNo(end) - dayNo(date) <= LICENSE_WARN_DAYS) add("warning", "LICENSE_ENDING", product, `„${product.name}“ müügiluba lõpeb ${fmtDate(end)}`, `${dayNo(end) - dayNo(date)} päeva pärast ${fmtDate(date)}`);
       }
     }
@@ -128,7 +142,7 @@ export function checkPlantProtection(self: PppCheckSelf, ctx: PppCheckContext): 
       if (date) {
         // Töötluskorrad ja vahe (leebeim rida: null = piirangut pole)
         const maxApp = rows.some((r) => r.maxApplications == null) ? null : Math.max(...rows.map((r) => r.maxApplications!));
-        const sameBefore = ctx.history.filter((h) => h.regNos.includes(product.regNo) && isBefore(h));
+        const sameBefore = history.filter((h) => h.regNos.includes(product.regNo) && isBefore(h));
         const nth = sameBefore.length + 1;
         if (maxApp != null && nth > maxApp) {
           add("error", "APPLICATIONS_EXCEEDED", product, `${nth}. töötlus sellel hooajal samal põllul, lubatud kuni ${maxApp}`, `Registri järgi kuni ${maxApp} töötlust kasvuperioodil (${rows[0].cropLabel})`);

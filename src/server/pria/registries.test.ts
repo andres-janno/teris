@@ -88,4 +88,11 @@ describe('syncRegistrySource: taimekaitse kasutusalad', () => {
     await syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}1`, [use('Kaer', '<Uusvali>5</Uusvali>')]), product(`${P}2`, [use('Nisu')])), { onlyIds: ids, onUnread: (n) => { unread = n; } });
     expect(unread).toBe(1);
   });
+
+  it('kaitse: kasutusalade arv langeb alla poole → viga, vanad read jäävad', async () => {
+    await syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}1`, [use('Kaer'), use('Oder'), use('Rukis'), use('Nisu')]), product(`${P}2`, [use('Nisu')])), { onlyIds: ids });
+    await expect(syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}1`, [use('Kaer')]), product(`${P}2`, [])), { onlyIds: ids })).rejects.toThrow(/üle poole vähem/);
+    const p = await prisma.priaPlantProtectionProduct.findUnique({ where: { regNo: `${P}1` }, include: { uses: true } });
+    expect(p!.uses).toHaveLength(4);
+  });
 });

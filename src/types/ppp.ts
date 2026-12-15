@@ -53,7 +53,7 @@ export interface PppCheckRequest {
   startTime: string | null;   // HH:MM
   endTime: string | null;
   areaHa: number | null;
-  lines: { articleId: string; ratePerHa: number | null; quantity: number | null }[];
+  lines: { articleId: string; ratePerHa: number | null; quantity: number | null; unit?: string | null }[]; // unit puudub = artikli ühik
 }
 
 /** Nimekirja kontroll: kandeid ja kandeta plaane, mille kohta kontroll jooksis (teateid võib olla 0). */

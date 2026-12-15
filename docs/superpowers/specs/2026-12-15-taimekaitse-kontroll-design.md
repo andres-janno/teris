@@ -73,7 +73,7 @@ Tulemus: teadete loend `{ severity: 'error' | 'warning', code, productName, mess
 
 | Kontroll | Punane (error) | Kollane (warning) |
 |---|---|---|
-| Luba | toode ei olnud kande kuupäeval aktiivne või `authorizationEndsAt` < kande kuupäev | loa lõpp ≤ 60 päeva pärast kande/plaani kuupäeva |
+| Luba | toode ei olnud kande kuupäeval aktiivne (registrist kadunud, `inactiveSince` ≤ kuupäev); või `authorizationEndsAt` (turulelaskmise loa lõpp) + 18 kuud < kande kuupäev | loa lõpp ≤ 60 päeva pärast kande/plaani kuupäeva; või turulelaskmise luba on lõppenud, aga kuupäev on ≤ 18 kuud pärast lõppu (kasutamise ajapikendus võib kehtida, kontrolli PMA registrist) |
 | Kultuur | tootel pole selle kultuuri avamaa kasutusala | kultuur pole registriga seotud |
 | Kulunorm | kogus/ha > max (võrdne ei ole rikkumine) | kogus/ha < min; ühik teisendamatu |
 | Töötluskorrad | sama toote (sama registrinumber) kandeid samal hooajal samal põllul > lubatud; punane on kandel, mille järjekorranumber ületab piiri | — |

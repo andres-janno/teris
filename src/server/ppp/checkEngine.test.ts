@@ -14,12 +14,12 @@ const ctx = (o: Partial<PppCheckContext> = {}): PppCheckContext => ({
   registryAsOf: '2026-12-14T04:10:00.000Z', today: '2026-12-15', ...o
 });
 const self = (o: Partial<PppCheckSelf> = {}): PppCheckSelf => ({
-  mode: 'entry', key: '~', date: '2026-06-10', dateTo: null, startTime: '09:00', endTime: '10:00',
+  mode: 'entry', key: '~', workId: 'w0', date: '2026-06-10', dateTo: null, startTime: '09:00', endTime: '10:00',
   lines: [{ product: product(), ratePerHa: 0.3, unit: 'l' }], ...o
 });
 const codes = (r: PppCheckResult) => r.messages.map((m) => `${m.severity}:${m.code}`);
 const withLine = (p: PppProduct, ratePerHa: number | null, unit = 'l') => ({ lines: [{ product: p, ratePerHa, unit }] });
-const hist = (key: string, date: string, dateTo: string | null = null, regNos = ['383']) => ({ key, date, dateTo, regNos });
+const hist = (key: string, date: string, dateTo: string | null = null, regNos = ['383'], workId = `w${key}`) => ({ key, kind: (key.startsWith('w:') ? 'plan' : 'entry') as 'entry' | 'plan', workId, date, dateTo, regNos });
 
 describe('puhas kontroll', () => {
   it('kõik korras: teateid pole', () => {
@@ -42,10 +42,15 @@ describe('luba', () => {
     const p = product({ activeInRegister: false, inactiveSince: null });
     expect(codes(checkPlantProtection(self({ date: '2020-01-01', ...withLine(p, 0.3) }), ctx()))).toContain('error:LICENSE_INACTIVE');
   });
-  it('aegunud müügiluba: punane järgmisest päevast, lõpupäev ise on korras', () => {
+  it('müügiluba lõppenud: ajapikenduse ajal (18 kuud) kollane, pärast seda punane; lõpupäev ise on korras', () => {
     const p = product({ authorizationEndsAt: '2026-06-09' });
-    expect(codes(checkPlantProtection(self(withLine(p, 0.3)), ctx()))).toEqual(['error:LICENSE_EXPIRED']);
+    const r = checkPlantProtection(self(withLine(p, 0.3)), ctx());
+    expect(codes(r)).toEqual(['warning:LICENSE_EXPIRED']);
+    expect(r.messages[0].message).toBe('Toote turulelaskmise luba lõppes 09.06.2026 — kasutamise ajapikendus võib kehtida, kontrolli PMA registrist');
     expect(codes(checkPlantProtection(self({ date: '2026-06-09', ...withLine(p, 0.3) }), ctx()))).toEqual(['warning:LICENSE_ENDING']);
+    const old = product({ authorizationEndsAt: '2024-06-09' });
+    expect(codes(checkPlantProtection(self({ date: '2025-12-09', ...withLine(old, 0.3) }), ctx()))).toEqual(['warning:LICENSE_EXPIRED']);
+    expect(codes(checkPlantProtection(self({ date: '2025-12-10', ...withLine(old, 0.3) }), ctx()))).toEqual(['error:LICENSE_EXPIRED']);
   });
   it('loa lõpp ≤ 60 päeva: kollane; 61 päeva: teadet pole', () => {
     expect(codes(checkPlantProtection(self(withLine(product({ authorizationEndsAt: '2026-08-09' }), 0.3)), ctx()))).toEqual(['warning:LICENSE_ENDING']);
@@ -63,7 +68,7 @@ describe('kultuur', () => {
     expect(codes(checkPlantProtection(self(withLine(product({ uses: [use({ place: 'Kasvuhoone' })] }), 0.3)), ctx()))).toEqual(['error:CROP_NOT_ALLOWED']);
   });
   it('kultuur pole registriga seotud: üks kollane teade, luba kontrollitakse ikka', () => {
-    const two = { lines: [{ product: product(), ratePerHa: 5, unit: 'l' }, { product: product({ id: 'p2', regNo: '9', authorizationEndsAt: '2026-01-01' }), ratePerHa: 5, unit: 'l' }] };
+    const two = { lines: [{ product: product(), ratePerHa: 5, unit: 'l' }, { product: product({ id: 'p2', regNo: '9', authorizationEndsAt: '2024-01-01' }), ratePerHa: 5, unit: 'l' }] };
     const r = checkPlantProtection(self(two), ctx({ cropLabels: [] }));
     expect(codes(r)).toEqual(['error:LICENSE_EXPIRED', 'warning:CROP_UNLINKED']);
     expect(r.messages[1].productId).toBeNull();
@@ -199,6 +204,23 @@ describe('puhver ja kellaaeg', () => {
   });
 });
 
+describe('ajalugu: tegemata plaanid ja töö enda kanded', () => {
+  const free = (o: Partial<PppUse> = {}) => product({ uses: [use({ maxApplications: null, ...o })] });
+  it('kandel ei loe tegemata plaan töötluseks ega vaheks', () => {
+    const h = [hist('w:1', '2026-06-10')];
+    expect(codes(checkPlantProtection(self({ date: '2026-06-12', ...withLine(free(), 0.3) }), ctx({ history: h })))).toEqual([]);
+    const two = [hist('w:1', '2026-04-01'), hist('w:2', '2026-05-01')];
+    expect(codes(checkPlantProtection(self(), ctx({ history: two })))).toEqual([]);
+    expect(codes(checkPlantProtection(self({ date: '2026-06-12', ...withLine(free(), 0.3) }), ctx({ history: [hist('e:1', '2026-06-10')] })))).toEqual(['error:INTERVAL_TOO_SHORT']);
+  });
+  it('plaanil loeb teine plaan, aga mitte sama töö enda kanded', () => {
+    const plan = (h: ReturnType<typeof hist>[]) => codes(checkPlantProtection(self({ mode: 'plan', key: 'w:9', workId: 'W9', date: '2026-06-12', ...withLine(free(), 0.3) }), ctx({ history: h })));
+    expect(plan([hist('w:1', '2026-06-10')])).toEqual(['error:INTERVAL_TOO_SHORT']);
+    expect(plan([hist('e:1', '2026-06-10', null, ['383'], 'W9')])).toEqual([]);
+    expect(plan([hist('e:1', '2026-06-10', null, ['383'], 'W7')])).toEqual(['error:INTERVAL_TOO_SHORT']);
+  });
+});
+
 describe('plaan, register ja järjestus', () => {
   it('plaan ilma kuupäevata: ainult kultuur ja norm', () => {
     const p = product({ authorizationEndsAt: '2020-01-01' });
@@ -206,7 +228,7 @@ describe('plaan, register ja järjestus', () => {
   });
   it('plaani kuupäev + teised plaanid loevad kordade hulka', () => {
     const h = [hist('w:1', '2026-04-01'), hist('e:2', '2026-05-01')];
-    expect(codes(checkPlantProtection(self({ mode: 'plan', key: 'w:9' }), ctx({ history: h })))).toEqual(['error:APPLICATIONS_EXCEEDED']);
+    expect(codes(checkPlantProtection(self({ mode: 'plan', key: 'w:9', workId: 'W9' }), ctx({ history: h })))).toEqual(['error:APPLICATIONS_EXCEEDED']);
   });
   it('register vanem kui 14 päeva või laadimata → kollane', () => {
     expect(codes(checkPlantProtection(self(), ctx({ registryAsOf: '2026-11-30T04:00:00.000Z' })))).toEqual(['warning:REGISTRY_STALE']);

@@ -33,7 +33,11 @@ const SEASONAL_BASES: Record<string, string[]> = {
 const cleanWord = (w: string): string => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 
 export function matchCropLabels(crop: PppCropRef, registryLabels: readonly string[]): { labels: string[]; manual: boolean } {
-  if (crop.pppCropLabels.length) return { labels: [...crop.pppCropLabels], manual: true };
+  if (crop.pppCropLabels.length) {
+    // käsitsi valik, mida registris enam pole (nimi muutunud): kultuur loetakse seostamata, mitte „ei ole lubatud“
+    const known = new Set(registryLabels.map(nameKey));
+    return { labels: crop.pppCropLabels.some((l) => known.has(nameKey(l))) ? [...crop.pppCropLabels] : [], manual: true };
+  }
   const byKey = new Map<string, string>();
   for (const l of registryLabels) if (!byKey.has(nameKey(l))) byKey.set(nameKey(l), l);
   const out: string[] = [];

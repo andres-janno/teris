@@ -52,6 +52,7 @@ export function parseVarieties(xml: string) {
 
 const CHUNK = 200;
 const EMPTY_SOURCE = 'Allikas oli tühi — kirjeid ei muudetud';
+const USES_SHRUNK_SOURCE = 'Allikas sisaldab kasutusalasid üle poole vähem kui praegu';
 const NO_USES_SOURCE = 'Allikas ei sisaldanud ühtegi kasutusala — kirjeid ei muudetud';
 
 /** Uuendab allika tabeli. opts.onlyIds piirab „kadunud“ märkimise (testid). Tagastab ridade arvu allikas. */
@@ -77,6 +78,10 @@ export async function syncRegistrySource(source: RegistrySource, xml: string, op
   const parsed = parsePppUses(xml);
   // kaitse: kui register tuleb ilma ühegi kasutusalata (formaat muutunud), ära kustuta vanu
   if (!parsed.products.some((p) => p.uses.length)) throw new Error(NO_USES_SOURCE);
+  // kaitse: kui kasutusalade arv langeb alla poole praegusest, on allikas tõenäoliselt poolik — vanu ridu ei puudutata
+  const newUseCount = parsed.products.reduce((n, p) => n + p.uses.length, 0);
+  const storedUseCount = await prisma.priaPlantProtectionUse.count(opts.onlyIds ? { where: { product: { regNo: { in: opts.onlyIds as string[] } } } } : undefined);
+  if (storedUseCount > 0 && newUseCount < storedUseCount * 0.5) throw new Error(`${USES_SHRUNK_SOURCE}: ${newUseCount} uut vs ${storedUseCount} praegust — kirjeid ei muudetud`);
   const extra = new Map(parsed.products.map((p) => [p.regNo, p]));
   const now = opts.now ?? new Date();
   for (let i = 0; i < rows.length; i += CHUNK) {

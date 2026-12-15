@@ -32,7 +32,7 @@ export function parseCheckRequest(body: unknown): PppCheckRequest {
     mode: b.mode, fieldSeasonId: b.fieldSeasonId as number, fieldWorkId: optString(b.fieldWorkId), entryId: optString(b.entryId),
     date: optDate(b.date, 'date'), dateTo: optDate(b.dateTo, 'dateTo'), startTime: optTime(b.startTime, 'startTime'), endTime: optTime(b.endTime, 'endTime'),
     areaHa: optNum(b.areaHa),
-    lines: lines.flatMap((l: any) => { const articleId = optString(l?.articleId); return articleId ? [{ articleId, ratePerHa: optNum(l?.ratePerHa), quantity: optNum(l?.quantity) }] : []; })
+    lines: lines.flatMap((l: any) => { const articleId = optString(l?.articleId); return articleId ? [{ articleId, ratePerHa: optNum(l?.ratePerHa), quantity: optNum(l?.quantity), unit: optString(l?.unit) }] : []; })
   };
 }
 
@@ -48,11 +48,11 @@ export async function runPppCheck(body: unknown, now = new Date()): Promise<PppC
     const a = byId.get(l.articleId);
     if (!a?.priaPlantProtectionId) return [];
     const ratePerHa = l.ratePerHa ?? (l.quantity != null && req.areaHa ? l.quantity / req.areaHa : null);
-    return [{ productId: a.priaPlantProtectionId, ratePerHa, unit: a.unit }];
+    return [{ productId: a.priaPlantProtectionId, ratePerHa, unit: l.unit ?? a.unit }];
   });
   const key = req.mode === 'plan' ? `w:${req.fieldWorkId ?? '~'}` : req.entryId ? `e:${req.entryId}` : '~';
   return evaluateDraft(data, {
-    mode: req.mode, key, excludePlanKey: req.mode === 'entry' && req.fieldWorkId ? `w:${req.fieldWorkId}` : null,
+    mode: req.mode, key, workId: req.fieldWorkId, excludePlanKey: req.mode === 'entry' && req.fieldWorkId ? `w:${req.fieldWorkId}` : null,
     date: req.date, dateTo: req.dateTo, startTime: req.startTime, endTime: req.endTime, lines
   }, env);
 }

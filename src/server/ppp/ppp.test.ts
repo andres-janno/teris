@@ -67,6 +67,19 @@ describe('nimekirja kontroll', () => {
     expect(await as(t, () => pppMessagesForWork(s.w1))).toBeUndefined();
     expect(key((await as(t, () => pppMessagesForWork(s.plan)))!)).toEqual(['error:APPLICATIONS_EXCEEDED']);
   });
+  it('samad teated: üksiku kontrolli (kirjutatud ühikuga) ja nimekirja kontrolli tulemus ühtib', async () => {
+    // artikli ühik on l, kande rida on ml: 3000 ml / 10 ha = 0,3 l/ha ehk normi piires
+    const e = await as(t, async () => prisma.workEntry.create({ data: { fieldWorkId: s.w2, date: new Date('2026-07-20'), startTime: '23:00', endTime: '23:30', areaHa: 10,
+      lines: { create: [{ kind: 'MATERIAL', articleId: s.articleId, label: 'x', quantity: 3000, unit: 'ml' }] } } as any }));
+    const single = await as(t, () => runPppCheck({ mode: 'entry', fieldSeasonId: s.seasonId, fieldWorkId: s.w2, entryId: e.id, date: '2026-07-20', startTime: '23:00', endTime: '23:30', areaHa: 10,
+      lines: [{ articleId: s.articleId, quantity: 3000, unit: 'ml' }] }));
+    const batch = await as(t, () => checkPppForSeasons([s.seasonId]));
+    expect(single.messages.filter((m) => m.code !== 'REGISTRY_STALE')).toEqual(batch.entries[String(e.id)]);
+    expect(key(batch.entries[String(e.id)])).not.toContain('error:DOSE_ABOVE_MAX');
+    // ilma ühikuta kasutatakse artikli ühikut (l): 3000 l / 10 ha ületab normi
+    const noUnit = await as(t, () => runPppCheck({ mode: 'entry', fieldSeasonId: s.seasonId, fieldWorkId: s.w2, entryId: e.id, date: '2026-07-20', areaHa: 10, lines: [{ articleId: s.articleId, quantity: 3000 }] }));
+    expect(key(noUnit.messages)).toContain('error:DOSE_ABOVE_MAX');
+  });
   it('teine ettevõte ei näe midagi', async () => {
     const b = await as(other, () => checkPppForSeasons([s.seasonId]));
     expect(b).toEqual({ entries: {}, works: {} });

@@ -20,7 +20,7 @@ export async function checkPppForSeasons(seasonIds: number[], opts: { keepStale?
     for (const item of d.items) {
       if (!item.lines.length) continue;
       const r = await evaluateDraft(d, {
-        mode: item.kind === 'plan' ? 'plan' : 'entry', key: item.key, excludePlanKey: item.kind === 'entry' ? `w:${item.workId}` : null,
+        mode: item.kind === 'plan' ? 'plan' : 'entry', key: item.key, workId: item.workId, excludePlanKey: item.kind === 'entry' ? `w:${item.workId}` : null,
         date: item.date, dateTo: item.dateTo, startTime: item.startTime, endTime: item.endTime, lines: item.lines
       }, env, products);
       (item.kind === 'plan' ? out.works : out.entries)[String(item.id)] = notStale(r.messages, opts.keepStale);

@@ -47,6 +47,13 @@ describe('matchCropLabels päris registri juhud', () => {
   });
 });
 
+describe('käsitsi valik, mida registris pole', () => {
+  it('ükski käsitsi silt pole registris → loetakse seostamata; vähemalt üks on → jäävad kõik', () => {
+    expect(matchCropLabels(crop({ pppCropLabels: ['Vana nimi'] }), ['Kaer', 'Oder'])).toEqual({ labels: [], manual: true });
+    expect(matchCropLabels(crop({ pppCropLabels: ['Vana nimi', 'kaer'] }), ['Kaer', 'Oder'])).toEqual({ labels: ['Vana nimi', 'kaer'], manual: true });
+  });
+});
+
 describe('normalizePppLabels', () => {
   it('kärbib, eemaldab kordused ja tühjad', () => {
     expect(normalizePppLabels([' Kaer ', 'Kaer', '', 5, 'Hernes'])).toEqual(['Kaer', 'Hernes']);

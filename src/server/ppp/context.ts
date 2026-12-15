@@ -120,13 +120,13 @@ export async function evaluateDraft(data: SeasonPppData, self: PppDraft, env: Pp
   }
   const history: PppHistoryItem[] = data.items
     .filter((i) => i.key !== self.key && i.key !== self.excludePlanKey && i.date && i.lines.length)
-    .map((i) => ({ key: i.key, date: i.date!, dateTo: i.dateTo, regNos: i.lines.map((l) => products.get(l.productId)?.regNo).filter((x): x is string => !!x) }));
+    .map((i) => ({ key: i.key, kind: i.kind, workId: i.workId, date: i.date!, dateTo: i.dateTo, regNos: i.lines.map((l) => products.get(l.productId)?.regNo).filter((x): x is string => !!x) }));
   const ctx: PppCheckContext = {
     cropName: data.cropRef?.name ?? null,
     cropLabels: data.cropRef ? matchLabels(data.cropRef, env.labels) : null,
     history, harvest: data.harvest, waterBuffer: data.waterBuffer, registryAsOf: env.registryAsOf, today: env.today
   };
-  return checkPlantProtection({ mode: self.mode, key: self.key, date: self.date, dateTo: self.dateTo, startTime: self.startTime, endTime: self.endTime,
+  return checkPlantProtection({ mode: self.mode, key: self.key, workId: self.workId, date: self.date, dateTo: self.dateTo, startTime: self.startTime, endTime: self.endTime,
     lines: self.lines.flatMap((l) => { const product = products.get(l.productId); return product ? [{ product, ratePerHa: l.ratePerHa, unit: l.unit }] : []; }) }, ctx);
 }
 

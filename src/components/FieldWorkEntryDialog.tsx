@@ -247,7 +247,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   const pppRequest = useMemo<PppCheckRequest | null>(() => {
     if (activity !== PRIA_ACTIVITY.PLANT_PROTECTION || !date) return null;
     const registered = new Set(articles.filter((a) => a.priaPlantProtectionId).map((a) => a.id));
-    const lines = rows.filter((r) => r.articleId && registered.has(r.articleId)).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total) }));
+    const lines = rows.filter((r) => r.articleId && registered.has(r.articleId)).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total), unit: r.unit }));
     if (!lines.length) return null;
     return { mode: 'entry', fieldSeasonId: work.fieldSeasonId, fieldWorkId: work.id, entryId: entry?.id ?? null, date, dateTo: null,
       startTime: startTime || null, endTime: endTime || null, areaHa, lines };

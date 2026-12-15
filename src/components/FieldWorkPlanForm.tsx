@@ -145,7 +145,7 @@ const FieldWorkPlanEditor: React.FC<FieldWorkPlanFormProps> = ({ fieldSeasonId, 
   const pppRequest = useMemo<PppCheckRequest | null>(() => {
     if (activity !== PRIA_ACTIVITY.PLANT_PROTECTION || !usesMaterials) return null;
     const registered = new Set(articles.filter((a) => a.priaPlantProtectionId).map((a) => a.id));
-    const lines = rows.filter((r) => r.articleId && registered.has(r.articleId)).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total) }));
+    const lines = rows.filter((r) => r.articleId && registered.has(r.articleId)).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total), unit: r.unit }));
     if (!lines.length) return null;
     return { mode: 'plan', fieldSeasonId, fieldWorkId: work?.id ?? null, entryId: null, date: dateFrom || null, dateTo: dateTo || null,
       startTime: null, endTime: null, areaHa: area, lines };

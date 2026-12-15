@@ -26,22 +26,25 @@ export const plantProtectionTools = [
       plan: z.boolean().optional().describe('true = planeeritav töö (kellaaja ja puhvri kontrolli ei tehta)'),
       startTime: z.string().optional().describe('Algusaeg HH:MM'),
       endTime: z.string().optional().describe('Lõppaeg HH:MM'),
-      products: z.array(z.object({ article: z.string().min(1).describe('Artikli nimi (registriga seotud taimekaitsevahend)'), ratePerHa: z.number().positive().describe('Norm ha kohta artikli ühikus') })).min(1)
+      products: z.array(z.object({ article: z.string().min(1).describe('Artikli nimi (registriga seotud taimekaitsevahend)'), ratePerHa: z.number().positive().describe('Norm ha kohta (vaikimisi artikli ühikus)'), unit: z.string().min(1).optional().describe('Norme ühik (nt l, ml, kg, g); vaikimisi artikli ühik') })).min(1)
     },
     readOnly: true,
     run: async (i) => {
       const season = await resolveFieldSeason(i.field, i.year ?? tallinnYear());
       const date = parseDateInput(i.date, 'date')!;
-      const lines: { articleId: string; ratePerHa: number }[] = [];
+      const lines: { articleId: string; ratePerHa: number; unit: string }[] = [];
+      const unitsUsed: { article: string; unit: string }[] = [];
       for (const p of i.products) {
-        const arts = await prisma.article.findMany({ where: { name: { contains: p.article, mode: 'insensitive' } }, select: { id: true, name: true, priaPlantProtectionId: true }, take: 20 });
+        const arts = await prisma.article.findMany({ where: { name: { contains: p.article, mode: 'insensitive' } }, select: { id: true, name: true, unit: true, priaPlantProtectionId: true }, take: 20 });
         const a = pickOne('Artikkel', p.article, arts.map((x) => ({ id: x.id, label: x.name, keys: [x.name] })));
         const full = arts.find((x) => x.id === a.id)!;
         if (!full.priaPlantProtectionId) throw new ToolInputError(`Artikkel „${full.name}“ pole taimekaitsevahendite registriga seotud`);
-        lines.push({ articleId: full.id, ratePerHa: p.ratePerHa });
+        const unit = p.unit ?? full.unit;
+        lines.push({ articleId: full.id, ratePerHa: p.ratePerHa, unit });
+        unitsUsed.push({ article: full.name, unit });
       }
       const r = await runPppCheck({ mode: i.plan ? 'plan' : 'entry', fieldSeasonId: season.id, date: date.toISOString().slice(0, 10), startTime: i.startTime ?? null, endTime: i.endTime ?? null, lines });
-      return { field: season.label, date: fmtDate(date), messages: r.messages, checkedProducts: r.checkedProducts, registryAsOf: fmtDate(r.registryAsOf ? new Date(r.registryAsOf) : null), counts: pppCounts(r.messages), note: 'Kontroll on abivahend, mitte ametlik otsus.' };
+      return { field: season.label, date: fmtDate(date), messages: r.messages, checkedProducts: r.checkedProducts, registryAsOf: fmtDate(r.registryAsOf ? new Date(r.registryAsOf) : null), counts: pppCounts(r.messages), unitsUsed, note: 'Kontroll on abivahend, mitte ametlik otsus.' };
     }
   }),
   defineTool({
