@@ -93,11 +93,12 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
   const [pppRef, setPppRef] = useState<PppCropLabelsDto>({ auto: [], all: [] });
   // registri kultuuride soovitused (viivitusega); viga = tühi nimekiri
   useEffect(() => {
-    if (!isEditingCrop || !editCropName.trim()) { setPppRef({ auto: [], all: [] }); return; }
+    if (!isEditingCrop) { setPppRef({ auto: [], all: [] }); return; }
+    if (!editCropName.trim()) return;
     let cancelled = false;
     const t = setTimeout(() => {
       api.pppCropLabels({ name: editCropName, priaName: editCropPria.name || null, group: editCropGroup, winter: editCropIsWinter })
-        .then((r) => { if (!cancelled) setPppRef(r); })
+        .then((r) => { if (!cancelled) setPppRef((prev) => ({ auto: r.auto, all: prev.all.length ? prev.all : r.all })); })
         .catch(() => { if (!cancelled) setPppRef({ auto: [], all: [] }); });
     }, 400);
     return () => { cancelled = true; clearTimeout(t); };
