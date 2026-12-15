@@ -273,6 +273,7 @@ export const LayerControl: React.FC<LayerControlProps> = ({
                 <div className={LAYER_SUB_OPTIONS}>
                   <CheckboxField className={LAYER_OPTION} checked={visibility.drainageAreas} onCheckedChange={() => onToggleLayer('drainageAreas')} label="Drenaažiga alad" />
                   <CheckboxField className={LAYER_OPTION} checked={visibility.drainageDitches} onCheckedChange={() => onToggleLayer('drainageDitches')} label="Kraavid ja eesvoolud" />
+                  <span className={LAYER_SUBTEXT}>Nähtav suurendusel 12+</span>
                 </div>
               )}
             </LayerRow>

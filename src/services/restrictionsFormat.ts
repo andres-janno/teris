@@ -11,7 +11,7 @@ export function restrictionSummaryLine(r: SeasonRestrictions | undefined): strin
 
 export function sourceText(s: RestrictionSourceInfo): string {
   const head = [s.name, s.code ? `(${s.code})` : null].filter(Boolean).join(' ');
-  return [head || s.note, s.widthM ? `${s.widthM} m` : null].filter(Boolean).join(', ');
+  return [head, s.note, s.widthM ? `${s.widthM} m` : null].filter(Boolean).join(', ');
 }
 
 export function showUsable(areaHa: number, r: SeasonRestrictions | undefined): boolean {

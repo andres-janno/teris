@@ -6,7 +6,7 @@ import { formatQty } from '../services/units';
 import { formatDateTimeTallinn } from '../services/dateFormat';
 import { sourceText } from '../services/restrictionsFormat';
 import { RESTRICTION_LABEL, type SeasonRestrictions } from '../types/restrictions';
-import { Button, HelpHint, SectionTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, detailSectionClass, notesTextClass } from './ui';
+import { Button, cn, HelpHint, SectionTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, detailSectionClass, notesTextClass } from './ui';
 
 interface Props { fieldSeasonId: number | undefined; onUpdated?: (r: SeasonRestrictions) => void }
 
@@ -71,7 +71,7 @@ export const FieldRestrictionsSection: React.FC<Props> = ({ fieldSeasonId, onUpd
           )
       )}
       {r?.computedAt && (
-        <p className={notesTextClass}>
+        <p className={cn(notesTextClass, 'mt-2')}>
           {r.usableAreaHa != null && <>Kasutatav pindala {formatQty(r.usableAreaHa)} ha. </>}
           Arvutatud {formatDateTimeTallinn(r.computedAt)}. Etiketipõhised puhvrid (nt SPe3) pole arvestatud.
         </p>

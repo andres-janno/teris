@@ -13,7 +13,7 @@ export interface RestrictionSource {
   describe(p: Props): RestrictionSourceInfo;
 }
 
-const zone = (p: Props): RestrictionSourceInfo => ({ name: str(p.objekti_nimetus), code: str(p.kood), widthM: num(p.ulatus_m), note: str(p.voondi_nimetus) });
+const zone = (p: Props): RestrictionSourceInfo => ({ name: str(p.objekti_nimetus), code: null, widthM: num(p.ulatus_m), note: str(p.voondi_nimetus) });
 
 export const RESTRICTION_SOURCES: RestrictionSource[] = [
   { kind: 'WATER_PROTECTION', typeName: 'kitsendused:metsakas_kpois_RANNA_VOI_KALDA_VEEKAITSEVOOND', shape: 'area', describe: zone },

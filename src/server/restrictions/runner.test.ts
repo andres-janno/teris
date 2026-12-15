@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Feature, Polygon } from 'geojson';
 import { prisma, authDb, runAsTenant, tenantTransaction } from '../db';
-import { computeSeasonRestrictions, pendingSeasonIds, resetSeasonRestrictions, type RunnerDeps } from './runner';
+import { computeSeasonRestrictions, pendingSeasonIds, runRestrictionsPass, BREAKER_LIMIT, type RunnerDeps } from './runner';
 import { toLest } from './projection';
 
 const T = `test-tenant-restrictions-${process.pid}`;
@@ -64,6 +64,32 @@ describe('computeSeasonRestrictions', () => {
     expect(s.usableAreaHa).toBeCloseTo(0.9, 1);
     expect(s.restrictions.map((r) => r.kind).sort()).toEqual(['DRAINAGE_AREA', 'WATER_PROTECTION']);
   });
+  it('sama hooaja samaaegne arvutus ei riku unikaalsust', async () => {
+    layers = { 'kitsendused:metsakas_kpois_RANNA_VOI_KALDA_VEEKAITSEVOOND': [lestFeature(rect(0, 0, 0.1, 1), { objekti_nimetus: 'Oja', ulatus_m: 10 })] };
+    const r = await Promise.all([1, 2, 3].map(() => run(() => computeSeasonRestrictions(newSeason, deps))));
+    expect(r).toEqual(['ok', 'ok', 'ok']);
+    expect(await run(() => prisma.fieldSeasonRestriction.count({ where: { fieldSeasonId: newSeason } }))).toBe(1);
+  });
+  it('drenaažimärge langeb, kui viimasel hooajal on drenaažiala alla 0,1 ha või puudub', async () => {
+    const setDrainage = (ha: number) => { // ristkülik ~ ha hektarit (1 ha = 100 m x 100 m; FIELD on 100 m x 100 m)
+      const side = Math.sqrt(ha) * 1; // FIELD külg on 1 ühik = 100 m
+      layers = { 'pta:msr_vork': [lestFeature(rect(0, 0, side, side), { ehitise_nimi: 'Väike', ms_kood: '1' })] };
+    };
+    setDrainage(0.05);
+    await run(() => computeSeasonRestrictions(newSeason, deps));
+    expect((await run(() => prisma.field.findUniqueOrThrow({ where: { id: fieldId } }))).drainageSystem).toBe(false);
+    setDrainage(0.5);
+    await run(() => computeSeasonRestrictions(newSeason, deps));
+    expect((await run(() => prisma.field.findUniqueOrThrow({ where: { id: fieldId } }))).drainageSystem).toBe(true);
+    layers = {};
+    await run(() => computeSeasonRestrictions(newSeason, deps));
+    expect((await run(() => prisma.field.findUniqueOrThrow({ where: { id: fieldId } }))).drainageSystem).toBe(false);
+    layers = {
+      'kitsendused:metsakas_kpois_RANNA_VOI_KALDA_VEEKAITSEVOOND': [lestFeature(rect(0, 0, 0.1, 1), { objekti_nimetus: 'Oja', ulatus_m: 10 })],
+      'pta:msr_vork': [lestFeature(FIELD, { ehitise_nimi: 'Pakla II', ms_kood: '123', nahtuse_seletus_lyhi: 'reguleeriv võrk' })]
+    };
+    await run(() => computeSeasonRestrictions(newSeason, deps));
+  });
   it('drenaažimärge tuleb viimase hooaja järgi', async () => {
     expect((await run(() => prisma.field.findUniqueOrThrow({ where: { id: fieldId } }))).drainageSystem).toBe(true);
     layers = {};
@@ -72,9 +98,10 @@ describe('computeSeasonRestrictions', () => {
   });
   it('vea korral jääb eelmine tulemus ja salvestatakse viga', async () => {
     fail = true;
-    expect(await run(() => computeSeasonRestrictions(newSeason, deps))).toBe('error');
+    expect(await run(() => computeSeasonRestrictions(newSeason, deps))).toBe('unavailable'); // riigi teenuse viga
     const s = await run(() => prisma.fieldSeason.findUniqueOrThrow({ where: { id: newSeason }, include: { restrictions: true } }));
     expect(s.restrictions).toHaveLength(2);
+    expect(s.restrictionsComputedAt).not.toBeNull(); // viimane edukas aeg jääb
     expect(s.restrictionsError).toMatch(/503/);
     expect(s.restrictionsErrorAt).not.toBeNull();
     fail = false;
@@ -83,7 +110,7 @@ describe('computeSeasonRestrictions', () => {
 
 describe('pendingSeasonIds', () => {
   it('viga ootab tunni; muudetud kuju on aegunud; sama kuju ainult märgitakse', async () => {
-    await run(() => resetSeasonRestrictions(newSeason));
+    await run(() => tenantTransaction((tx) => tx.$executeRaw`UPDATE field_seasons SET restrictions_computed_at = NULL, restrictions_error_at = NULL WHERE id = ${newSeason}`));
     expect(await run(() => pendingSeasonIds(new Date()))).toContain(newSeason);
     await run(() => computeSeasonRestrictions(newSeason, deps));
     expect(await run(() => pendingSeasonIds(new Date()))).not.toContain(newSeason);
@@ -104,5 +131,49 @@ describe('pendingSeasonIds', () => {
     const tuesday4 = new Date('2026-12-22T02:00:00Z');
     expect(await run(() => pendingSeasonIds(monday4))).toContain(newSeason);
     expect(await run(() => pendingSeasonIds(tuesday4))).not.toContain(newSeason);
+  });
+});
+
+describe('pendingSeasonIds: vea ootamine ja sama kuju lühitee', () => {
+  const setErr = (id: number, interval: string) => run(() => tenantTransaction((tx) => tx.$executeRaw`UPDATE field_seasons SET restrictions_computed_at = NULL, restrictions_error = 'x', restrictions_error_at = now() - ${interval}::interval WHERE id = ${id}`));
+  it('viga alla tunni vana ei ole ootel, üle tunni on', async () => {
+    await setErr(oldSeason, '30 minutes');
+    expect(await run(() => pendingSeasonIds(new Date()))).not.toContain(oldSeason);
+    await setErr(oldSeason, '2 hours');
+    expect(await run(() => pendingSeasonIds(new Date()))).toContain(oldSeason);
+  });
+  it('sama kuju ainult märgitakse ja vea märge kustub', async () => {
+    layers = {};
+    await run(() => computeSeasonRestrictions(oldSeason, deps));
+    await run(() => tenantTransaction((tx) => tx.$executeRaw`UPDATE field_seasons SET restrictions_error = 'x', restrictions_error_at = now() - interval '2 hours', "updatedAt" = now() + interval '1 minute' WHERE id = ${oldSeason}`));
+    expect(await run(() => pendingSeasonIds(new Date()))).not.toContain(oldSeason);
+    const s = await run(() => prisma.fieldSeason.findUniqueOrThrow({ where: { id: oldSeason } }));
+    expect(s.restrictionsError).toBeNull();
+    expect(s.restrictionsErrorAt).toBeNull();
+  });
+});
+
+describe('runRestrictionsPass', () => {
+  const extra: number[] = [];
+  beforeAll(async () => {
+    await authDb().tenantLicense.create({ data: { tenantId: T, validUntil: new Date('2099-12-31'), modules: [] } });
+    await run(async () => { for (let y = 2000; y < 2007; y++) extra.push((await prisma.fieldSeason.create({ data: { fieldId, year: y, areaHa: 1, crop: 'Oder', geometry: FIELD } })).id); });
+  });
+  afterAll(async () => { await authDb().tenantLicense.deleteMany({ where: { tenantId: T } }); });
+
+  it('riigi teenuse viga järjest katkestab passi; katsetamata hooaegadele viga ei kirjutata', async () => {
+    fail = true;
+    const r = await runRestrictionsPass(deps, { tenantId: T, all: true });
+    fail = false;
+    expect(r).toEqual({ seasons: BREAKER_LIMIT, errors: BREAKER_LIMIT });
+    const rows = await run(() => prisma.fieldSeason.findMany({ select: { id: true, restrictionsError: true } }));
+    expect(rows.filter((x) => x.restrictionsError).length).toBe(BREAKER_LIMIT);
+  });
+  it('ühe hooaja ootamatu viga ei katkesta passi', async () => {
+    let calls = 0;
+    const flaky: RunnerDeps = { ...deps, now: () => { if (++calls === 2) throw new Error('hooaeg kadus'); return new Date(); } };
+    const total = (await run(() => prisma.fieldSeason.count()));
+    const r = await runRestrictionsPass(flaky, { tenantId: T, all: true });
+    expect(r).toEqual({ seasons: total, errors: 1 });
   });
 });

@@ -264,6 +264,10 @@ export const MapView: React.FC<MapViewProps> = ({
     // Create layer groups
     vehiclesLayerGroupRef.current = L.layerGroup().addTo(map);
     // Sajuradar põldude kohal, kuid markerite ja hüpikakende all; klikid lähevad läbi
+    // Viirutus põldude kohal (overlayPane 400), markerite ja hüpikute all
+    const hatchPane = map.createPane('restrictionHatchPane');
+    hatchPane.style.zIndex = '420';
+    hatchPane.style.pointerEvents = 'none';
     const radarPane = map.createPane('radarPane');
     radarPane.style.zIndex = '450';
     radarPane.style.pointerEvents = 'none';
@@ -404,7 +408,7 @@ export const MapView: React.FC<MapViewProps> = ({
       const cur = restrictionWmsRef.current[group];
       if (!layers) { if (cur && map.hasLayer(cur)) map.removeLayer(cur); continue; }
       if (!cur) {
-        restrictionWmsRef.current[group] = L.tileLayer.wms(RESTRICTION_WMS.url, { ...RESTRICTION_WMS, layers, zIndex: 290 }).addTo(map);
+        restrictionWmsRef.current[group] = L.tileLayer.wms(RESTRICTION_WMS.url, { ...RESTRICTION_WMS, layers, zIndex: 290, opacity: RESTRICTION_WMS.opacity[group] }).addTo(map);
       } else {
         cur.setParams({ layers } as L.WMSParams);
         if (!map.hasLayer(cur)) cur.addTo(map);
@@ -427,6 +431,7 @@ export const MapView: React.FC<MapViewProps> = ({
       if (!deducted.length) return;
       hatchLayerRef.current = L.geoJSON({ type: 'FeatureCollection', features: deducted.map((g) => ({ type: 'Feature', geometry: g.geometry, properties: {} })) } as any, {
         interactive: false,
+        pane: 'restrictionHatchPane',
         style: { color: '#dc2626', weight: 1, dashArray: '3 3', fillColor: 'url(#restriction-hatch)', fillOpacity: 1 }
       }).addTo(map);
     }).catch(() => { /* viirutus on lisainfo; vea korral jääb ära */ });

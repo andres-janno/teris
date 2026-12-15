@@ -49,6 +49,7 @@ interface FieldsTableViewProps {
   onSoilSampleUpdated?: (s: SoilSample) => void;
   onStartSoilDraw?: (s: SoilSample, fieldId: number | string, field: Polygon | MultiPolygon) => void;
   initialSoilSampleId?: number | null;
+  onRestrictionsUpdated?: () => void;
 }
 
 type TenureKind = 'owned' | 'rented' | 'mixed' | 'unknown';
@@ -129,7 +130,8 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
   weatherEnabled = false,
   onSoilSampleUpdated,
   onStartSoilDraw,
-  initialSoilSampleId
+  initialSoilSampleId,
+  onRestrictionsUpdated
 }) => {
   // Hooaja ilmakokkuvõte (külvist koristuseni) põllu hooaja kirje järgi
   const [weatherBySeason, setWeatherBySeason] = useState<Map<number, { gdd: number; precipMm: number }>>(new Map());
@@ -190,13 +192,14 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
   const totals = useMemo(() => filteredRows.reduce(
     (acc, r) => ({
       areaHa: acc.areaHa + (r.rec.areaHa || 0),
-      usableHa: acc.usableHa + (r.rec.restrictions?.usableAreaHa ?? r.rec.areaHa ?? 0),
+      usableHa: acc.usableHa + (r.rec.restrictions?.usableAreaHa ?? 0),
+      allUsable: acc.allUsable && r.rec.restrictions?.usableAreaHa != null,
       ownedHa: acc.ownedHa + r.ownedHa,
       rentedHa: acc.rentedHa + r.rentedHa,
       landTaxEur: acc.landTaxEur + r.landTaxEur,
       rentFeeEur: acc.rentFeeEur + r.rentFeeEur
     }),
-    { areaHa: 0, usableHa: 0, ownedHa: 0, rentedHa: 0, landTaxEur: 0, rentFeeEur: 0 }
+    { areaHa: 0, usableHa: 0, allUsable: true, ownedHa: 0, rentedHa: 0, landTaxEur: 0, rentFeeEur: 0 }
   ), [filteredRows]);
 
   const handleExportCsv = () => {
@@ -427,7 +430,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                         <strong className="tabular-nums">{fmtHa(totals.areaHa)} ha</strong>
                       </div>
                     </TableCell>
-                    <TableCell numeric><strong className="tabular-nums">{fmtHa(totals.usableHa)} ha</strong></TableCell>
+                    <TableCell numeric><strong className="tabular-nums">{totals.allUsable ? `${fmtHa(totals.usableHa)} ha` : '—'}</strong></TableCell>
                     <TableCell />
                     <TableCell />
                     <TableCell />
@@ -473,6 +476,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                 onSoilSampleUpdated={onSoilSampleUpdated}
                 onStartSoilDraw={onStartSoilDraw}
                 initialSoilSampleId={initialSoilSampleId}
+                onRestrictionsUpdated={onRestrictionsUpdated}
               />
             )}
           </div>

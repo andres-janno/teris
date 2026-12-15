@@ -18,8 +18,8 @@ describe('restrictionsFormat', () => {
     expect(restrictionSummaryLine(undefined)).toBe('');
   });
   it('allika tekst', () => {
-    expect(sourceText(r.items[0].sources[0])).toBe('Oja, 10 m');
-    expect(sourceText(r.items[2].sources[0])).toBe('Pakla II (6105)');
+    expect(sourceText(r.items[0].sources[0])).toBe('Oja, Ranna või kalda veekaitsevöönd, 10 m');
+    expect(sourceText(r.items[2].sources[0])).toBe('Pakla II (6105), reguleeriv võrk');
   });
   it('kasutatav ainult kui erineb', () => {
     expect(showUsable(10, r)).toBe(true);

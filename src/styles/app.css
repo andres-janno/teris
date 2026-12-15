@@ -35,6 +35,7 @@
 @source '../components/FieldsTableView.tsx';
 @source '../components/FieldIdentityCell.tsx';
 @source '../components/FieldMapCard.tsx';
+@source '../components/FieldRestrictionsSection.tsx';
 @source '../components/FieldNdviBlock.tsx';
 @source '../components/FieldContextMenu.tsx';
 @source '../components/WorkRegisterModal.tsx';

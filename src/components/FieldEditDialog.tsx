@@ -51,6 +51,7 @@ interface FieldEditDialogProps {
   onSoilSampleUpdated?: (s: SoilSample) => void;
   onStartSoilDraw?: (s: SoilSample, fieldId: number | string, field: Polygon | MultiPolygon) => void;
   initialSoilSampleId?: number | null; // avab proovi akna kohe (pärast joonistamist)
+  onRestrictionsUpdated?: () => void; // pärast piirangute käsitsi ümberarvutust (põldude andmed uuesti)
 }
 
 export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
@@ -67,9 +68,13 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
   weatherEnabled = false,
   onSoilSampleUpdated,
   onStartSoilDraw,
-  initialSoilSampleId
+  initialSoilSampleId,
+  onRestrictionsUpdated
 }) => {
   const seasonRec = field.history.find((h) => h.year === selectedYear);
+  // Drenaažimärge tuleb viimase hooaja arvutusest; enne arvutust pole „Ei“ tõene
+  const latestRec = field.history.reduce<(typeof field.history)[number] | null>((a, h) => (!a || h.year > a.year ? h : a), null);
+  const drainageComputed = !!latestRec?.restrictions?.computedAt;
   // Valitud hooaja põllukuju mullaproovide jaoks
   const seasonGeometry = useMemo(() => {
     const g = field.history.find((h) => h.year === selectedYear)?.geometry as any;
@@ -430,7 +435,7 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
               tabIndex={-1}
               placeholder="Ei"
               title={DRAINAGE_AUTO_HINT}
-              value={field.drainageSystem ? 'Jah' : 'Ei'}
+              value={drainageComputed ? (field.drainageSystem ? 'Jah' : 'Ei') : '—'}
               className={AUTO_INPUT_CLASS}
             />
           </Field>
@@ -639,7 +644,7 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
       )}
 
       <div className={INSIGHTS_CLASS}>
-        <FieldRestrictionsSection fieldSeasonId={seasonRec?.fieldSeasonId} />
+        <FieldRestrictionsSection fieldSeasonId={seasonRec?.fieldSeasonId} onUpdated={onRestrictionsUpdated} />
       </div>
 
       {/* Cadastral Parcels Management for Selected Year */}

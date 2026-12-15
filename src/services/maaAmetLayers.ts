@@ -43,6 +43,8 @@ export const RESTRICTION_WMS = {
   version: '1.1.1',
   minZoom: 12,
   maxZoom: 20,
+  /** Poolläbipaistvus rühma kohta: maaparanduse WMS on tumepruun ega tohi alumist kaarti katta */
+  opacity: { restrictions: 0.6, drainage: 0.45 } as Record<'restrictions' | 'drainage', number>,
   attribution: '&copy; <a href="https://geoportaal.maaruum.ee" target="_blank" rel="noreferrer">Maa- ja Ruumiamet</a>, Keskkonnaagentuur'
 };
 

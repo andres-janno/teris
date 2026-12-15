@@ -19,6 +19,7 @@ const PARALLEL = 2;
 const PAUSE_MS = 200;
 const TICK_MS = 2 * 60_000;
 const MAX_ERROR_LEN = 500;
+export const BREAKER_LIMIT = 5; // järjest nii palju riigi teenuse vigu → pass katkeb
 
 export type RunnerDeps = { now: () => Date; fetchLayer: (typeName: string, bbox: Bbox3301) => Promise<Feature[]> };
 export const defaultRunnerDeps: RunnerDeps = { now: () => new Date(), fetchLayer: (t, b) => wfsFetchLayer(t, b) };
@@ -50,22 +51,29 @@ export async function syncFieldDrainage(fieldId: number): Promise<void> {
   await tenantTransaction((tx) => tx.$executeRaw`UPDATE fields SET "drainageSystem" = ${has} WHERE id = ${fieldId} AND "drainageSystem" IS DISTINCT FROM ${has}`);
 }
 
-export async function computeSeasonRestrictions(fieldSeasonId: number, deps: RunnerDeps = defaultRunnerDeps): Promise<'ok' | 'error'> {
+/** 'unavailable' = riigi teenus ei vastanud (viga on salvestatud, aga see loeb lüliti ette); 'error' = muu viga. */
+export async function computeSeasonRestrictions(fieldSeasonId: number, deps: RunnerDeps = defaultRunnerDeps): Promise<'ok' | 'error' | 'unavailable'> {
   const s = await prisma.fieldSeason.findUniqueOrThrow({ where: { id: fieldSeasonId }, select: { id: true, fieldId: true, areaHa: true, geometry: true } });
   const now = deps.now();
   const hash = seasonHash(s.geometry, s.areaHa);
   let result: ReturnType<typeof computeRestrictions>;
+  let remote = false;
   try {
     const g = s.geometry as unknown as Polygon | MultiPolygon;
     if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon')) throw new Error('Põllul pole kuju');
-    result = computeRestrictions(g, s.areaHa, await fetchAll(lestBbox(g, BBOX_MARGIN_M), deps));
+    let sources: SourceFeature[];
+    try { sources = await fetchAll(lestBbox(g, BBOX_MARGIN_M), deps); }
+    catch (e) { remote = true; throw e; }
+    result = computeRestrictions(g, s.areaHa, sources);
   } catch (err) {
     const msg = String((err as Error).message ?? err).slice(0, MAX_ERROR_LEN);
     console.error(`restrictions: hooaeg ${fieldSeasonId}:`, msg);
     await tenantTransaction((tx) => tx.$executeRaw`UPDATE field_seasons SET restrictions_error = ${msg}, restrictions_error_at = ${now} WHERE id = ${fieldSeasonId}`);
-    return 'error';
+    return remote ? 'unavailable' : 'error';
   }
   await tenantTransaction(async (tx) => {
+    // Sama hooaega võib samal ajal arvutada teine protsess (CLI, ajasti, käsitsi nupp): kirjutamine järjekorda
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(7311, ${fieldSeasonId}::int)`;
     await tx.fieldSeasonRestriction.deleteMany({ where: { fieldSeasonId } });
     if (result.rows.length) {
       await tx.fieldSeasonRestriction.createMany({
@@ -77,11 +85,6 @@ export async function computeSeasonRestrictions(fieldSeasonId: number, deps: Run
   });
   await syncFieldDrainage(s.fieldId);
   return 'ok';
-}
-
-/** Tühjendab arvutuse aja ja vea (käsitsi „Arvuta uuesti“). */
-export async function resetSeasonRestrictions(fieldSeasonId: number): Promise<void> {
-  await tenantTransaction((tx) => tx.$executeRaw`UPDATE field_seasons SET restrictions_computed_at = NULL, restrictions_error_at = NULL WHERE id = ${fieldSeasonId}`);
 }
 
 const isWeeklyWindow = (now: Date): boolean => {
@@ -109,7 +112,7 @@ export async function pendingSeasonIds(now: Date): Promise<number[]> {
     if (!stale && r.hash === seasonHash(r.geometry, r.areaHa)) touch.push(r.id);
     else out.push(r.id);
   }
-  if (touch.length) await tenantTransaction((tx) => tx.$executeRaw`UPDATE field_seasons SET restrictions_computed_at = ${now} WHERE id = ANY(${touch})`);
+  if (touch.length) await tenantTransaction((tx) => tx.$executeRaw`UPDATE field_seasons SET restrictions_computed_at = ${now}, restrictions_error = NULL, restrictions_error_at = NULL WHERE id = ANY(${touch})`);
   return out;
 }
 
@@ -123,13 +126,25 @@ export async function runRestrictionsPass(deps: RunnerDeps = defaultRunnerDeps, 
     const now = deps.now();
     const today = tallinnToday(now);
     const licenses = await authDb().tenantLicense.findMany({ where: opts.tenantId ? { tenantId: opts.tenantId } : {}, select: { tenantId: true, modules: true, validUntil: true } });
+    let streak = 0, tripped = false;
     for (const l of licenses.filter((x) => !licenseState(x, today).readOnly)) {
+      if (tripped) break;
       try {
         await runAsTenant(l.tenantId, async () => {
           const ids = opts.all ? (await prisma.fieldSeason.findMany({ select: { id: true }, orderBy: [{ year: 'desc' }, { id: 'asc' }] })).map((r) => r.id) : await pendingSeasonIds(now);
           for (const id of ids) {
             seasons++;
-            if ((await computeSeasonRestrictions(id, deps)) === 'error') errors++;
+            try {
+              const r = await computeSeasonRestrictions(id, deps);
+              if (r === 'ok') { streak = 0; continue; }
+              errors++;
+              streak = r === 'unavailable' ? streak + 1 : 0;
+            } catch (err) { errors++; console.error(`restrictions: hooaeg ${id} ebaõnnestus:`, err); }
+            if (streak >= BREAKER_LIMIT) {
+              tripped = true;
+              console.error(`restrictions: riigi teenus ei vasta (${streak} viga järjest), pass katkestatud`);
+              return;
+            }
           }
         });
       } catch (err) { console.error(`restrictions: ettevõte ${l.tenantId} ebaõnnestus:`, err); }

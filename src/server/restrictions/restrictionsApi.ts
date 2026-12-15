@@ -4,7 +4,7 @@ import type { Geometry } from 'geojson';
 import { prisma } from '../db.ts';
 import { json } from '../http.ts';
 import { RESTRICTION_KINDS, type RestrictionKind, type RestrictionSourceInfo, type SeasonRestrictions, type SeasonRestrictionsDetail } from '../../types/restrictions.ts';
-import { computeSeasonRestrictions, resetSeasonRestrictions } from './runner.ts';
+import { computeSeasonRestrictions } from './runner.ts';
 
 type SummaryInput = {
   id: number; usableAreaHa: number | null; restrictionsComputedAt: Date | null; restrictionsError: string | null; restrictionsErrorAt: Date | null;
@@ -43,7 +43,6 @@ export async function handleRestrictions(_req: IncomingMessage, res: ServerRespo
   const id = Number(m[1]);
   if (m[2] && method === 'POST') {
     if (!(await prisma.fieldSeason.findUnique({ where: { id }, select: { id: true } }))) { json(res, { error: 'Hooaega ei leitud' }, 404); return true; }
-    await resetSeasonRestrictions(id);
     await computeSeasonRestrictions(id);
   } else if (m[2] || method !== 'GET') {
     json(res, { error: 'Meetod pole lubatud' }, 405);

@@ -242,6 +242,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
   // 1. Põldude ja külvikorra master-register (andmebaasist)
   const [masterFields, setMasterFields] = useState<MasterField[]>([]);
+  const refreshMasterFields = useCallback(() => { api.getMasterFields().then(setMasterFields).catch((err) => console.error('Põldude uuendamine ebaõnnestus:', err)); }, []);
 
   // Hooaja valik: vaikimisi hooaeg −4 … +3, ainult hooaegade tabelis olevad aastad
   const availableYears = React.useMemo(() => seasonSelectorYears(seasons), [seasons]);
@@ -1905,6 +1906,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             weatherEnabled={hasModule(user, 'WEATHER')}
             onSoilSampleUpdated={handleSoilSampleUpdated}
             onStartSoilDraw={handleStartSoilDraw}
+            onRestrictionsUpdated={refreshMasterFields}
           />
         </Suspense>
       )}
@@ -2230,6 +2232,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             onSoilSampleUpdated={handleSoilSampleUpdated}
             onStartSoilDraw={handleStartSoilDraw}
             initialSoilSampleId={reopenSoilSampleId}
+            onRestrictionsUpdated={refreshMasterFields}
           />
         </Suspense>
       )}

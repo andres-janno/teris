@@ -20,4 +20,9 @@ describe('RESTRICTION_SOURCES', () => {
   it('veekaitsevöönd: laius meetrites', () => {
     expect(src('WATER_PROTECTION').describe(props('veekaitsevoond.json')).widthM).toBeGreaterThan(0);
   });
+  it('veekaitsevöönd: tehniline kood ei satu allikasse, nimetus jääb märkuseks', () => {
+    const i = src('WATER_PROTECTION').describe(props('veekaitsevoond.json'));
+    expect(i.code).toBeNull();
+    expect(i.note).toBe('Ranna või kalda veekaitsevöönd');
+  });
 });
