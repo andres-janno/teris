@@ -37,8 +37,10 @@ describe('parsePppUses (päris registri väljavõte)', () => {
     expect(rows[0]).toMatchObject({ cropLabel: 'Mittepõllumajanduslikud alad', eppoCode: 'YNKKX', doseMin: 6, doseMax: 25, unit: 'kg/ha', maxApplications: 4 });
     expect(rows[1]).toMatchObject({ cropLabel: 'Söödavad kultuurid', eppoCode: null, place: 'Kasvuhoone' });
   });
-  it('lugemata väli (Goltixi tundmatu silt) läheb loendurisse', () => {
-    expect(parsed.unreadFields).toBe(4);
+  it('Toooode on teadaolev ignoreeritud väli, päris tundmatu silt läheb loendurisse', () => {
+    expect(parsed.unreadFields).toBe(0);
+    const x = `<Taimekaitsevahendid><Taimekaitsevahend><RegistreerimiseNumber>9</RegistreerimiseNumber><Kasutusalad><Kasutusala><Kasutusala>Kaer</Kasutusala><Uusvali>1</Uusvali><Toooode>5</Toooode></Kasutusala></Kasutusalad></Taimekaitsevahend></Taimekaitsevahendid>`;
+    expect(parsePppUses(x).unreadFields).toBe(1);
   });
   it('üksik Kulunorm1 ja vigased väärtused', () => {
     const x = `<Taimekaitsevahendid><Taimekaitsevahend><RegistreerimiseNumber>9</RegistreerimiseNumber><TaimekaitsevahendiNimi>X</TaimekaitsevahendiNimi><TurulelaskmiseLoaLopptahtaeg>kunagi</TurulelaskmiseLoaLopptahtaeg><Kasutusalad><Kasutusala><Kasutusala>Kaer(AVESA)</Kasutusala><Kulunorm1>2.5</Kulunorm1><Uhik>l/ha</Uhik><KasutamiseKoht>Avamaa</KasutamiseKoht><Piirangud></Piirangud><Ooteaeg>kaks</Ooteaeg><TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil><TootlemisteIntervall></TootlemisteIntervall></Kasutusala></Kasutusalad></Taimekaitsevahend></Taimekaitsevahendid>`;
@@ -63,6 +65,8 @@ describe('abifunktsioonid', () => {
     expect(waterBufferM('Mittepritsitav puhvertsoon 30 m veepiirist veeorganismide kaitseks')).toBe(30);
     expect(waterBufferM('Kulunormiga 0,5 l/ha ei tohi pritsida veekogudele lähemal kui 5 m')).toBe(5);
     expect(waterBufferM('Veeorganismide kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 10 m pinnaveekogudest. Mittesihtmärktaimede kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 5 m põllumajanduses mittekasutatavast maast.')).toBe(10);
+    expect(waterBufferM('Veeorganismide kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 20 meetrit (kui kulunorm on 0,5 l/ha) või 30 meetrit (kui kulunorm on 0,75 l/ha) pinnaveekogudest.')).toBe(30);
+    expect(waterBufferM('Veeorganismide kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 10 meetrit pinnaveekogust. Mittesihtmärktaimede kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 5 meetrit (kui kulunorm on 1,0 l/ha) või 10 meetrit (kui kulunorm on 1,5 l/ha) põllumajanduses mittekasutatavast maast.')).toBe(10);
     expect(waterBufferM('')).toBeNull();
   });
   it('pollinatorNightOnly', () => {

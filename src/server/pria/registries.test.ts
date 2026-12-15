@@ -85,7 +85,7 @@ describe('syncRegistrySource: taimekaitse kasutusalad', () => {
 
   it('tundmatu väli loendatakse lugemata väljaks', async () => {
     let unread = -1;
-    await syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}1`, [use('Kaer', '<Toooode>5</Toooode>')]), product(`${P}2`, [use('Nisu')])), { onlyIds: ids, onUnread: (n) => { unread = n; } });
+    await syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}1`, [use('Kaer', '<Uusvali>5</Uusvali>')]), product(`${P}2`, [use('Nisu')])), { onlyIds: ids, onUnread: (n) => { unread = n; } });
     expect(unread).toBe(1);
   });
 });

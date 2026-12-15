@@ -13,7 +13,8 @@ export interface PppUseRow {
 }
 export interface PppProductUses { regNo: string; authorizationEndsAt: Date | null; uses: PppUseRow[] }
 
-const KNOWN = new Set(['Kasutusala', 'Kahjustaja', 'Kulunorm1', 'Kulunorm2', 'Uhik', 'KasutamiseKoht', 'Piirangud', 'Ooteaeg', 'TootlemiskordiKasvuperioodil', 'TootlemisteIntervall']);
+const KNOWN = new Set(['Kasutusala', 'Kahjustaja', 'Kulunorm1', 'Kulunorm2', 'Uhik', 'KasutamiseKoht', 'Piirangud', 'Ooteaeg', 'TootlemiskordiKasvuperioodil', 'TootlemisteIntervall',
+  'Toooode']); // Toooode: registri tundmatu, kasutuseta väli (403 rida) — teadlikult ignoreeritud, et lugemata väljade loendur oleks normaalselt 0
 const first = (v: unknown): unknown => (Array.isArray(v) ? v[0] : v);
 const text = (v: unknown): string => { const f = first(v); return typeof f === 'string' ? f.trim() : ''; };
 
@@ -30,7 +31,7 @@ export function waterBufferM(restrictions: string): number | null {
   let best: number | null = null;
   for (const s of restrictions.split(SENTENCE_SPLIT)) {
     if (!/veekogu|veepiir/i.test(s) || /mittekasutatav/i.test(s)) continue;
-    for (const m of s.matchAll(/(\d+(?:[.,]\d+)?)\s*m(?![\p{L}\d])/gu)) {
+    for (const m of s.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:m|meetr\p{L}*)(?![\p{L}\d])/gu)) {
       const n = Number(m[1].replace(',', '.'));
       if (best === null || n > best) best = n;
     }
