@@ -144,11 +144,12 @@ const FieldWorkPlanEditor: React.FC<FieldWorkPlanFormProps> = ({ fieldSeasonId, 
   // taimekaitse kontrolli päring: ainult taimekaitseplaan koos registriga seotud materjaliga; kuupäevata plaani puhul kontrollib server ainult kultuuri ja normi
   const pppRequest = useMemo<PppCheckRequest | null>(() => {
     if (activity !== PRIA_ACTIVITY.PLANT_PROTECTION || !usesMaterials) return null;
-    const lines = rows.filter((r) => r.articleId).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total) }));
+    const registered = new Set(articles.filter((a) => a.priaPlantProtectionId).map((a) => a.id));
+    const lines = rows.filter((r) => r.articleId && registered.has(r.articleId)).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total) }));
     if (!lines.length) return null;
     return { mode: 'plan', fieldSeasonId, fieldWorkId: work?.id ?? null, entryId: null, date: dateFrom || null, dateTo: dateTo || null,
       startTime: null, endTime: null, areaHa: area, lines };
-  }, [activity, usesMaterials, rows, fieldSeasonId, work?.id, dateFrom, dateTo, area]);
+  }, [activity, usesMaterials, rows, articles, fieldSeasonId, work?.id, dateFrom, dateTo, area]);
   // Plaanitud töötaja, keda pole töötajate loendis (nt PRIA impordist), jääb valikusse
   const workerOptions = work?.plannedWorkerId && !workers.some((w) => w.id === work.plannedWorkerId)
     ? [...workers, { id: work.plannedWorkerId, name: work.plannedWorkerName ?? work.plannedWorkerId }]

@@ -246,11 +246,12 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   // et server ei loeks töö plaani ja muudetavat kannet topelt
   const pppRequest = useMemo<PppCheckRequest | null>(() => {
     if (activity !== PRIA_ACTIVITY.PLANT_PROTECTION || !date) return null;
-    const lines = rows.filter((r) => r.articleId).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total) }));
+    const registered = new Set(articles.filter((a) => a.priaPlantProtectionId).map((a) => a.id));
+    const lines = rows.filter((r) => r.articleId && registered.has(r.articleId)).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total) }));
     if (!lines.length) return null;
     return { mode: 'entry', fieldSeasonId: work.fieldSeasonId, fieldWorkId: work.id, entryId: entry?.id ?? null, date, dateTo: null,
       startTime: startTime || null, endTime: endTime || null, areaHa, lines };
-  }, [activity, date, startTime, endTime, areaHa, rows, work.fieldSeasonId, work.id, entry?.id]);
+  }, [activity, date, startTime, endTime, areaHa, rows, articles, work.fieldSeasonId, work.id, entry?.id]);
   const [error, setError] = useState<string | null>(null);
 
   // Manused: olemasoleval kandel laetakse kohe üles; uuel ootavad brauseris kuni salvestamiseni (flushTo)
