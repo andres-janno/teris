@@ -10,7 +10,12 @@ describe('scopeTenantArgs', () => {
     expect(TENANT_MODELS.has('Session')).toBe(false);
     expect(TENANT_MODELS.has('Tenant')).toBe(false);
     expect(TENANT_MODELS.has('TenantLicense')).toBe(false);
-    expect(TENANT_MODELS.size).toBe(45);
+    expect(TENANT_MODELS.size).toBe(46);
+  });
+
+  it('hommikuse kokkuvõtte tabelid: pritsimisreeglid on ettevõtte oma, prognoosiruut platvormi oma', () => {
+    expect(TENANT_MODELS.has('SprayWeatherRule')).toBe(true);
+    expect(TENANT_MODELS.has('WeatherForecastCell')).toBe(false);
   });
 
   it('taimekaitseregistri tabelid on platvormi omad (ilma tenantId-ta, ettevõttefiltrita)', () => {

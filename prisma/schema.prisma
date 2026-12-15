@@ -1500,6 +1500,10 @@ model User {
   lastLoginAt         DateTime?
   lastSeenReleaseAt   DateTime? @map("last_seen_release_at") // viimati nähtud uuenduste teavitus
   receiveReleaseNotes Boolean   @default(true) @map("receive_release_notes") // kas saata uuenduste e-kirju
+  morningSummaryEmail        Boolean   @default(false) @map("morning_summary_email") // hommikune kokkuvõte e-postiga (vaikimisi väljas)
+  morningSummaryTime         String    @default("06:00") @map("morning_summary_time") // HH:MM Tallinna aja järgi, 05:00–09:00 poole tunni kaupa
+  morningSummaryWeekdaysOnly Boolean   @default(true) @map("morning_summary_weekdays_only") // laupäeval ja pühapäeval ei saadeta
+  morningSummarySentOn       DateTime? @map("morning_summary_sent_on") @db.Date // Tallinna kuupäev, mil viimati edukalt saadetud
   personalCode        String?   @map("personal_code") // PRIA saatja isikukood (X-Road-UserId); teistele ei kuvata
   personalCodeCountry String    @default("EST") @map("personal_code_country") // EST | FIN | LVA | LTU
   createdAt           DateTime  @default(now())
@@ -1970,6 +1974,39 @@ model WeatherPoint {
 
   @@unique([lat, lon])
   @@map("weather_points")
+}
+
+// Met Norway tunniprognoos 0,05° ruudu kohta (platvormi tabel ilma tenant_id-ta, nagu weather_points).
+// Vahemälu: uus päring ainult kui expires_at on möödas; last_modified läheb If-Modified-Since päisesse (src/server/morning/forecast.ts).
+model WeatherForecastCell {
+  id           Int       @id @default(autoincrement())
+  lat          Float // ruudu keskpunkt (0,05° ruudustik)
+  lon          Float
+  fetchedAt    DateTime  @map("fetched_at") // viimane edukas 200-vastus
+  expiresAt    DateTime  @map("expires_at") // Expires päis (304 või viga lükkab edasi)
+  lastModified String?   @map("last_modified") // Last-Modified päis tekstina
+  hours        Json // ForecastHour[]: ainult tunnised read (src/types/morning.ts)
+  error        String? // viimane laadimisviga
+  errorAt      DateTime? @map("error_at")
+
+  @@unique([lat, lon])
+  @@map("weather_forecast_cells")
+}
+
+// Ettevõtte pritsimisreeglid: rida puudub → vaikeväärtused (DEFAULT_SPRAY_RULES). Muudab ainult admin.
+model SprayWeatherRule {
+  id             String   @id @default(cuid())
+  tenantId       String   @unique @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id") // Ettevõte; täitub päringu kontekstist
+  maxWindMs      Float    @map("max_wind_ms") // tuul kuni (m/s), piiril lubatud
+  maxGustMs      Float    @map("max_gust_ms") // puhangud kuni (m/s)
+  dryHoursAfter  Int      @map("dry_hours_after") // sajuta sel ja nii mitmel järgmisel tunnil
+  minTempC       Float    @map("min_temp_c")
+  maxTempC       Float    @map("max_temp_c")
+  minHumidityPct Float    @map("min_humidity_pct")
+  minWindowHours Int      @map("min_window_hours") // aken ≥ nii mitu järjestikust tundi
+  updatedAt      DateTime @updatedAt
+
+  @@map("spray_weather_rules")
 }
 
 model WeatherDaily {
