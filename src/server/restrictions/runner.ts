@@ -29,19 +29,22 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const seasonHash = (geometry: unknown, areaHa: number): string =>
   createHash('sha1').update(JSON.stringify(geometry)).update(`|${areaHa}`).digest('hex');
 
-async function fetchAll(bbox: Bbox3301, deps: RunnerDeps): Promise<SourceFeature[]> {
-  const out: SourceFeature[] = [];
+/** Võrgust toodud toorobjektid (EPSG:3301); ümberprojitseerimine tehakse eraldi, et geomeetriavead ei loeks teenuse veaks. */
+async function fetchAll(bbox: Bbox3301, deps: RunnerDeps): Promise<{ src: (typeof RESTRICTION_SOURCES)[number]; features: Feature[] }[]> {
+  const out: { src: (typeof RESTRICTION_SOURCES)[number]; features: Feature[] }[] = [];
   const queue = [...RESTRICTION_SOURCES];
   const worker = async () => {
     for (let src = queue.shift(); src; src = queue.shift()) {
-      const features = await deps.fetchLayer(src.typeName, bbox);
-      for (const f of features) out.push({ kind: src.kind, geometry: toWgs84(f.geometry), info: src.describe((f.properties ?? {}) as Record<string, unknown>) });
+      out.push({ src, features: await deps.fetchLayer(src.typeName, bbox) });
       await sleep(PAUSE_MS);
     }
   };
   await Promise.all(Array.from({ length: PARALLEL }, worker));
   return out;
 }
+
+const toSourceFeatures = (raw: Awaited<ReturnType<typeof fetchAll>>): SourceFeature[] =>
+  raw.flatMap(({ src, features }) => features.map((f) => ({ kind: src.kind, geometry: toWgs84(f.geometry), info: src.describe((f.properties ?? {}) as Record<string, unknown>) })));
 
 export async function syncFieldDrainage(fieldId: number): Promise<void> {
   const latest = await prisma.fieldSeason.findFirst({ where: { fieldId }, orderBy: { year: 'desc' }, select: { id: true, restrictionsComputedAt: true } });
@@ -61,10 +64,11 @@ export async function computeSeasonRestrictions(fieldSeasonId: number, deps: Run
   try {
     const g = s.geometry as unknown as Polygon | MultiPolygon;
     if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon')) throw new Error('Põllul pole kuju');
-    let sources: SourceFeature[];
-    try { sources = await fetchAll(lestBbox(g, BBOX_MARGIN_M), deps); }
+    const bbox = lestBbox(g, BBOX_MARGIN_M); // geomeetriaviga ei ole teenuse viga
+    let raw: Awaited<ReturnType<typeof fetchAll>>;
+    try { raw = await fetchAll(bbox, deps); }
     catch (e) { remote = true; throw e; }
-    result = computeRestrictions(g, s.areaHa, sources);
+    result = computeRestrictions(g, s.areaHa, toSourceFeatures(raw));
   } catch (err) {
     const msg = String((err as Error).message ?? err).slice(0, MAX_ERROR_LEN);
     console.error(`restrictions: hooaeg ${fieldSeasonId}:`, msg);

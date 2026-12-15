@@ -70,6 +70,12 @@ describe('computeSeasonRestrictions', () => {
     expect(r).toEqual(['ok', 'ok', 'ok']);
     expect(await run(() => prisma.fieldSeasonRestriction.count({ where: { fieldSeasonId: newSeason } }))).toBe(1);
   });
+  it('geomeetriaviga ei ole teenuse viga (ei loe lüliti poole)', async () => {
+    layers = { 'pta:msr_vork': [{ type: 'Feature', geometry: null as unknown as Polygon, properties: {} }] };
+    expect(await run(() => computeSeasonRestrictions(newSeason, deps))).toBe('error');
+    layers = {};
+    await run(() => computeSeasonRestrictions(newSeason, deps));
+  });
   it('drenaažimärge langeb, kui viimasel hooajal on drenaažiala alla 0,1 ha või puudub', async () => {
     const setDrainage = (ha: number) => { // ristkülik ~ ha hektarit (1 ha = 100 m x 100 m; FIELD on 100 m x 100 m)
       const side = Math.sqrt(ha) * 1; // FIELD külg on 1 ühik = 100 m

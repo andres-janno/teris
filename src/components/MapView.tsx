@@ -419,6 +419,7 @@ export const MapView: React.FC<MapViewProps> = ({
   // Valitud põllu hooaja mahaarvatavad alad (veekaitsevöönd, väetamis-/taimekaitsekeeld) viirutatult
   const hatchLayerRef = useRef<L.GeoJSON | null>(null);
   const selectedSeasonId = selectedField?.properties.restrictions?.fieldSeasonId ?? null;
+  const selectedComputedAt = selectedField?.properties.restrictions?.computedAt ?? null; // muutub ümberarvutusel → viirutus uuesti
   useEffect(() => {
     const map = mapInstanceRef.current;
     hatchLayerRef.current?.remove();
@@ -436,7 +437,7 @@ export const MapView: React.FC<MapViewProps> = ({
       }).addTo(map);
     }).catch(() => { /* viirutus on lisainfo; vea korral jääb ära */ });
     return () => { cancelled = true; hatchLayerRef.current?.remove(); hatchLayerRef.current = null; };
-  }, [selectedSeasonId, visibility.fields, mapInstance]);
+  }, [selectedSeasonId, selectedComputedAt, visibility.fields, mapInstance]);
 
   // 3. Render PRIA Fields Layer
   useEffect(() => {
