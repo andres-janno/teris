@@ -13,6 +13,11 @@ describe('scopeTenantArgs', () => {
     expect(TENANT_MODELS.size).toBe(45);
   });
 
+  it('taimekaitseregistri tabelid on platvormi omad (ilma tenantId-ta, ettevõttefiltrita)', () => {
+    expect(TENANT_MODELS.has('PriaPlantProtectionProduct')).toBe(false);
+    expect(TENANT_MODELS.has('PriaPlantProtectionUse')).toBe(false);
+  });
+
   it('platvormimudelid eksisteerivad skeemis (kirjavea ei jäta mudelit ettevõttefiltri alla)', () => {
     const names = new Set(Prisma.dmmf.datamodel.models.map((m) => m.name));
     for (const model of PLATFORM_MODELS) expect(names.has(model), model).toBe(true);

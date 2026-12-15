@@ -728,6 +728,7 @@ model Crop {
   priaNameWithoutUndersowing    String? // erandnimi allakülvita variandile; tühi = alus + " allakülvita"
   priaNameWithUndersowing       String? // erandnimi muu allakülviga variandile
   priaNameWithLegumeUndersowing String? // erandnimi liblikõieliste allakülviga variandile
+  pppCropLabels                 String[]  @default([]) // käsitsi valitud taimekaitseregistri kultuurid (pria_plant_protection_uses.crop_label); tühi = automaatne vaste (src/server/ppp/cropMatch.ts)
   createdAt                     DateTime  @default(now())
   updatedAt                     DateTime  @updatedAt
   createdBy                     String? // looja kasutajatunnus (täidetakse automaatselt)
@@ -2097,11 +2098,40 @@ model PriaPlantProtectionProduct {
   kind              String? // TaimekaitsevahendiLiik
   activeIngredients String?  @map("active_ingredients") // „Mefentriflukonasool 100 g/l; …“
   activeInRegister  Boolean  @default(true) @map("active_in_register")
+  authorizationEndsAt DateTime? @map("authorization_ends_at") @db.Date // TurulelaskmiseLoaLopptahtaeg
+  inactiveSince       DateTime? @map("inactive_since") // millal register toote viimati välja jättis; NULL = aktiivne (vanadel kirjetel updated_at)
   updatedAt         DateTime @updatedAt
 
   articles Article[]
+  uses     PriaPlantProtectionUse[]
 
   @@map("pria_plant_protection_products")
+}
+
+// Taimekaitsevahendi kasutusala registris (Kasutusalad/Kasutusala); platvormi tabel ilma tenant_id-ta.
+// Laadija kirjutab toote read uuesti (delete + insert ühes transaktsioonis), src/server/pria/registries.ts
+model PriaPlantProtectionUse {
+  id                  String  @id @default(cuid())
+  productId           String  @map("product_id")
+  cropLabel           String  @map("crop_label") // „Suvinisu“ (EPPO kood sulgudest eraldatud)
+  eppoCode            String? @map("eppo_code") // „TRZAS“; võib puududa
+  pests               String // kahjustajad, tekstina
+  doseMin             Float?  @map("dose_min") // Kulunorm1, kui Kulunorm2 on olemas
+  doseMax             Float?  @map("dose_max") // Kulunorm2 (või ainus Kulunorm1)
+  unit                String // „l/ha“, „kg/ha“, „l/t“, …
+  place               String // Avamaa | Kasvuhoone | Siseruumid
+  maxApplications     Int?    @map("max_applications") // TootlemiskordiKasvuperioodil vahemikust suurem
+  minIntervalDays     Int?    @map("min_interval_days") // TootlemisteIntervall vahemikust väiksem
+  phiDays             Int?    @map("phi_days") // Ooteaeg
+  restrictions        String // Piirangud toorelt
+  waterBufferM        Int?    @map("water_buffer_m") // suurim pinnaveekogu puhver lausetest
+  pollinatorNightOnly Boolean @default(false) @map("pollinator_night_only") // lubatud ainult 22:00–05:00
+
+  product PriaPlantProtectionProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([place, cropLabel])
+  @@map("pria_plant_protection_uses")
 }
 
 model PriaFertilizer {
@@ -2154,6 +2184,7 @@ model PriaRegistrySync {
   lastSuccessAt DateTime? @map("last_success_at")
   rowCount      Int       @default(0) @map("row_count")
   lastError     String?   @map("last_error")
+  unreadFields  Int       @default(0) @map("unread_fields") // viimasel laadimisel lugemata jäänud väljad (taimekaitse kasutusalad)
 
   @@map("pria_registry_syncs")
 }
