@@ -17,6 +17,8 @@ import { bbchStages } from '../services/bbch';
 import type { SeedCheck } from '../services/seedCropCheck';
 import { formatDate } from '../services/dateFormat';
 import { ArticleFormDialog } from './ArticleFormDialog';
+import { PppCheckPanel } from './ppp/PppCheckPanel';
+import type { PppCheckRequest } from '../types/ppp';
 
 const timeOptions = (empty: string, times: string[]): FilterSelectOption[] => [{ value: '', label: empty }, ...times.map((t) => ({ value: t, label: t }))];
 import { PriaLinesEditor, HarvestEditor, ObservationsEditor, planLineToRow, entryRowFromLine, fillDefaultCertificates, rowPria, rowSeed, recomputeTotals, recomputeHarvestTotal, type PriaRow, type HarvestRow } from './PriaLinesEditor';
@@ -240,6 +242,15 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   const [warehouseId, setWarehouseId] = useState<string>(entry?.warehouseId ?? '');
   const defaultWarehouseId = warehouses.find((w) => w.isDefault)?.id ?? '';
   const [busy, setBusy] = useState(false);
+  // taimekaitse kontrolli päring: ainult taimekaitsetöö, ainult kui on materjalirida; fieldWorkId ja entryId lähevad alati kaasa,
+  // et server ei loeks töö plaani ja muudetavat kannet topelt
+  const pppRequest = useMemo<PppCheckRequest | null>(() => {
+    if (activity !== PRIA_ACTIVITY.PLANT_PROTECTION || !date) return null;
+    const lines = rows.filter((r) => r.articleId).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total) }));
+    if (!lines.length) return null;
+    return { mode: 'entry', fieldSeasonId: work.fieldSeasonId, fieldWorkId: work.id, entryId: entry?.id ?? null, date, dateTo: null,
+      startTime: startTime || null, endTime: endTime || null, areaHa, lines };
+  }, [activity, date, startTime, endTime, areaHa, rows, work.fieldSeasonId, work.id, entry?.id]);
   const [error, setError] = useState<string | null>(null);
 
   // Manused: olemasoleval kandel laetakse kohe üles; uuel ootavad brauseris kuni salvestamiseni (flushTo)
@@ -822,6 +833,8 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                   warehouses={warehouses} defaultWarehouseId={defaultWarehouseId} />
               </section>
             )}
+
+            <PppCheckPanel request={pppRequest} />
 
             {isHarvest && (
               <section className={workFormSectionClass}>

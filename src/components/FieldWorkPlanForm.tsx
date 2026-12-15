@@ -1,7 +1,7 @@
 // src/components/FieldWorkPlanForm.tsx — töö plaan: vaatamine (kompaktne, ainult lugemiseks) ja muutmine (vorm).
 // Ühine koht plaani valideerimisele ja salvestamisele (api.addFieldWork / api.updateFieldWork);
 // kasutab põllutööde tahvli valitud töö aken.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { formatQty } from '../services/units';
 import { api } from '../services/api';
 import { formatDate, formatDateRange } from '../services/dateFormat';
@@ -9,6 +9,8 @@ import { PRIA_ACTIVITY, PRIA_ACTIVITIES } from '../services/pria';
 import { usePriaClassifier, usePriaMethodLabel, priaOptions } from './pria/usePriaClassifier';
 import type { FieldWork, FieldWorkPlanLine, Article, WorkType } from '../types/fieldWork';
 import type { SeedCheck } from '../services/seedCropCheck';
+import { PppCheckPanel } from './ppp/PppCheckPanel';
+import type { PppCheckRequest } from '../types/ppp';
 import { PriaLinesEditor, planLineToRow, rowToPlanLine, recomputeTotals, type PriaRow } from './PriaLinesEditor';
 import { Alert, Button, DialogForm, DialogBody, DialogFooter, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, DateInput, FilterSelect, FilterClear, Field, NumberInput, Textarea, emptyBoxClass, subheadingClass, cn, dialogStackBodyClass, workFormGridClass, workFormSectionClass } from './ui';
 
@@ -139,6 +141,14 @@ const FieldWorkPlanEditor: React.FC<FieldWorkPlanFormProps> = ({ fieldSeasonId, 
   const [error, setError] = useState<string | null>(null);
 
   const usesMaterials = workType?.usesMaterials ?? work?.usesMaterials ?? false;
+  // taimekaitse kontrolli päring: ainult taimekaitseplaan koos registriga seotud materjaliga; kuupäevata plaani puhul kontrollib server ainult kultuuri ja normi
+  const pppRequest = useMemo<PppCheckRequest | null>(() => {
+    if (activity !== PRIA_ACTIVITY.PLANT_PROTECTION || !usesMaterials) return null;
+    const lines = rows.filter((r) => r.articleId).map((r) => ({ articleId: r.articleId, ratePerHa: parseNum(r.ratePerHa), quantity: parseNum(r.total) }));
+    if (!lines.length) return null;
+    return { mode: 'plan', fieldSeasonId, fieldWorkId: work?.id ?? null, entryId: null, date: dateFrom || null, dateTo: dateTo || null,
+      startTime: null, endTime: null, areaHa: area, lines };
+  }, [activity, usesMaterials, rows, fieldSeasonId, work?.id, dateFrom, dateTo, area]);
   // Plaanitud töötaja, keda pole töötajate loendis (nt PRIA impordist), jääb valikusse
   const workerOptions = work?.plannedWorkerId && !workers.some((w) => w.id === work.plannedWorkerId)
     ? [...workers, { id: work.plannedWorkerId, name: work.plannedWorkerName ?? work.plannedWorkerId }]
@@ -214,6 +224,7 @@ const FieldWorkPlanEditor: React.FC<FieldWorkPlanFormProps> = ({ fieldSeasonId, 
             <PriaLinesEditor activity={activity} rows={rows} onChange={setRows} articles={articles} areaHa={area} showTotals mode="plan" seedCheck={seedCheck} />
           </section>
         )}
+        <PppCheckPanel request={pppRequest} compact />
         <Field label="Märkused" htmlFor="wp-notes">
           <Textarea id="wp-notes" rows={3} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>

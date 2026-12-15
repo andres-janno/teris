@@ -18,6 +18,7 @@ import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntr
 import type { ApiKeyRow, CreatedApiKey } from '../types/apiKey';
 import type { HarvestLotSummary, HarvestLotDetail, HarvestLotInput, HarvestLotWeighing, HarvestLotCost } from '../types/harvestLot';
 import type { WeatherCredentialStatus, WeatherPointRef, WeatherPointInfo, WeatherYears, WeatherMap, WeatherPeriod, WeatherMonth, WeatherCumulative, WeatherSeasonReport, WeatherSeasonHistoryRow } from '../types/weather';
+import type { PppCheckRequest, PppCheckResult, PppBatchChecks, PppProductUsesDto, PppCropLabelsDto } from '../types/ppp';
 import type { Warehouse, StockDocument, StockDocumentInput, StockDocumentFilter, ArticleMovements, StockLevel, InventoryPreviewRow } from '../types/stock';
 
 let unauthorizedHandler: (() => void) | null = null;
@@ -818,6 +819,19 @@ export const api = {
 
   async deleteAttachment(id: string): Promise<void> {
     await jsonOrThrow(await apiFetch(`/api/attachments/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Manuse kustutamine ebaõnnestus');
+  },
+
+  async pppCheck(req: PppCheckRequest): Promise<PppCheckResult> {
+    return jsonOrThrow(await apiFetch('/api/ppp/check', jsonInit('POST', req)), 'Taimekaitse kontroll ebaõnnestus');
+  },
+  async getPppChecks(year: number): Promise<PppBatchChecks> {
+    return jsonOrThrow(await apiFetch(`/api/ppp/checks?year=${year}`), 'Taimekaitse kontrolli laadimine ebaõnnestus');
+  },
+  async pppUses(productId: string): Promise<PppProductUsesDto> {
+    return jsonOrThrow(await apiFetch(`/api/ppp/uses?productId=${encodeURIComponent(productId)}`), 'Kasutusalade laadimine ebaõnnestus');
+  },
+  async pppCropLabels(p: { name: string; priaName?: string | null; group?: string | null; winter?: boolean }): Promise<PppCropLabelsDto> {
+    return jsonOrThrow(await apiFetch(`/api/ppp/crop-labels?${new URLSearchParams({ name: p.name, priaName: p.priaName ?? '', group: p.group ?? '', winter: p.winter ? '1' : '' })}`), 'Kultuuride laadimine ebaõnnestus');
   },
 
   async getMapPhotos(from: string, to: string): Promise<MapPhotoDto[]> {

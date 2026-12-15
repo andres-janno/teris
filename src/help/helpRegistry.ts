@@ -21,6 +21,7 @@ export const HELP_SPOTS = {
   'fields.register.import-soil-samples': { area: 'Põllud', label: 'Impordi mullaproovid', where: 'Põllud → tööriistariba', guideLink: 'guide.fields' },
   'fields.register.import-field-book': { area: 'Põllud', label: 'Impordi põlluraamat', where: 'Põllud → tööriistariba', guideLink: 'guide.fields' },
   'fields.register.import-pria-zip': { area: 'Põllud', label: 'Impordi PRIA ZIP', where: 'Põllud → tööriistariba', guideLink: 'guide.fields' },
+  'works.ppp-check': { area: 'Põllutööd', label: 'Taimekaitse kontroll', where: 'Põllutööd → kande/plaani aken → Taimekaitse kontroll', guideLink: 'guide.works' },
   'view.map': { area: 'Vaated', label: 'Kaart', where: 'Kaart → kaardikihtide paneeli pealkiri', guideLink: 'guide.map' },
   'view.fields': { area: 'Vaated', label: 'Põllud', where: 'Põllud → vaate pealkiri', guideLink: 'guide.fields' },
   'view.crops': { area: 'Vaated', label: 'Kultuurid', where: 'Kultuurid → vaate pealkiri', guideLink: 'guide.crops' },
