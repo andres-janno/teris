@@ -46,7 +46,19 @@ const dayNo = (iso: string) => Math.round(Date.parse(`${iso.slice(0, 10)}T00:00:
 const addDays = (iso: string, n: number) => new Date((dayNo(iso) + n) * DAY).toISOString().slice(0, 10);
 const fmtDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 const fmtN = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', ',');
-const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
+/** HH:MM → minutid (24:00 lubatud); vigane aeg → null (käsitletakse puuduvana). */
+const toMin = (t: string | null): number | null => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec((t ?? '').trim());
+  if (!m) return null;
+  const h = Number(m[1]), mi = Number(m[2]);
+  return h > 24 || mi > 59 || (h === 24 && mi > 0) ? null : h * 60 + mi;
+};
+/** Kas töö ajavahemik [s, e] (e < s = üle südaöö) kattub keelatud aknaga 05:00–22:00 (piirid ise on lubatud). */
+const overlapsDay = (s: number, e: number | null): boolean => {
+  if (e === null) return s > 300 && s < 1320;
+  const end = e < s ? e + 1440 : e;
+  return (s < 1320 && end > 300) || (s < 2760 && end > 1740);
+};
 const isPerHa = (u: string) => /\/\s*ha$/i.test(u.trim());
 const perHaBase = (u: string) => u.trim().replace(/\s*\/\s*ha$/i, '');
 const doseBasis = (r: PppUse) => {
@@ -98,7 +110,7 @@ export function checkPlantProtection(self: PppCheckSelf, ctx: PppCheckContext): 
 
     if (cropKnown) {
       // Kulunorm (kogus ha kohta registri ühikusse)
-      const perHa = rows.filter((r) => isPerHa(r.unit) && (r.doseMax != null || r.doseMin != null));
+      const perHa = rows.filter((r) => isPerHa(r.unit));
       if (perHa.length && ratePerHa != null) {
         const conv = perHa.map((r) => ({ r, rate: convertQty(ratePerHa, baseUnit(unit), perHaBase(r.unit)) })).filter((x): x is { r: PppUse; rate: number } => x.rate !== null);
         if (!conv.length) {
@@ -150,11 +162,11 @@ export function checkPlantProtection(self: PppCheckSelf, ctx: PppCheckContext): 
       // Tolmeldajad: lubatud ainult 22:00–05:00
       if (ruleRows.length && ruleRows.every((r) => r.pollinatorNightOnly)) {
         const basis = 'Registri järgi tohib tolmeldajate kaitseks pritsida ainult kella 22:00–05:00';
-        const times = [self.startTime, self.endTime].filter((t): t is string => !!t);
-        if (!times.length) add('warning', 'POLLINATOR_TIME_MISSING', product, 'Kellaaeg puudub — tolmeldajate kaitseks tohib pritsida ainult 22:00–05:00', basis);
+        const st = toMin(self.startTime), et = toMin(self.endTime);
+        if (st === null && et === null) add('warning', 'POLLINATOR_TIME_MISSING', product, 'Kellaaeg puudub — tolmeldajate kaitseks tohib pritsida ainult 22:00–05:00', basis);
         else {
-          const bad = times.find((t) => toMin(t) > 300 && toMin(t) < 1320);
-          if (bad) add("error", "POLLINATOR_TIME", product, `Pritsimine kell ${bad} — tolmeldajate kaitseks lubatud ainult 22:00–05:00`, basis);
+          const bad = st !== null ? overlapsDay(st, et) : overlapsDay(et!, null);
+          if (bad) add("error", "POLLINATOR_TIME", product, `Pritsimine kell ${[self.startTime, self.endTime].filter((t) => toMin(t) !== null).join('–')} — tolmeldajate kaitseks lubatud ainult 22:00–05:00`, basis);
         }
       }
     }

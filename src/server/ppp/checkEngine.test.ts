@@ -180,6 +180,14 @@ describe('puhver ja kellaaeg', () => {
     expect(at('21:59', '23:00')).toEqual(['error:POLLINATOR_TIME']);
     expect(at('22:00', '24:00')).toEqual([]);
   });
+  it('ajavahemik: kattumine päevase aknaga on punane, vigane aeg = puudub', () => {
+    expect(at('04:00', '23:00')).toEqual(['error:POLLINATOR_TIME']);
+    expect(at('21:30', '23:00')).toEqual(['error:POLLINATOR_TIME']);
+    expect(at('22:00', '05:00')).toEqual([]);
+    expect(at('22:00', null)).toEqual([]);
+    expect(at('abc', 'xx')).toEqual(['warning:POLLINATOR_TIME_MISSING']);
+    expect(at('25:00', null)).toEqual(['warning:POLLINATOR_TIME_MISSING']);
+  });
   it('kellaaeg puudub → kollane; üks aeg olemas ja korras → korras; plaanil ei kontrollita', () => {
     expect(at(null, null)).toEqual(['warning:POLLINATOR_TIME_MISSING']);
     expect(at('23:00', null)).toEqual([]);
@@ -209,5 +217,32 @@ describe('plaan, register ja järjestus', () => {
     const p = product({ uses: [use({ waterBufferM: 10 })], authorizationEndsAt: '2026-06-20' });
     const r = checkPlantProtection(self(withLine(p, 0.5)), ctx({ waterBuffer: { names: ['kraav'] } }));
     expect(codes(r)).toEqual(['error:DOSE_ABOVE_MAX', 'warning:LICENSE_ENDING', 'warning:WATER_BUFFER']);
+  });
+});
+
+describe('leebeim liit: null = piirangut pole', () => {
+  const two = (a: Partial<PppUse>) => product({ uses: [use(a), use({ doseMax: 0.4, maxApplications: 2, minIntervalDays: 14, phiDays: 35 })] });
+  it('doseMax null → normi ei kontrollita', () => {
+    expect(codes(checkPlantProtection(self(withLine(two({ doseMax: null, doseMin: null }), 9)), ctx()))).toEqual([]);
+  });
+  it('maxApplications null → kordi ei piirata', () => {
+    const h = [hist('e:1', '2026-04-01'), hist('e:2', '2026-05-01')];
+    expect(codes(checkPlantProtection(self(withLine(two({ maxApplications: null }), 0.3)), ctx({ history: h })))).toEqual([]);
+  });
+  it('minIntervalDays null → vahet ei kontrollita', () => {
+    expect(codes(checkPlantProtection(self(withLine(two({ minIntervalDays: null }), 0.3)), ctx({ history: [hist('e:1', '2026-06-09')] })))).toEqual([]);
+  });
+  it('phiDays null → ooteaega ei kontrollita', () => {
+    expect(codes(checkPlantProtection(self(withLine(two({ phiDays: null }), 0.3)), ctx({ harvest: { doneFrom: '2026-06-11', plannedFrom: null } })))).toEqual([]);
+  });
+  it('waterBufferM ainult siis, kui igal real on', () => {
+    const w = { waterBuffer: { names: ['kraav'] } };
+    expect(codes(checkPlantProtection(self(withLine(two({ waterBufferM: 10 }), 0.3)), ctx(w)))).toEqual([]);
+    const both = product({ uses: [use({ waterBufferM: 10 }), use({ waterBufferM: 5 })] });
+    expect(checkPlantProtection(self(withLine(both, 0.3)), ctx(w)).messages[0].message).toBe('Jäta 5 m pritsimata puhver (kraav)');
+  });
+  it('mitmepäevane kanne: luba kontrollitakse alguskuupäeva järgi', () => {
+    const p = product({ authorizationEndsAt: '2026-06-11' });
+    expect(codes(checkPlantProtection(self({ dateTo: '2026-06-14', ...withLine(p, 0.3) }), ctx()))).toEqual(['warning:LICENSE_ENDING']);
   });
 });
