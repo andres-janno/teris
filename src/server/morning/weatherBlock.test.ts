@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
-import { runAsTenant } from '../db';
+import { prisma, runAsTenant } from '../db';
 import { createTestTenant, type TestTenant } from '../mcp/testTenant';
 import { seedPpp, cleanupPpp, type PppSeed } from '../ppp/pppTestData';
 import { DEFAULT_SPRAY_RULES } from '../../types/morning';
@@ -57,6 +57,24 @@ describe('ilmaplokk', () => {
     const b = await run();
     expect(b).toMatchObject({ available: true, stale: true });
     if (b.available) expect(b.asOf).toBe('2026-05-11T02:00:00.000Z');
+  });
+
+  it('üks ruut töötab, teine ebaõnnestub: kujuta põldude arv jääb samaks, ebaõnnestumine eraldi', async () => {
+    await seedTestCell(fakeHours(MAY, 72));
+    await runAsTenant(t.tenantId, async () => {
+      const base = await prisma.fieldSeason.findFirstOrThrow({ where: { id: t.ids.fieldSeasonId } });
+      const far = { type: 'Polygon', coordinates: [[[22.019, 12.019], [22.021, 12.019], [22.021, 12.021], [22.019, 12.021], [22.019, 12.019]]] };
+      const f2 = await prisma.field.create({ data: { num: '91', name: 'Kaugpõld', fieldCode: 'T-91' } });
+      await prisma.fieldSeason.create({ data: { fieldId: f2.id, seasonId: base.seasonId, year: 2026, areaHa: 1, crop: 'Talinisu', geometry: far } });
+      const f3 = await prisma.field.create({ data: { num: '92', name: 'Kujutu', fieldCode: 'T-92' } });
+      await prisma.fieldSeason.create({ data: { fieldId: f3.id, seasonId: base.seasonId, year: 2026, areaHa: 1, crop: 'Talinisu', geometry: {} } });
+    });
+    const b = await run();
+    if (!b.available) throw new Error('prognoos puudub');
+    expect(b.skippedFields).toBe(1);
+    expect(b.failedFields).toBe(1);
+    expect(b.selections).toHaveLength(1);
+    expect(b.selections[0].fieldNames).toEqual(['Toosi']);
   });
 
   it('põld ilma kujuta → ilmast väljas, teade', async () => {

@@ -37,12 +37,14 @@ export async function buildWeatherBlock(o: { today: string; now: Date; deps?: Fo
   for (const x of live) selections.push(select(x.g.key, labelOf(x.g.fieldNames), x.g.fieldNames, [x.hours]));
   if (selections.every((s) => !s.days.length)) return { available: false, message: FORECAST_FAILED };
 
-  const lostFields = groups.filter((g) => !live.some((x) => x.g.key === g.key)).reduce((n, g) => n + g.fieldNames.length, 0);
+  // Kujuta põllud (skipped) ja põllud, mille ruudu prognoos ebaõnnestus, on eraldi põhjused
+  const failedFields = groups.filter((g) => !live.some((x) => x.g.key === g.key)).reduce((n, g) => n + g.fieldNames.length, 0);
   return {
     available: true,
     asOf: new Date(Math.min(...live.map((x) => x.fetchedAt.getTime()))).toISOString(),
     stale: live.some((x) => x.stale),
-    skippedFields: skipped + lostFields,
+    skippedFields: skipped,
+    failedFields,
     selections
   };
 }
