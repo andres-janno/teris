@@ -17,6 +17,8 @@ import { normalizeLinePria, priaMethodCode } from '../../pria/normalize.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { parseDateInput, dayAfter, pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, tallinnYear, ToolInputError } from '../format.ts';
 import { resolveFieldSeason, articleLineOut, ARTICLE_ATTACHMENT_COUNT } from './fields.ts';
+import { pppResponseField, pppCounts } from './plantProtection.ts';
+import { checkPppForSeasons, pppMessagesForEntry, pppMessagesForWork } from '../../ppp/batch.ts';
 
 const canWrite = (ctx: McpContext): boolean => !ctx.license.readOnly;
 const stockArticleIdsOf = (lines: { kind?: string; articleId: string | null }[]) =>
@@ -236,6 +238,7 @@ export const workTools = [
       return {
         id: saved.id,
         year: y,
+        ...(await pppResponseField(() => pppMessagesForWork(saved.id))),
         field: fieldLabel({ num: saved.fieldSeason.num ?? saved.fieldSeason.field.num, name: saved.fieldSeason.field.name }),
         work: workTypeDisplayName(saved.workType),
         phase: saved.phase,
@@ -513,6 +516,7 @@ export const workTools = [
       return {
         id: saved.id,
         fieldWorkId: saved.fieldWork.id,
+        ...(await pppResponseField(() => pppMessagesForEntry(saved.id))),
         workStatus: saved.fieldWork.status,
         date: fmtDate(saved.date),
         field: fieldLabel({ num: saved.fieldWork.fieldSeason.num ?? saved.fieldWork.fieldSeason.field.num, name: saved.fieldWork.fieldSeason.field.name }),
@@ -541,7 +545,7 @@ export const workTools = [
     name: 'list_work_entries',
     title: 'Kanded (põlluraamat)',
     description: 'Tegelikult tehtud tööd: kuupäev, põld, töö, tegija, masin, haakeriist, pindala, töötunnid, kütus, materjalid (kogus, ühik, norm/ha, toimeaine, NPK) ja saak. Finantsõigusega ka hinnad, kulud ja kinnitamise staatus. Ilma aasta ja vahemikuta: jooksev aasta. unpricedLines > 0 tähendab, et totalCost on osaline. Ajavahemik filtreerib alguskuupäeva järgi. attachmentCount = kande külge lisatud manuste arv (sisu: list_attachments / get_attachment). articles[].articleAttachmentCount = materjali artikli dokumentide arv (sertifikaat, analüüs; sisu: list_attachments article=<nimi>).',
-    input: { ...entryFilters, limit },
+    input: { ...entryFilters, limit, includeChecks: z.boolean().optional().describe('true = lisa taimekaitsekannetele ka registri kontrolli teated (muidu ainult punaste ja kollaste arv)') },
     run: async (a, ctx) => {
       const cls = await loadClassifierIndex(); // PRIA koodid → nimed
       const finance = canSeeFinance(ctx);
@@ -549,7 +553,7 @@ export const workTools = [
         where: await entryWhere(a),
         orderBy: { date: 'desc' },
         include: {
-          fieldWork: { select: { workType: { select: { name: true, shortName: true } }, fieldSeason: { select: { num: true, field: { select: { num: true, name: true } } } } } },
+          fieldWork: { select: { fieldSeasonId: true, workType: { select: { name: true, shortName: true } }, fieldSeason: { select: { num: true, field: { select: { num: true, name: true } } } } } },
           worker: { select: { name: true } }, vehicle: { select: { name: true } }, implement: { select: { name: true } },
           harvestLot: { select: { name: true } }, warehouse: { select: { name: true } },
           financeConfirmedBy: { select: { displayName: true, username: true } },
@@ -558,6 +562,9 @@ export const workTools = [
         }
       });
       const out = limitRows(rows, a.limit);
+      // Taimekaitse kontroll nähtavatele ridadele ühe partiina; viga ei tohi nimekirja ebaõnnestuda
+      let ppp: Record<string, import('../../../types/ppp.ts').PppMessage[]> = {};
+      try { ppp = (await checkPppForSeasons([...new Set(out.rows.map((r) => r.fieldWork.fieldSeasonId))])).entries; } catch (e) { console.error('Taimekaitse kontroll ebaõnnestus', e); }
       const costLineOut = (l: { kind: string; label: string; quantity: number; unit: string; unitPrice: unknown }) => {
         const up = l.unitPrice === null || l.unitPrice === undefined ? null : Number(l.unitPrice);
         return {
@@ -577,6 +584,7 @@ export const workTools = [
             areaHa: round2(e.areaHa), telemetryAreaHa: round2(e.telemetryAreaHa),
             equipmentHours: round2(e.equipmentHours), laborHours: round2(e.laborHours), fuelLiters: round2(e.fuelLiters),
             harvestBunkers: round2(e.harvestBunkers), harvestLot: e.harvestLot?.name ?? null, warehouse: e.warehouse?.name ?? null, tripId: e.tripId,
+            ...(ppp[e.id] ? { plantProtection: { ...pppCounts(ppp[e.id]), ...(a.includeChecks ? { messages: ppp[e.id] } : {}) } } : {}),
             method: e.method ? cls.label(e.method) : null, notes: e.notes, attachmentCount: e._count.attachments,
             articles: e.lines.filter((l) => l.kind === 'MATERIAL').map((l) => articleLineOut(l, ctx)),
             services: e.lines.filter((l) => l.kind === 'LABOR' || l.kind === 'MACHINE' || l.kind === 'IMPLEMENT').map(costLineOut),

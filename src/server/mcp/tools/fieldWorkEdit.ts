@@ -11,6 +11,8 @@ import { PLAN_ARTICLE_SELECT, finishFieldWork, materialPlanLine, npkKgHa, reopen
 import { defineTool, type McpContext } from '../context.ts';
 import { fieldLabel, fmtDate, fmtDateTime, parseDateInput, pickOne, round2, tallinnYear, ToolInputError } from '../format.ts';
 import { resolveFieldSeason } from './fields.ts';
+import { pppResponseField } from './plantProtection.ts';
+import { pppMessagesForWork } from '../../ppp/batch.ts';
 import { loadClassifierIndex, type ClassifierIndex } from '../../pria/classifiers.ts';
 import { priaMethodCode } from '../../pria/normalize.ts';
 
@@ -192,7 +194,8 @@ export const fieldWorkEditTools = [
         // Plaanitud pindala muutus võib töö lõpetada (100% tehtud); lõpetatud tööd ei avata automaatselt
         else if ('plannedAreaHa' in data && (data.plannedAreaHa ?? null) !== (work.plannedAreaHa ?? null)) await syncFieldWorkStatus(id, false, userId, tx);
       });
-      return workOut((await loadWork(id))!, await loadClassifierIndex());
+      const out = workOut((await loadWork(id))!, await loadClassifierIndex());
+      return { ...out, ...(await pppResponseField(() => pppMessagesForWork(id))) };
     }
   }),
   defineTool({
