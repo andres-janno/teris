@@ -47,6 +47,7 @@ export interface Crop {
   priaNameWithoutUndersowing?: string | null;    // erandnimi; tühi = alus + " allakülvita"
   priaNameWithUndersowing?: string | null;       // erandnimi; tühi = alus + " allakülviga, v.a liblikõieliste allakülviga"
   priaNameWithLegumeUndersowing?: string | null; // erandnimi; tühi = alus + " liblikõieliste allakülviga"
+  pppCropLabels?: string[];             // Käsitsi valitud taimekaitseregistri kultuurid; tühi = automaatne vaste
   varieties: CropVariety[];             // Alamregister antud kultuuri sortidest
   createdAt?: string;
   updatedAt?: string;

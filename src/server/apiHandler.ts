@@ -1,4 +1,5 @@
 // src/server/apiHandler.ts
+import { normalizePppLabels } from './ppp/cropMatch.ts';
 import { DEFAULT_CROP_COLOR, DEFAULT_VEHICLE_COLOR } from '../lib/dataColors.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { prisma, tenantTransaction, runInRequestContext, setRequestUser, requireTenantId, canDelete, DELETE_FORBIDDEN_MESSAGE, type TxClient } from './db.ts';
@@ -274,7 +275,8 @@ const cropPriaFields = (crop: any) => ({
   priaUndersowing: crop.priaUndersowing === true,
   priaNameWithoutUndersowing: optText(crop.priaNameWithoutUndersowing),
   priaNameWithUndersowing: optText(crop.priaNameWithUndersowing),
-  priaNameWithLegumeUndersowing: optText(crop.priaNameWithLegumeUndersowing)
+  priaNameWithLegumeUndersowing: optText(crop.priaNameWithLegumeUndersowing),
+  ...('pppCropLabels' in crop ? { pppCropLabels: normalizePppLabels(crop.pppCropLabels) } : {})
 });
 
 // PRIA reegli muutus: lukustamata hooaegadel, mille PRIA nimi oli vana reegli järgi tuletatud, uus nimi.
