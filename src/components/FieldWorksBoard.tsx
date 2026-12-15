@@ -3,7 +3,7 @@
 // Sügisplokk: Ettevalmistus · Sügiskülv · Sügishooldus (jaotus külvi kuupäeva järgi, vt fieldWorksBoardColumns).
 import { DEFAULT_CROP_COLOR, UNDETERMINED_CROP_COLOR } from '../lib/dataColors';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Lock, Calendar, SquareKanban, Check, Trash2, ListChecks, Sprout, Wheat, Euro, ChevronDown, ChevronRight } from 'lucide-react';
+import { Plus, Lock, Calendar, SquareKanban, Check, Trash2, ListChecks, Sprout, Wheat, Euro, ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { api } from '../services/api';
 import { seasonRegistryCrop, isWinterSeason } from '../services/cropMatch';
 import { getCropColor } from '../services/cropColors';
@@ -22,7 +22,9 @@ import { FieldIdentityCell } from './FieldIdentityCell';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { PRIA_ACTIVITIES } from '../services/pria';
 import { autumnColumns, boardColumns, compareBoardWorks, type AutumnColumn, type BoardColumn } from '../services/fieldWorksBoardColumns';
-import { Badge, Button, CardButton, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, cn } from './ui';
+import { pppTooltip, pppHasError } from '../services/pppFormat';
+import type { PppBatchChecks, PppMessage } from '../types/ppp';
+import { Tooltip, Badge, Button, CardButton, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, cn } from './ui';
 import { usePriaMethodLabel } from './pria/usePriaClassifier';
 import { boardViewClass, boardMainClass, registerActionsBarClass, registerIoButtonsClass, yearSelectorGroupClass, yearLabelClass } from './ui/variants';
 
@@ -214,7 +216,20 @@ const HeadCell: React.FC<{ title: React.ReactNode; count?: string; tone?: HeadTo
   </div>
 );
 
-const WorkCard: React.FC<{ work: FieldWork; fieldAreaHa: number; selected: boolean; onSelect: () => void; onAddEntry?: () => void }> = ({ work, fieldAreaHa, selected, onSelect, onAddEntry }) => {
+const NO_PPP: PppBatchChecks = { entries: {}, works: {} };
+
+/** Taimekaitse kontrolli märk: punane kui rikkumine, muidu kollane; tooltipis teated. */
+const PppMark: React.FC<{ messages: PppMessage[] | undefined }> = ({ messages }) => {
+  if (!messages?.length) return null;
+  const red = pppHasError(messages);
+  return (
+    <Tooltip content={<span className="whitespace-pre-line">{pppTooltip(messages)}</span>}>
+      <TriangleAlert aria-label="Taimekaitse kontrolli märkus" className={cn('size-3.5 shrink-0', red ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400')} />
+    </Tooltip>
+  );
+};
+
+const WorkCard: React.FC<{ work: FieldWork; ppp: PppBatchChecks; fieldAreaHa: number; selected: boolean; onSelect: () => void; onAddEntry?: () => void }> = ({ work, ppp, fieldAreaHa, selected, onSelect, onAddEntry }) => {
   const n = work.entries.length;
   const methodLabel = usePriaMethodLabel();
   const unplanned = isUnplanned(work);
@@ -245,6 +260,7 @@ const WorkCard: React.FC<{ work: FieldWork; fieldAreaHa: number; selected: boole
         <span className="flex items-center gap-1.5 pr-4 text-sm font-normal leading-natural">
           <StatusIcon status={work.status} unplanned={unplanned} />
           <span title={work.priaName}>{work.workTypeName}</span>
+          {work.entries.some((e) => pppHasError(ppp.entries[String(e.id)])) && <PppMark messages={work.entries.flatMap((e) => ppp.entries[String(e.id)] ?? []).filter((m) => m.severity === 'error')} />}
         </span>
         {/* Viis (nt väetamisviis) eraldi real, et pealkiri ei läheks kaardist laiemaks */}
         {work.method && <span className="text-2xs leading-natural text-muted-foreground">{methodLabel(work.method)}</span>}
@@ -258,8 +274,9 @@ const WorkCard: React.FC<{ work: FieldWork; fieldAreaHa: number; selected: boole
 
               return (
                 <span key={e.id} className="flex flex-col gap-0.5 not-first:border-x-0 not-first:border-b-0 not-first:border-t not-first:border-dashed not-first:border-border not-first:pt-0.5">
-                  <span className="text-2xs font-medium leading-tight text-foreground">
-                    {dateStr}{timeStr ? ` · ${timeStr}` : ''}
+                  <span className="flex items-center gap-1 text-2xs font-medium leading-tight text-foreground">
+                    <span>{dateStr}{timeStr ? ` · ${timeStr}` : ''}</span>
+                    <PppMark messages={ppp.entries[String(e.id)]} />
                   </span>
                   {(haStr || workerFirstName) && (
                     <span className="text-2xs leading-tight tabular-nums text-muted-foreground">
@@ -286,6 +303,7 @@ const WorkCard: React.FC<{ work: FieldWork; fieldAreaHa: number; selected: boole
             {work.status === 'DONE'
               ? (work.finishedAt ? `Lõpetatud ${formatDayMonth(work.finishedAt)}` : 'Lõpetatud')
               : (work.plannedDateFrom ? formatDayMonth(work.plannedDateFrom) : work.plannedText || (work.plannedDateTo ? `– ${formatDayMonth(work.plannedDateTo)}` : 'aeg määramata'))}
+            <PppMark messages={ppp.works[String(work.id)]} />
           </span>
         )}
       </CardButton>
@@ -325,6 +343,8 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   const [activity, setActivity] = useState<string>('all'); // töötüübi id või 'all'
   const [cropFilter, setCropFilter] = useState<string>('all'); // kultuuri nimi, NO_CROP või 'all'
   const [hideDone, setHideDone] = useState(false);
+  const [ppp, setPpp] = useState<PppBatchChecks>(NO_PPP);
+  const [pppFilter, setPppFilter] = useState<'all' | 'warn'>('all');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [entryDialog, setEntryDialog] = useState<{ work: FieldWork; entry: WorkEntry | null } | null>(null);
   const [addDialog, setAddDialog] = useState<{ row: Row; phase: WorkPhase; isNextCrop?: boolean; plannedText?: string } | null>(null);
@@ -353,7 +373,13 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      setFieldWorks(await api.getFieldWorks(year));
+      // Taimekaitse kontrolli viga ei tohi tööde laadimist peatada: märke lihtsalt pole
+      const [works, checks] = await Promise.all([
+        api.getFieldWorks(year),
+        api.getPppChecks(year).catch((e) => { console.error('Taimekaitse kontroll ebaõnnestus', e); return NO_PPP; })
+      ]);
+      setFieldWorks(works);
+      setPpp(checks);
     } catch (err) {
       alertDialog(errorText(err));
     } finally {
@@ -469,7 +495,14 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   }, [masterFields, fieldWorks, year, crops]);
 
   // Tegevuse filter: ühtne eeldus, mida kasutavad kõik veeruabifunktsioonid
-  const workMatches = (w: FieldWork) => activity === 'all' || w.workTypeId === activity;
+  const workMatches = (w: FieldWork) => {
+    if (activity !== 'all' && w.workTypeId !== activity) return false;
+    if (pppFilter === 'warn') {
+      const hasWarn = (ppp.works[String(w.id)]?.length ?? 0) > 0 || w.entries.some((e) => (ppp.entries[String(e.id)]?.length ?? 0) > 0);
+      if (!hasWarn) return false;
+    }
+    return true;
+  };
 
   // Tahvlil olevad tegevused (käesolevad + järgmise hooaja sügistööd), PRIA järjekorras
   const activityOptions = useMemo(() => {
@@ -523,7 +556,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
         .includes(q)
     )
       return false;
-    if (activity !== 'all' && !r.works.some(workMatches) && !r.nextWorks.some(workMatches)) return false;
+    if ((activity !== 'all' || pppFilter !== 'all') && !r.works.some(workMatches) && !r.nextWorks.some(workMatches)) return false;
     if (!cropMatches(r)) return false;
     return true;
   });
@@ -694,14 +727,14 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
     `${nextWinterRows.filter((r) => nextColumnWorks(r, 'SOWING').some((w) => w.status === 'DONE')).length} / ${nextWinterRows.length || 1} talivilja`;
 
   const renderCards = (row: Row, col: BoardColumn) =>
-    visibleWorks(row, col).map((w) => <WorkCard key={w.id} work={w} fieldAreaHa={row.rec.areaHa} selected={w.id === selectedId} onSelect={() => selectWork(w)} onAddEntry={locked || w.status === 'DONE' ? undefined : () => openNewEntry(w)} />);
+    visibleWorks(row, col).map((w) => <WorkCard key={w.id} work={w} ppp={ppp} fieldAreaHa={row.rec.areaHa} selected={w.id === selectedId} onSelect={() => selectWork(w)} onAddEntry={locked || w.status === 'DONE' ? undefined : () => openNewEntry(w)} />);
 
   // Verstapost (külv/koristus) on alati nähtav; eelmise sügise hooldustööd selles veerus järgivad filtrit
   const renderMilestone = (row: Row, col: BoardColumn) => {
     const ws = columnWorks(row, col).filter((w) => (w.phase !== 'CARE') || !hideDone || w.status !== 'DONE');
     if (ws.length === 0) return <span className={MUTED}>–</span>;
     return ws.map((w) => (
-      <WorkCard key={w.id} work={w} fieldAreaHa={row.rec.areaHa} selected={w.id === selectedId} onSelect={() => selectWork(w)} onAddEntry={locked || w.status === 'DONE' ? undefined : () => openNewEntry(w)} />
+      <WorkCard key={w.id} work={w} ppp={ppp} fieldAreaHa={row.rec.areaHa} selected={w.id === selectedId} onSelect={() => selectWork(w)} onAddEntry={locked || w.status === 'DONE' ? undefined : () => openNewEntry(w)} />
     ));
   };
 
@@ -710,14 +743,14 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
 
   const renderNextCards = (row: Row, col: AutumnColumn) =>
     visibleNextWorks(row, col).map((w) => (
-      <WorkCard key={w.id} work={w} fieldAreaHa={row.nextRec?.areaHa ?? row.rec.areaHa} selected={w.id === selectedId} onSelect={() => selectWork(w)} onAddEntry={locked || w.status === 'DONE' ? undefined : () => openNewEntry(w)} />
+      <WorkCard key={w.id} work={w} ppp={ppp} fieldAreaHa={row.nextRec?.areaHa ?? row.rec.areaHa} selected={w.id === selectedId} onSelect={() => selectWork(w)} onAddEntry={locked || w.status === 'DONE' ? undefined : () => openNewEntry(w)} />
     ));
 
   const renderNextMilestone = (row: Row) => {
     const ws = nextColumnWorks(row, 'SOWING');
     if (ws.length === 0) return <span className={MUTED}>–</span>;
     return ws.map((w) => (
-      <WorkCard key={w.id} work={w} fieldAreaHa={row.nextRec?.areaHa ?? row.rec.areaHa} selected={w.id === selectedId} onSelect={() => selectWork(w)} onAddEntry={locked || w.status === 'DONE' ? undefined : () => openNewEntry(w)} />
+      <WorkCard key={w.id} work={w} ppp={ppp} fieldAreaHa={row.nextRec?.areaHa ?? row.rec.areaHa} selected={w.id === selectedId} onSelect={() => selectWork(w)} onAddEntry={locked || w.status === 'DONE' ? undefined : () => openNewEntry(w)} />
     ));
   };
 
@@ -795,6 +828,13 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
                   ...cropOptions.map((name) => ({ value: name, label: name })),
                   ...(hasUndetermined ? [{ value: NO_CROP, label: 'Kultuur valimata' }] : [])
                 ]} />
+            </FilterClear>
+          </label>
+          <label className="flex items-center gap-1.5 text-sm text-muted-foreground leading-natural">
+            <span>Taimekaitse</span>
+            <FilterClear active={pppFilter !== 'all'} onClear={() => setPppFilter('all')}>
+              <FilterSelect value={pppFilter} defaultValue="all" onChange={(v) => setPppFilter(v as 'all' | 'warn')}
+                options={[{ value: 'all', label: 'Taimekaitse: kõik' }, { value: 'warn', label: 'Taimekaitse: hoiatusega' }]} />
             </FilterClear>
           </label>
           <CheckboxField className="ml-auto" checked={hideDone} onCheckedChange={setHideDone} label="Peida lõpetatud tööd" />
