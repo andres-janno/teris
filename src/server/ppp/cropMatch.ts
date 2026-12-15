@@ -12,9 +12,10 @@ export interface PppCropRef {
 
 /** Kultuurirühm → registri üldkultuurid (kõik / talikultuur / suvikultuur). Täienda, kui päris andmetes jääb vaste puudu. */
 export const PPP_GROUP_LABELS: Record<string, { all: string[]; winter?: string[]; summer?: string[] }> = {
-  CEREAL: { all: ['Teravili', 'Teraviljad'], winter: ['Taliteraviljad'], summer: ['Suviteraviljad'] },
+  CEREAL: { all: ['Teravili', 'Teraviljad', 'Põllukultuurid'], winter: ['Taliteraviljad'], summer: ['Suviteraviljad'] },
+  OILSEED: { all: ['Õlikultuurid', 'Õlitaimed', 'Põllukultuurid'] },
   FORAGE_GRASS: { all: ['Rohumaad', 'Kõrrelised heintaimed'] },
-  LEGUME: { all: ['Kaunviljad'] },
+  LEGUME: { all: ['Kaunviljad', 'Liblikõielised kultuurid', 'Põllukultuurid'] },
   FALLOW: { all: ['Kesad'] }
 };
 
@@ -22,6 +23,14 @@ export const PPP_GROUP_LABELS: Record<string, { all: string[]; winter?: string[]
 export const PPP_NAME_ALIASES: { test: RegExp; labels: string[] }[] = [
   { test: /tritikale/i, labels: ['Tritikale'] }
 ];
+
+/** Põhikultuurid, mille registris on eraldi Tali-/Suvi- vormid ja ka üldine nimi (väärtus = sünonüümid). */
+const SEASONAL_BASES: Record<string, string[]> = {
+  nisu: ['nisu'], oder: ['oder'], kaer: ['kaer'], rukis: ['rukis'], tritikale: ['tritikale'], raps: ['raps', 'rüps'], 'rüps': ['rüps', 'raps']
+};
+
+/** Sõna kirjavahemärkideta (nt „Rukis,“ → „Rukis“). */
+const cleanWord = (w: string): string => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 
 export function matchCropLabels(crop: PppCropRef, registryLabels: readonly string[]): { labels: string[]; manual: boolean } {
   if (crop.pppCropLabels.length) return { labels: [...crop.pppCropLabels], manual: true };
@@ -32,7 +41,17 @@ export function matchCropLabels(crop: PppCropRef, registryLabels: readonly strin
   for (const s of [crop.name, crop.priaName]) {
     if (!s?.trim()) continue;
     add(s);
-    add(s.trim().split(/\s+/)[0]);
+    const first = cleanWord(s.trim().split(/\s+/)[0]);
+    add(first);
+    const lower = first.toLowerCase();
+    const prefixed = /^(suvi|tali)(.+)$/.exec(lower);
+    if (prefixed && SEASONAL_BASES[prefixed[2]]) {
+      // Talinisu → ka üldine „Nisu“ (register märgib osa tooteid ilma hooajata)
+      for (const b of SEASONAL_BASES[prefixed[2]]) { add(b); add(prefixed[1] + b); }
+    } else if (SEASONAL_BASES[lower]) {
+      // Rukis → ka Talirukis (talikultuur) või Suvirukis, lisaks üldnimi sünonüümidega
+      for (const b of SEASONAL_BASES[lower]) { add(b); add((crop.isWinterCrop ? 'Tali' : 'Suvi') + b); }
+    }
   }
   for (const a of PPP_NAME_ALIASES) if (a.test.test(crop.name)) a.labels.forEach(add);
   const g = PPP_GROUP_LABELS[crop.group ?? ''];

@@ -29,6 +29,24 @@ describe('matchCropLabels', () => {
   });
 });
 
+describe('matchCropLabels päris registri juhud', () => {
+  const real = ['Nisu', 'Talirukis', 'Suvirukis', 'Kaer', 'Suvikaer', 'Talikaer', 'Oder', 'Suvioder', 'Talioder', 'Raps', 'Taliraps', 'Suviraps', 'Talirüps', 'Teravili', 'Taliteraviljad', 'Suviteraviljad', 'Õlikultuurid', 'Põllukultuurid', 'Talinisu', 'Suvinisu'];
+  const r = (o: Partial<PppCropRef>) => matchCropLabels(crop(o), real).labels;
+  it('Rukis koma ja lisandiga PRIA nimes', () => {
+    expect(r({ name: 'Rukis', priaName: 'Rukis, v.a "Sangaste" rukis', group: 'CEREAL', isWinterCrop: true })).toEqual(['Talirukis', 'Teravili', 'Põllukultuurid', 'Taliteraviljad']);
+  });
+  it('Kaer saab Suvikaer', () => {
+    expect(r({ name: 'Kaer', group: 'CEREAL' })).toEqual(['Kaer', 'Suvikaer', 'Teravili', 'Põllukultuurid', 'Suviteraviljad']);
+  });
+  it('Taliraps saab ka Raps ja õlikultuurid', () => {
+    expect(r({ name: 'Taliraps', group: 'OILSEED', isWinterCrop: true })).toEqual(['Taliraps', 'Raps', 'Talirüps', 'Õlikultuurid', 'Põllukultuurid']);
+  });
+  it('Suvioder ja Talinisu saavad üldnime', () => {
+    expect(r({ name: 'Suvioder' })).toEqual(['Suvioder', 'Oder']);
+    expect(r({ name: 'Talinisu', isWinterCrop: true })).toEqual(['Talinisu', 'Nisu']);
+  });
+});
+
 describe('normalizePppLabels', () => {
   it('kärbib, eemaldab kordused ja tühjad', () => {
     expect(normalizePppLabels([' Kaer ', 'Kaer', '', 5, 'Hernes'])).toEqual(['Kaer', 'Hernes']);
