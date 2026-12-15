@@ -245,4 +245,18 @@ describe('leebeim liit: null = piirangut pole', () => {
     const p = product({ authorizationEndsAt: '2026-06-11' });
     expect(codes(checkPlantProtection(self({ dateTo: '2026-06-14', ...withLine(p, 0.3) }), ctx()))).toEqual(['warning:LICENSE_ENDING']);
   });
+  it('ilma normita /ha rida: kulule piirangut pole, ühikute võrdlust ei tehta', () => {
+    const noNorm = product({ uses: [use({ doseMin: null, doseMax: null, unit: 'kg/ha' })] });
+    expect(codes(checkPlantProtection(self(withLine(noNorm, 0.3)), ctx()))).toEqual([]);
+    const mixed = product({ uses: [use({ doseMin: null, doseMax: null }), use()] });
+    expect(codes(checkPlantProtection(self(withLine(mixed, 9)), ctx()))).toEqual([]);
+  });
+  it('ooteaeg: üks rida 35 päeva + üks null, koristus 10 päeva pärast → punast pole', () => {
+    const p = product({ uses: [use({ phiDays: 35 }), use({ phiDays: null })] });
+    expect(codes(checkPlantProtection(self(withLine(p, 0.3)), ctx({ harvest: { doneFrom: '2026-06-20', plannedFrom: null } })))).toEqual([]);
+  });
+  it('vahe: üks rida 14 päeva + üks null, eelmine 5 päeva tagasi → punast pole', () => {
+    const p = product({ uses: [use({ minIntervalDays: 14 }), use({ minIntervalDays: null })] });
+    expect(codes(checkPlantProtection(self(withLine(p, 0.3)), ctx({ history: [hist('e:1', '2026-06-05')] })))).toEqual([]);
+  });
 });

@@ -63,6 +63,7 @@ const isPerHa = (u: string) => /\/\s*ha$/i.test(u.trim());
 const perHaBase = (u: string) => u.trim().replace(/\s*\/\s*ha$/i, '');
 const doseBasis = (r: PppUse) => {
   const { doseMin: lo, doseMax: hi } = r;
+  if (lo == null && hi == null) return `Registri järgi ${r.cropLabel}: norm puudub`;
   const range = lo != null && hi != null && lo !== hi ? `${fmtN(lo)}–${fmtN(hi)}` : fmtN((hi ?? lo)!);
   return `Registri järgi ${r.cropLabel}: ${range} ${r.unit}`;
 };
@@ -111,7 +112,8 @@ export function checkPlantProtection(self: PppCheckSelf, ctx: PppCheckContext): 
     if (cropKnown) {
       // Kulunorm (kogus ha kohta registri ühikusse)
       const perHa = rows.filter((r) => isPerHa(r.unit));
-      if (perHa.length && ratePerHa != null) {
+      // rida ilma normita (min ja max puuduvad) = kulule piirangut pole
+      if (perHa.length && ratePerHa != null && !perHa.some((r) => r.doseMin == null && r.doseMax == null)) {
         const conv = perHa.map((r) => ({ r, rate: convertQty(ratePerHa, baseUnit(unit), perHaBase(r.unit)) })).filter((x): x is { r: PppUse; rate: number } => x.rate !== null);
         if (!conv.length) {
           add("warning", "UNIT_INCOMPARABLE", product, `Ühikut „${baseUnit(unit)}“ ei saa registri normiga (${perHa[0].unit}) võrrelda`, doseBasis(perHa[0]));
