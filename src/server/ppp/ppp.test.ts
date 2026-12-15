@@ -3,6 +3,7 @@ import { prisma, runAsTenant } from '../db';
 import { createTestTenant, type TestTenant } from '../mcp/testTenant';
 import { seedPpp, cleanupPpp, type PppSeed } from './pppTestData';
 import { runPppCheck } from './check';
+import { checkPppForSeasons, pppMessagesForEntry, pppMessagesForWork } from './batch';
 
 const codes = (r: { messages: { severity: string; code: string }[] }) => r.messages.filter((m) => m.code !== 'REGISTRY_STALE').map((m) => `${m.severity}:${m.code}`);
 
@@ -45,5 +46,29 @@ describe('taimekaitse kontroll (andmebaasiga)', () => {
   it('platvormi tabelid pole ettevõttemudelid (kontroll näeb registrit teise ettevõtte alt)', async () => {
     const n = await runAsTenant(other.tenantId, () => prisma.priaPlantProtectionUse.count({ where: { productId: s.productId } }), 'ppp-test');
     expect(n).toBe(1);
+  });
+});
+
+describe('nimekirja kontroll', () => {
+  let t: TestTenant; let s: PppSeed; let other: TestTenant;
+  beforeAll(async () => { t = await createTestTenant('pppb'); s = await seedPpp(t); other = await createTestTenant('pppbx'); });
+  afterAll(async () => { if (s) await cleanupPpp(s.regNo); await t?.cleanup(); await other?.cleanup(); });
+  const as = <T>(tenant: TestTenant, fn: () => Promise<T>) => runAsTenant(tenant.tenantId, fn, 'ppp-test');
+  const key = (ms: { severity: string; code: string }[]) => ms.map((m) => `${m.severity}:${m.code}`);
+
+  it('hooaja kõik kanded ja plaanid ühe päringuga', async () => {
+    const b = await as(t, () => checkPppForSeasons([s.seasonId]));
+    expect(key(b.entries[String(s.e1)])).toEqual(['warning:WATER_BUFFER']);
+    expect(key(b.entries[String(s.e2)])).toContain('error:INTERVAL_TOO_SHORT');
+    expect(key(b.works[String(s.plan)])).toEqual(['error:APPLICATIONS_EXCEEDED']);
+  });
+  it('ühe kande ja plaani abi', async () => {
+    expect(key((await as(t, () => pppMessagesForEntry(s.e2)))!)).toContain('error:PHI_VIOLATED');
+    expect(await as(t, () => pppMessagesForWork(s.w1))).toBeUndefined();
+    expect(key((await as(t, () => pppMessagesForWork(s.plan)))!)).toEqual(['error:APPLICATIONS_EXCEEDED']);
+  });
+  it('teine ettevõte ei näe midagi', async () => {
+    const b = await as(other, () => checkPppForSeasons([s.seasonId]));
+    expect(b).toEqual({ entries: {}, works: {} });
   });
 });

@@ -111,10 +111,13 @@ export async function loadSeasonPppData(seasonIds: number[], _env: PppEnv): Prom
 export type PppDraft = Omit<PppCheckSelf, 'lines'> & { excludePlanKey: string | null; lines: { productId: string; ratePerHa: number | null; unit: string }[] };
 
 /** Kontrollib ühte (salvestatud või mustandi) kannet/plaani hooaja ajaloo vastu. */
-export async function evaluateDraft(data: SeasonPppData, self: PppDraft, env: PppEnv): Promise<PppCheckResult> {
-  const ids = new Set<string>([...self.lines.map((l) => l.productId), ...data.items.flatMap((i) => i.lines.map((l) => l.productId))]);
-  const rows = await prisma.priaPlantProtectionProduct.findMany({ where: { id: { in: [...ids] } }, select: PRODUCT_SELECT });
-  const products = new Map(rows.map((r) => [r.id, toPppProduct(r)]));
+export async function evaluateDraft(data: SeasonPppData, self: PppDraft, env: PppEnv, preloaded?: Map<string, PppProduct>): Promise<PppCheckResult> {
+  let products = preloaded;
+  if (!products) {
+    const ids = new Set<string>([...self.lines.map((l) => l.productId), ...data.items.flatMap((i) => i.lines.map((l) => l.productId))]);
+    const rows = await prisma.priaPlantProtectionProduct.findMany({ where: { id: { in: [...ids] } }, select: PRODUCT_SELECT });
+    products = new Map(rows.map((r) => [r.id, toPppProduct(r)]));
+  }
   const history: PppHistoryItem[] = data.items
     .filter((i) => i.key !== self.key && i.key !== self.excludePlanKey && i.date && i.lines.length)
     .map((i) => ({ key: i.key, date: i.date!, dateTo: i.dateTo, regNos: i.lines.map((l) => products.get(l.productId)?.regNo).filter((x): x is string => !!x) }));
