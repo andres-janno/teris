@@ -154,6 +154,7 @@ export function PriaAdminView() {
                 <TableHead>Allikas</TableHead>
                 <TableHead>Viimati õnnestus</TableHead>
                 <TableHead numeric>Ridu</TableHead>
+                <TableHead numeric>Lugemata välju</TableHead>
                 <TableHead>Viga</TableHead>
               </TableRow>
             </TableHeader>
@@ -163,10 +164,11 @@ export function PriaAdminView() {
                   <TableCell>{SOURCE_NAMES[r.source] ?? r.source}</TableCell>
                   <TableCell>{r.lastSuccessAt ? formatTallinn(r.lastSuccessAt) : '–'}</TableCell>
                   <TableCell numeric>{r.rowCount}</TableCell>
+                  <TableCell numeric>{r.source === 'PLANT_PROTECTION' ? r.unreadFields : '—'}</TableCell>
                   <TableCell title={r.lastError ?? ''}>{r.lastError ? r.lastError.slice(0, 80) : ''}</TableCell>
                 </TableRow>
               ))}
-              {data.registries.length === 0 && <TableEmpty colSpan={4}>Registreid pole veel laaditud</TableEmpty>}
+              {data.registries.length === 0 && <TableEmpty colSpan={5}>Registreid pole veel laaditud</TableEmpty>}
             </TableBody>
           </Table>
         )}

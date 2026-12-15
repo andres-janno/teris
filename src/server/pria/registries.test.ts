@@ -44,3 +44,48 @@ describe('syncRegistrySource', () => {
     await expect(syncRegistrySource('VARIETY', '<avaandmed_sordid_v></avaandmed_sordid_v>')).rejects.toThrow('tühi');
   });
 });
+
+describe('syncRegistrySource: taimekaitse kasutusalad', () => {
+  const P = `zz-ppp-${process.pid}-`;
+  const use = (crop: string, extra = '') => `<Kasutusala><Kasutusala>${crop} (AVESA)</Kasutusala><Kahjustaja>Umbrohi</Kahjustaja><Kulunorm1>0.2</Kulunorm1><Kulunorm2>0.4</Kulunorm2><Uhik>l/ha</Uhik><KasutamiseKoht>Avamaa</KasutamiseKoht><TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil><TootlemisteIntervall>14</TootlemisteIntervall><Ooteaeg>35</Ooteaeg><Piirangud>x</Piirangud>${extra}</Kasutusala>`;
+  const product = (regNo: string, uses: string[]) => `<Taimekaitsevahend><RegistreerimiseNumber>${regNo}</RegistreerimiseNumber><TaimekaitsevahendiNimi>${P}${regNo}</TaimekaitsevahendiNimi><TaimekaitsevahendiLiik>Herbitsiid</TaimekaitsevahendiLiik><TurulelaskmiseLoaLopptahtaeg>2030-01-31</TurulelaskmiseLoaLopptahtaeg><Kasutusalad>${uses.join('')}</Kasutusalad></Taimekaitsevahend>`;
+  const xml = (...ps: string[]) => `<Taimekaitsevahendid>${ps.join('')}</Taimekaitsevahendid>`;
+  const ids = [`${P}1`, `${P}2`];
+  afterAll(async () => { await prisma.priaPlantProtectionProduct.deleteMany({ where: { regNo: { startsWith: P } } }); });
+
+  it('kirjutab load ja kasutusalad, asendab need uuel laadimisel', async () => {
+    await syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}1`, [use('Kaer'), use('Oder')]), product(`${P}2`, [use('Nisu')])), { onlyIds: ids });
+    const p1 = await prisma.priaPlantProtectionProduct.findUnique({ where: { regNo: `${P}1` }, include: { uses: true } });
+    expect(p1!.authorizationEndsAt!.toISOString().slice(0, 10)).toBe('2030-01-31');
+    expect(p1!.uses.map((u) => u.cropLabel).sort()).toEqual(['Kaer', 'Oder']);
+    expect(p1!.uses[0]).toMatchObject({ doseMin: 0.2, doseMax: 0.4, unit: 'l/ha', place: 'Avamaa', maxApplications: 1, minIntervalDays: 14, phiDays: 35 });
+    await syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}1`, [use('Rukis')]), product(`${P}2`, [use('Nisu')])), { onlyIds: ids });
+    const again = await prisma.priaPlantProtectionProduct.findUnique({ where: { regNo: `${P}1` }, include: { uses: true } });
+    expect(again!.uses.map((u) => u.cropLabel)).toEqual(['Rukis']);
+  });
+
+  it('registrist kadunud toode: inactiveSince seatakse, kasutusalad kustuvad; tagasi tulles nullitakse', async () => {
+    const now = new Date('2026-12-01T03:00:00Z');
+    await syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}2`, [use('Nisu')])), { onlyIds: ids, now });
+    const gone = await prisma.priaPlantProtectionProduct.findUnique({ where: { regNo: `${P}1` }, include: { uses: true } });
+    expect(gone).toMatchObject({ activeInRegister: false });
+    expect(gone!.inactiveSince!.toISOString()).toBe(now.toISOString());
+    expect(gone!.uses).toHaveLength(0);
+    await syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}1`, [use('Kaer')]), product(`${P}2`, [use('Nisu')])), { onlyIds: ids });
+    const back = await prisma.priaPlantProtectionProduct.findUnique({ where: { regNo: `${P}1` }, include: { uses: true } });
+    expect(back).toMatchObject({ activeInRegister: true, inactiveSince: null });
+    expect(back!.uses).toHaveLength(1);
+  });
+
+  it('kaitse: allikas ilma ühegi kasutusalata ei muuda midagi', async () => {
+    await expect(syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}2`, [])), { onlyIds: ids })).rejects.toThrow(/kasutusala/);
+    const p = await prisma.priaPlantProtectionProduct.findUnique({ where: { regNo: `${P}2` }, include: { uses: true } });
+    expect(p!.uses).toHaveLength(1);
+  });
+
+  it('tundmatu väli loendatakse lugemata väljaks', async () => {
+    let unread = -1;
+    await syncRegistrySource('PLANT_PROTECTION', xml(product(`${P}1`, [use('Kaer', '<Toooode>5</Toooode>')]), product(`${P}2`, [use('Nisu')])), { onlyIds: ids, onUnread: (n) => { unread = n; } });
+    expect(unread).toBe(1);
+  });
+});

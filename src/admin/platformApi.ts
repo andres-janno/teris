@@ -239,7 +239,7 @@ export type PriaTestStep = { name: string; ok: boolean; detail: string };
 
 export type PriaAdminStatus = {
   settings: { mode: 'off' | 'mock' | 'xroadTest' | 'xroad'; securityServerUrl: string; xroadClient: string; serviceId: string };
-  registries: { source: string; lastAttemptAt: string | null; lastSuccessAt: string | null; rowCount: number; lastError: string | null }[];
+  registries: { source: string; lastAttemptAt: string | null; lastSuccessAt: string | null; rowCount: number; lastError: string | null; unreadFields: number }[];
   running: boolean;
 };
 

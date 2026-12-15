@@ -1,0 +1,407 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Taimekaitsevahendid xmlns="http://agri.ee/avaandmed/Taimekaitsevahendid.xsd">
+  <GenereerimiseAeg>2026-12-15</GenereerimiseAeg>
+  <Taimekaitsevahend>
+    <TaimekaitsevahendiNimi>Comet Pro</TaimekaitsevahendiNimi>
+    <TaimekaitsevahendiLiik>Fungitsiid</TaimekaitsevahendiLiik>
+    <TaimekaitsevahendiAlamliik />
+    <PreparatiivneVorm>Emulsioonikontsentraat</PreparatiivneVorm>
+    <LoaValdaja>BASF UAB</LoaValdaja>
+    <OnKeemiline>true</OnKeemiline>
+    <RegistreerimiseNumber>383</RegistreerimiseNumber>
+    <RegistreerimiseKuupaev>2010-08-24</RegistreerimiseKuupaev>
+    <TurulelaskmiseLoaLopptahtaeg>2027-09-15</TurulelaskmiseLoaLopptahtaeg>
+    <MuudavTunnistusega>true</MuudavTunnistusega>
+    <OhtlikkuseKategooria>Ohtlik vesikeskkonnale - Aquatic Chronic 1;Ohtlik vesikeskkonnale - Aquatic Acute 1;Raske silmakahjustus/silmade ärritus - Eye Irrit. 2;Hingamisteede/naha sensibiliseerimine - Skin Sens. 1;Nahasöövitus/-ärritus - Skin Irrit. 2;Hingamiskahjustused - Asp. Tox. 1;Äge mürgisus - Acute Tox. 4;Reproduktiivtoksilisus - Repr. 2</OhtlikkuseKategooria>
+    <Toimeained>
+      <Toimeaine>
+        <Toimeaine>Püraklostrobiin</Toimeaine>
+        <Sisaldus>200.0000</Sisaldus>
+        <Uhik>g/l</Uhik>
+      </Toimeaine>
+    </Toimeained>
+    <Kasutusalad>
+      <Kasutusala>
+        <Kasutusala>Suvinisu(TRZAS)</Kasutusala>
+        <Kahjustaja>Kõrreliste helelaiksus lehtedel(SEPTTR)</Kahjustaja>
+        <Kulunorm2>1.2500</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud />
+        <Ooteaeg>35</Ooteaeg>
+        <TootlemiskordiKasvuperioodil>2</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall>21</TootlemisteIntervall>
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Kaer(AVESA)</Kasutusala>
+        <Kahjustaja>Kroonrooste(PUCCCO)</Kahjustaja>
+        <Kulunorm2>1.2500</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud />
+        <Ooteaeg>35</Ooteaeg>
+        <TootlemiskordiKasvuperioodil>2</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall>21</TootlemisteIntervall>
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Suvioder(HORVS)</Kasutusala>
+        <Kahjustaja>Kõrreliste jahukaste(ERYSGR)</Kahjustaja>
+        <Kulunorm2>1.2500</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud />
+        <Ooteaeg>35</Ooteaeg>
+        <TootlemiskordiKasvuperioodil>2</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall>21</TootlemisteIntervall>
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Talioder(HORVW)</Kasutusala>
+        <Kahjustaja>Kollane rooste(PUCCST)</Kahjustaja>
+        <Kulunorm2>1.2500</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud />
+        <Ooteaeg>35</Ooteaeg>
+        <TootlemiskordiKasvuperioodil>2</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall>21</TootlemisteIntervall>
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Talinisu(TRZAW)</Kasutusala>
+        <Kahjustaja>Kõrreliste jahukaste(ERYSGR)</Kahjustaja>
+        <Kulunorm2>1.2500</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud />
+        <Ooteaeg>35</Ooteaeg>
+        <TootlemiskordiKasvuperioodil>2</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall>21</TootlemisteIntervall>
+      </Kasutusala>
+    </Kasutusalad>
+  </Taimekaitsevahend>
+  <Taimekaitsevahend>
+    <TaimekaitsevahendiNimi>NEU 1186 M</TaimekaitsevahendiNimi>
+    <TaimekaitsevahendiLiik>Molluskitsiid</TaimekaitsevahendiLiik>
+    <TaimekaitsevahendiAlamliik />
+    <PreparatiivneVorm>Kasutusvalmis sööt</PreparatiivneVorm>
+    <LoaValdaja>W. NEUDORFF GMBH KG</LoaValdaja>
+    <OnKeemiline>true</OnKeemiline>
+    <RegistreerimiseNumber>513</RegistreerimiseNumber>
+    <RegistreerimiseKuupaev>2014-01-28</RegistreerimiseKuupaev>
+    <TurulelaskmiseLoaLopptahtaeg>2031-12-31</TurulelaskmiseLoaLopptahtaeg>
+    <MuudavTunnistusega>true</MuudavTunnistusega>
+    <OhtlikkuseKategooria>Klassifikatsioon puudub</OhtlikkuseKategooria>
+    <Toimeained>
+      <Toimeaine>
+        <Toimeaine>Raudfosfaat</Toimeaine>
+        <Sisaldus>19.8000</Sisaldus>
+        <Uhik>g/kg</Uhik>
+      </Toimeaine>
+    </Toimeained>
+    <Kasutusalad>
+      <Kasutusala>
+        <Kasutusala>Mittepõllumajanduslikud alad(YNKKX)</Kasutusala>
+        <Kahjustaja>Nälkjad(1LIMAF)</Kahjustaja>
+        <Kulunorm1>6.0000</Kulunorm1>
+        <Kulunorm2>25.0000</Kulunorm2>
+        <Uhik>kg/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud />
+        <TootlemiskordiKasvuperioodil>1-4</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Söödavad kultuurid</Kasutusala>
+        <Kahjustaja>Teod(1GASTC)</Kahjustaja>
+        <Kulunorm1>6.0000</Kulunorm1>
+        <Kulunorm2>25.0000</Kulunorm2>
+        <Uhik>kg/ha</Uhik>
+        <KasutamiseKoht>Kasvuhoone</KasutamiseKoht>
+        <Piirangud />
+        <TootlemiskordiKasvuperioodil>1-4</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Mittesöödavad kultuurid</Kasutusala>
+        <Kahjustaja>Nälkjad(1LIMAF)</Kahjustaja>
+        <Kulunorm1>6.0000</Kulunorm1>
+        <Kulunorm2>25.0000</Kulunorm2>
+        <Uhik>kg/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud />
+        <TootlemiskordiKasvuperioodil>1-4</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Mittesöödavad kultuurid</Kasutusala>
+        <Kahjustaja>Nälkjad(1LIMAF)</Kahjustaja>
+        <Kulunorm1>6.0000</Kulunorm1>
+        <Kulunorm2>25.0000</Kulunorm2>
+        <Uhik>kg/ha</Uhik>
+        <KasutamiseKoht>Kasvuhoone</KasutamiseKoht>
+        <Piirangud />
+        <TootlemiskordiKasvuperioodil>1-4</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Söödavad kultuurid</Kasutusala>
+        <Kahjustaja>Nälkjad(1LIMAF)</Kahjustaja>
+        <Kulunorm1>6.0000</Kulunorm1>
+        <Kulunorm2>25.0000</Kulunorm2>
+        <Uhik>kg/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud />
+        <TootlemiskordiKasvuperioodil>1-4</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+    </Kasutusalad>
+  </Taimekaitsevahend>
+  <Taimekaitsevahend>
+    <TaimekaitsevahendiNimi>Novitron DAMTec</TaimekaitsevahendiNimi>
+    <TaimekaitsevahendiLiik>Herbitsiid</TaimekaitsevahendiLiik>
+    <PreparatiivneVorm>Vees dispergeeruvad graanulid</PreparatiivneVorm>
+    <LoaValdaja>FMC AGRICULTURAL SOLUTIONS A/S</LoaValdaja>
+    <OnKeemiline>true</OnKeemiline>
+    <RegistreerimiseNumber>704</RegistreerimiseNumber>
+    <RegistreerimiseKuupaev>2018-04-02</RegistreerimiseKuupaev>
+    <TurulelaskmiseLoaLopptahtaeg>2027-10-31</TurulelaskmiseLoaLopptahtaeg>
+    <MuudavTunnistusega>true</MuudavTunnistusega>
+    <OhtlikkuseKategooria>Ohtlik vesikeskkonnale - Aquatic Acute 1;Ohtlik vesikeskkonnale - Aquatic Chronic 1;Kantserogeensus - Carc. 2;Nahasöövitus/-ärritus - Skin Irrit. 2</OhtlikkuseKategooria>
+    <Toimeained>
+      <Toimeaine>
+        <Toimeaine>Aklonifeen</Toimeaine>
+        <Sisaldus>500.0000</Sisaldus>
+        <Uhik>g/kg</Uhik>
+      </Toimeaine>
+      <Toimeaine>
+        <Toimeaine>Klomasoon</Toimeaine>
+        <Sisaldus>30.0000</Sisaldus>
+        <Uhik>g/kg</Uhik>
+      </Toimeaine>
+    </Toimeained>
+    <Kasutusalad>
+      <Kasutusala>
+        <Kasutusala>Põlduba(VICFX)</Kasutusala>
+        <Kahjustaja>Üheidulehelised umbrohud(TTTMM)</Kahjustaja>
+        <Kulunorm2>2.4000</Kulunorm2>
+        <Uhik>kg/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Mittesihtmärktaimede kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 5 m põllumajanduses mittekasutatavast maast.;Mittepritsitav puhvertsoon 20 m veepiirist veeorganismide kaitseks;Põhjavee kaitsmiseks mitte kasutada seda vahendit rohkem kui üks kord samal põllul kolme aasta jooksul.</Piirangud>
+        <TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Hernes(PIBSX)</Kasutusala>
+        <Kahjustaja>Kaheidulehelised umbrohud(TTTDD)</Kahjustaja>
+        <Kulunorm2>2.4000</Kulunorm2>
+        <Uhik>kg/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Mittepritsitav puhvertsoon 20 m veepiirist veeorganismide kaitseks;Mittesihtmärktaimede kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 5 m põllumajanduses mittekasutatavast maast.;Põhjavee kaitsmiseks mitte kasutada seda vahendit rohkem kui üks kord samal põllul kolme aasta jooksul.</Piirangud>
+        <TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Kartul(SOLTU)</Kasutusala>
+        <Kahjustaja>Kaheidulehelised umbrohud(TTTDD)</Kahjustaja>
+        <Kulunorm2>2.4000</Kulunorm2>
+        <Uhik>kg/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Mittesihtmärktaimede kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 5 m põllumajanduses mittekasutatavast maast.;Mittepritsitav puhvertsoon 20 m veepiirist veeorganismide kaitseks;Põhjavee kaitsmiseks mitte kasutada seda vahendit rohkem kui üks kord samal põllul kolme aasta jooksul.</Piirangud>
+        <TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Porgand(DAUCS)</Kasutusala>
+        <Kahjustaja>Kaheidulehelised umbrohud(TTTDD)</Kahjustaja>
+        <Kulunorm2>2.4000</Kulunorm2>
+        <Uhik>kg/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Mittepritsitav puhvertsoon 20 m veepiirist veeorganismide kaitseks;Mittesihtmärktaimede kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 5 m põllumajanduses mittekasutatavast maast.;Põhjavee kaitsmiseks mitte kasutada seda vahendit rohkem kui üks kord samal põllul kolme aasta jooksul.</Piirangud>
+        <TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+    </Kasutusalad>
+  </Taimekaitsevahend>
+  <Taimekaitsevahend>
+    <TaimekaitsevahendiNimi>Revydas</TaimekaitsevahendiNimi>
+    <TaimekaitsevahendiLiik>Fungitsiid</TaimekaitsevahendiLiik>
+    <PreparatiivneVorm>Suspensioonikontsentraat</PreparatiivneVorm>
+    <LoaValdaja>BASF UAB</LoaValdaja>
+    <OnKeemiline>true</OnKeemiline>
+    <RegistreerimiseNumber>883</RegistreerimiseNumber>
+    <RegistreerimiseKuupaev>2024-08-30</RegistreerimiseKuupaev>
+    <TurulelaskmiseLoaLopptahtaeg>2027-04-15</TurulelaskmiseLoaLopptahtaeg>
+    <MuudavTunnistusega>true</MuudavTunnistusega>
+    <OhtlikkuseKategooria>Nahasöövitus/-ärritus - Skin Irrit. 2;Raske silmakahjustus/silmade ärritus - Eye Irrit. 2;Hingamisteede/naha sensibiliseerimine - Resp. Sens. 1;Ohtlik vesikeskkonnale - Aquatic Chronic 2</OhtlikkuseKategooria>
+    <Toimeained>
+      <Toimeaine>
+        <Toimeaine>Boskaliid</Toimeaine>
+        <Sisaldus>200.0000</Sisaldus>
+        <Uhik>g/l</Uhik>
+      </Toimeaine>
+      <Toimeaine>
+        <Toimeaine>Mefentriflukonasool</Toimeaine>
+        <Sisaldus>100.0000</Sisaldus>
+        <Uhik>g/l</Uhik>
+      </Toimeaine>
+    </Toimeained>
+    <Kasutusalad>
+      <Kasutusala>
+        <Kasutusala>Taliraps(BRSNW)</Kasutusala>
+        <Kahjustaja>Valgemädanik(1SCLEG)</Kahjustaja>
+        <Kulunorm1>0.6000</Kulunorm1>
+        <Kulunorm2>1.0000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Mesilaste ja teiste tolmeldajate kaitseks võib pritsida ajavahemikus 22:00-05:00.</Piirangud>
+        <TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Suviraps(BRSNS)</Kasutusala>
+        <Kahjustaja>Valgemädanik(1SCLEG)</Kahjustaja>
+        <Kulunorm1>0.6000</Kulunorm1>
+        <Kulunorm2>1.0000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Mesilaste ja teiste tolmeldajate kaitseks võib pritsida ajavahemikus 22:00-05:00.</Piirangud>
+        <TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Talirüps(BRSSA)</Kasutusala>
+        <Kahjustaja>Valgemädanik(1SCLEG)</Kahjustaja>
+        <Kulunorm1>0.6000</Kulunorm1>
+        <Kulunorm2>1.0000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Mesilaste ja teiste tolmeldajate kaitseks võib pritsida ajavahemikus 22:00-05:00.</Piirangud>
+        <TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Suvirüps(BRSSP)</Kasutusala>
+        <Kahjustaja>Valgemädanik(1SCLEG)</Kahjustaja>
+        <Kulunorm1>0.6000</Kulunorm1>
+        <Kulunorm2>1.0000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Mesilaste ja teiste tolmeldajate kaitseks võib pritsida ajavahemikus 22:00-05:00.</Piirangud>
+        <TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Õlirõigas(RAPSO)</Kasutusala>
+        <Kahjustaja>Valgemädanik(1SCLEG)</Kahjustaja>
+        <Kulunorm1>0.6000</Kulunorm1>
+        <Kulunorm2>1.0000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Mesilaste ja teiste tolmeldajate kaitseks võib pritsida ajavahemikus 22:00-05:00.</Piirangud>
+        <TootlemiskordiKasvuperioodil>1</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+    </Kasutusalad>
+  </Taimekaitsevahend>
+  <Taimekaitsevahend>
+    <TaimekaitsevahendiNimi>Goltix 700 SC</TaimekaitsevahendiNimi>
+    <TaimekaitsevahendiLiik>Herbitsiid</TaimekaitsevahendiLiik>
+    <TaimekaitsevahendiAlamliik />
+    <PreparatiivneVorm>Suspensioonikontsentraat</PreparatiivneVorm>
+    <LoaValdaja>ADAMA REGISTRATIONS B.V.</LoaValdaja>
+    <OnKeemiline>true</OnKeemiline>
+    <RegistreerimiseNumber>206</RegistreerimiseNumber>
+    <RegistreerimiseKuupaev>2001-02-28</RegistreerimiseKuupaev>
+    <TurulelaskmiseLoaLopptahtaeg>2027-11-30</TurulelaskmiseLoaLopptahtaeg>
+    <MuudavTunnistusega>true</MuudavTunnistusega>
+    <OhtlikkuseKategooria>Äge mürgisus - Acute Tox. 4;Ohtlik vesikeskkonnale - Aquatic Acute 1;Ohtlik vesikeskkonnale - Aquatic Chronic 1</OhtlikkuseKategooria>
+    <Toimeained>
+      <Toimeaine>
+        <Toimeaine>Metamitroon</Toimeaine>
+        <Sisaldus>700.0000</Sisaldus>
+        <Uhik>g/l</Uhik>
+      </Toimeaine>
+    </Toimeained>
+    <Kasutusalad>
+      <Kasutusala>
+        <Kasutusala>Harilik kuusk(PIEAB)</Kasutusala>
+        <Kahjustaja>Kaheidulehelised umbrohud(TTTDD)</Kahjustaja>
+        <Kulunorm2>1.0000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Taimekaitsevahendit on lubatud kasutada ühe kasvuperioodi jooksul maksimaalselt 3 l/ha (2,1 kg metamitrooni/ha)</Piirangud>
+        <Toooode>1</Toooode>
+        <TootlemiskordiKasvuperioodil>3</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall />
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Söödapeet(BEAVC)</Kasutusala>
+        <Kahjustaja>Lühiealised umbrohud(TTTTT)</Kahjustaja>
+        <Kulunorm1>0.5000</Kulunorm1>
+        <Kulunorm2>1.5000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Taimekaitsevahendit on lubatud kasutada ühe kasvuperioodi jooksul maksimaalselt 3 l/ha (2,1 kg metamitrooni/ha)</Piirangud>
+        <Toooode>1</Toooode>
+        <TootlemiskordiKasvuperioodil>1-4</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall>7-10</TootlemisteIntervall>
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Suhkrupeet(BEAVP)</Kasutusala>
+        <Kahjustaja>Lühiealised umbrohud(TTTTT)</Kahjustaja>
+        <Kulunorm1>0.5000</Kulunorm1>
+        <Kulunorm2>1.5000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Taimekaitsevahendit on lubatud kasutada ühe kasvuperioodi jooksul maksimaalselt 3 l/ha (2,1 kg metamitrooni/ha)</Piirangud>
+        <Toooode>1</Toooode>
+        <TootlemiskordiKasvuperioodil>1-4</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall>7-10</TootlemisteIntervall>
+      </Kasutusala>
+      <Kasutusala>
+        <Kasutusala>Söögipeet(BEAVX)</Kasutusala>
+        <Kahjustaja>Lühiealised umbrohud(TTTTT)</Kahjustaja>
+        <Kulunorm1>0.7500</Kulunorm1>
+        <Kulunorm2>1.5000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Taimekaitsevahendit on lubatud kasutada ühe kasvuperioodi jooksul maksimaalselt 3 l/ha (2,1 kg metamitrooni/ha)</Piirangud>
+        <Toooode>1</Toooode>
+        <TootlemiskordiKasvuperioodil>1-4</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall>7</TootlemisteIntervall>
+      </Kasutusala>
+    </Kasutusalad>
+  </Taimekaitsevahend>
+  <Taimekaitsevahend>
+    <TaimekaitsevahendiNimi>Callisto 100 SC</TaimekaitsevahendiNimi>
+    <TaimekaitsevahendiLiik>Herbitsiid</TaimekaitsevahendiLiik>
+    <PreparatiivneVorm>Suspensioonikontsentraat</PreparatiivneVorm>
+    <LoaValdaja>SYNGENTA POLSKA SP. Z.O.O.</LoaValdaja>
+    <OnKeemiline>true</OnKeemiline>
+    <RegistreerimiseNumber>795</RegistreerimiseNumber>
+    <RegistreerimiseKuupaev>2021-04-14</RegistreerimiseKuupaev>
+    <TurulelaskmiseLoaLopptahtaeg>2033-05-31</TurulelaskmiseLoaLopptahtaeg>
+    <MuudavTunnistusega>true</MuudavTunnistusega>
+    <OhtlikkuseKategooria>Raske silmakahjustus/silmade ärritus - Eye Irrit. 2;Reproduktiivtoksilisus - Repr. 2;Mürgisus sihtelundi suhtes – korduv kokkupuude - STOT RE 2;Ohtlik vesikeskkonnale - Aquatic Acute 1;Ohtlik vesikeskkonnale - Aquatic Chronic 1</OhtlikkuseKategooria>
+    <Toimeained>
+      <Toimeaine>
+        <Toimeaine>Mesotrioon</Toimeaine>
+        <Sisaldus>100.0000</Sisaldus>
+        <Uhik>g/l</Uhik>
+      </Toimeaine>
+    </Toimeained>
+    <Kasutusalad>
+      <Kasutusala>
+        <Kasutusala>Mais(ZEAMX)</Kasutusala>
+        <Kahjustaja>Lühiealised kõrrelised ja kaheidulehelised umbrohud</Kahjustaja>
+        <Kulunorm1>0.5000</Kulunorm1>
+        <Kulunorm2>1.2000</Kulunorm2>
+        <Uhik>l/ha</Uhik>
+        <KasutamiseKoht>Avamaa</KasutamiseKoht>
+        <Piirangud>Pidada kinni mittepritsitavast puhvervööndist 15 m põllumajanduses mittekasutatavast maast või 5m kombineeritult 50% triivi vähendavate otsikutega.;Veeorganismide kaitsmiseks pidada kinni mittepritsitavast puhvervööndist 10 m pinnaveekogudest.</Piirangud>
+        <Ooteaeg>90</Ooteaeg>
+        <TootlemiskordiKasvuperioodil>1-2</TootlemiskordiKasvuperioodil>
+        <TootlemisteIntervall>8-10</TootlemisteIntervall>
+      </Kasutusala>
+    </Kasutusalad>
+  </Taimekaitsevahend>
+</Taimekaitsevahendid>

@@ -2,6 +2,7 @@
 // sünkroniseerimine ja öine ajasti. Platvormi tabelid; registrist kadunud kirje jääb alles activeInRegister=false.
 import { XMLParser } from 'fast-xml-parser';
 import { prisma } from '../db.ts';
+import { parsePppUses } from './pppUses.ts';
 import { getPriaSettings, isXroadMode, settingsProblem } from './settings.ts';
 import { XRoadTransport } from './transport.ts';
 import { refreshClassifiersFromPria, CLASSIFIERS_EMPTY_ERROR } from './classifiers.ts';
@@ -51,9 +52,10 @@ export function parseVarieties(xml: string) {
 
 const CHUNK = 200;
 const EMPTY_SOURCE = 'Allikas oli tühi — kirjeid ei muudetud';
+const NO_USES_SOURCE = 'Allikas ei sisaldanud ühtegi kasutusala — kirjeid ei muudetud';
 
 /** Uuendab allika tabeli. opts.onlyIds piirab „kadunud“ märkimise (testid). Tagastab ridade arvu allikas. */
-export async function syncRegistrySource(source: RegistrySource, xml: string, opts: { onlyIds?: (string | number)[] } = {}): Promise<number> {
+export async function syncRegistrySource(source: RegistrySource, xml: string, opts: { onlyIds?: (string | number)[]; now?: Date; onUnread?: (n: number) => void } = {}): Promise<number> {
   if (source === 'VARIETY') {
     const rows = parseVarieties(xml);
     if (!rows.length) throw new Error(EMPTY_SOURCE);
@@ -72,9 +74,34 @@ export async function syncRegistrySource(source: RegistrySource, xml: string, op
   }
   const rows = parsePlantProtection(xml);
   if (!rows.length) throw new Error(EMPTY_SOURCE);
-  for (let i = 0; i < rows.length; i += CHUNK) await prisma.$transaction(rows.slice(i, i + CHUNK).map((r) =>
-    prisma.priaPlantProtectionProduct.upsert({ where: { regNo: r.regNo }, update: { ...r, activeInRegister: true }, create: { ...r } })));
-  await prisma.priaPlantProtectionProduct.updateMany({ where: { regNo: { notIn: rows.map((r) => r.regNo), ...(opts.onlyIds ? { in: opts.onlyIds as string[] } : {}) }, activeInRegister: true }, data: { activeInRegister: false } });
+  const parsed = parsePppUses(xml);
+  // kaitse: kui register tuleb ilma ühegi kasutusalata (formaat muutunud), ära kustuta vanu
+  if (!parsed.products.some((p) => p.uses.length)) throw new Error(NO_USES_SOURCE);
+  const extra = new Map(parsed.products.map((p) => [p.regNo, p]));
+  const now = opts.now ?? new Date();
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const chunk = rows.slice(i, i + CHUNK);
+    await prisma.$transaction(chunk.map((r) => {
+      const authorizationEndsAt = extra.get(r.regNo)?.authorizationEndsAt ?? null;
+      return prisma.priaPlantProtectionProduct.upsert({ where: { regNo: r.regNo },
+        update: { ...r, authorizationEndsAt, activeInRegister: true, inactiveSince: null },
+        create: { ...r, authorizationEndsAt } });
+    }));
+    const products = await prisma.priaPlantProtectionProduct.findMany({ where: { regNo: { in: chunk.map((r) => r.regNo) } }, select: { id: true, regNo: true } });
+    const idByReg = new Map(products.map((p) => [p.regNo, p.id]));
+    const data = chunk.flatMap((r) => (extra.get(r.regNo)?.uses ?? []).map((u) => ({ ...u, productId: idByReg.get(r.regNo)! })));
+    await prisma.$transaction([
+      prisma.priaPlantProtectionUse.deleteMany({ where: { productId: { in: products.map((p) => p.id) } } }),
+      prisma.priaPlantProtectionUse.createMany({ data })
+    ]);
+  }
+  const gone = await prisma.priaPlantProtectionProduct.findMany({
+    where: { regNo: { notIn: rows.map((r) => r.regNo), ...(opts.onlyIds ? { in: opts.onlyIds as string[] } : {}) }, activeInRegister: true }, select: { id: true } });
+  if (gone.length) await prisma.$transaction([
+    prisma.priaPlantProtectionProduct.updateMany({ where: { id: { in: gone.map((g) => g.id) } }, data: { activeInRegister: false, inactiveSince: now } }),
+    prisma.priaPlantProtectionUse.deleteMany({ where: { productId: { in: gone.map((g) => g.id) } } })
+  ]);
+  opts.onUnread?.(parsed.unreadFields);
   return rows.length;
 }
 
@@ -97,8 +124,10 @@ export async function runRegistryLoad(deps: RegistryDeps = defaultDeps, opts: { 
       const prev = await prisma.priaRegistrySync.findUnique({ where: { source } });
       if (!opts.force && prev?.lastSuccessAt && now.getTime() - prev.lastSuccessAt.getTime() < MIN_HOURS_BETWEEN_RUNS * 3_600_000) continue;
       try {
-        const count = await syncRegistrySource(source, await deps.fetchText(REGISTRY_URLS[source]));
-        await prisma.priaRegistrySync.upsert({ where: { source }, update: { lastAttemptAt: now, lastSuccessAt: now, rowCount: count, lastError: null }, create: { source, lastAttemptAt: now, lastSuccessAt: now, rowCount: count } });
+        let unread = 0;
+        const count = await syncRegistrySource(source, await deps.fetchText(REGISTRY_URLS[source]), { now, onUnread: (n) => { unread = n; } });
+        if (unread > 0) console.warn(`pria registry ${source}: ${unread} lugemata välja (tundmatu või vigane sisu)`);
+        await prisma.priaRegistrySync.upsert({ where: { source }, update: { lastAttemptAt: now, lastSuccessAt: now, rowCount: count, lastError: null, unreadFields: unread }, create: { source, lastAttemptAt: now, lastSuccessAt: now, rowCount: count, unreadFields: unread } });
       } catch (e) {
         const msg = String((e as Error).message ?? e).slice(0, 500);
         await prisma.priaRegistrySync.upsert({ where: { source }, update: { lastAttemptAt: now, lastError: msg }, create: { source, lastAttemptAt: now, lastError: msg } });
@@ -131,5 +160,5 @@ export function startPriaRegistryScheduler(): void {
 
 export async function registryStatus() {
   const rows = await prisma.priaRegistrySync.findMany({ orderBy: { source: 'asc' } });
-  return rows.map((r) => ({ source: r.source, lastAttemptAt: r.lastAttemptAt?.toISOString() ?? null, lastSuccessAt: r.lastSuccessAt?.toISOString() ?? null, rowCount: r.rowCount, lastError: r.lastError }));
+  return rows.map((r) => ({ source: r.source, lastAttemptAt: r.lastAttemptAt?.toISOString() ?? null, lastSuccessAt: r.lastSuccessAt?.toISOString() ?? null, rowCount: r.rowCount, lastError: r.lastError, unreadFields: r.unreadFields }));
 }
