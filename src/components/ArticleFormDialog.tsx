@@ -11,6 +11,7 @@ import type { Warehouse } from '../types/stock';
 import { ARTICLE_GROUPS, ARTICLE_GROUP_LABEL, articleFieldRules, sanitizeArticleFields, type ArticleSystemKind } from '../services/articleRules';
 import { convertQty } from '../services/units';
 import { PriaRegistrySelect, type PriaRegistryValue } from './pria/PriaRegistrySelect';
+import { PppUsesDialog } from './ppp/PppUsesDialog';
 import { usePriaClassifier, priaOptions } from './pria/usePriaClassifier';
 import {
   Alert, Button, CheckboxField, Dialog, DialogBody, DialogContent, DialogFooter, DialogForm, DialogHeader, Field, FormGrid, Input, NumberInput, Select, Textarea, SectionTitle } from './ui';
@@ -84,6 +85,7 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
     const id = initial.priaPlantProtectionId ?? initial.priaFertilizerId;
     return id ? { id, name: initial.priaRegistryName ?? 'tundmatu registrikirje', regNo: initial.priaRegNo ?? '', active: initial.priaRegistryActive ?? undefined } : null;
   });
+  const [pppUses, setPppUses] = useState<{ id: string; name: string } | null>(null);
   const [offRegister, setOffRegister] = useState(!!initial.priaOffRegister);
   // Seemne sort Eesti sordiregistrist; uus sort lisatakse kultuuride registrisse valitud kultuuri alla
   const [variety, setVariety] = useState<PriaRegistryValue | null>(() => initial.priaVarietyRegistryId
@@ -259,8 +261,14 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
                     {!offRegister && (
                       <Field span="full" label={registryKind === 'PLANT_PROTECTION' ? 'Registrikirje (taimekaitsevahendid)' : 'Registrikirje (väetised)'} htmlFor="mt-pria-registry">
                         <PriaRegistrySelect id="mt-pria-registry" kind={registryKind} value={registry} onChange={setRegistry} />
+                        {registryKind === 'PLANT_PROTECTION' && registry?.id && (
+                          <div className="mt-2">
+                            <Button type="button" variant="secondary" size="sm" onClick={() => setPppUses({ id: String(registry.id), name: registry.name })}>Kasutusalad</Button>
+                          </div>
+                        )}
                       </Field>
                     )}
+                    {pppUses && <PppUsesDialog productId={pppUses.id} productName={pppUses.name} onClose={() => setPppUses(null)} />}
                     <div className="col-span-2">
                       <CheckboxField
                         checked={offRegister}

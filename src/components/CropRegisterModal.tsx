@@ -1,6 +1,9 @@
 // src/components/CropRegisterModal.tsx
 import { DEFAULT_CROP_COLOR } from '../lib/dataColors';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { api } from '../services/api';
+import type { PppCropLabelsDto } from '../types/ppp';
+import { PppCropLabelsSelect } from './ppp/PppCropLabelsSelect';
 import {
   Sprout,
   Plus,
@@ -86,6 +89,19 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
   const [editCropGddBase, setEditCropGddBase] = useState<number | undefined>(5);
   // PRIA nimetuse reegel; erandnimed tühjad = vaikimisi alus + allakülvi järelliide
   const [editCropPria, setEditCropPria] = useState({ name: '', undersowing: false, NONE: '', OTHER: '', LEGUME: '' });
+  const [editPppLabels, setEditPppLabels] = useState<string[]>([]);
+  const [pppRef, setPppRef] = useState<PppCropLabelsDto>({ auto: [], all: [] });
+  // registri kultuuride soovitused (viivitusega); viga = tühi nimekiri
+  useEffect(() => {
+    if (!isEditingCrop || !editCropName.trim()) { setPppRef({ auto: [], all: [] }); return; }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      api.pppCropLabels({ name: editCropName, priaName: editCropPria.name || null, group: editCropGroup, winter: editCropIsWinter })
+        .then((r) => { if (!cancelled) setPppRef(r); })
+        .catch(() => { if (!cancelled) setPppRef({ auto: [], all: [] }); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [isEditingCrop, editCropName, editCropPria.name, editCropGroup, editCropIsWinter]);
   // Uuele kultuurile värv automaatselt (talivili külm, suvivili soe toon); kasutaja võib üle kirjutada.
   const [editCropAutoColor, setEditCropAutoColor] = useState(false);
 
@@ -211,6 +227,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
     setEditCropIsWinter(false);
     setEditCropGddBase(5);
     setEditCropPria({ name: '', undersowing: group === 'CEREAL' || group === 'OILSEED', NONE: '', OTHER: '', LEGUME: '' });
+    setEditPppLabels([]);
     setIsEditingCrop(true);
     setIsEditingVariety(false);
   };
@@ -236,6 +253,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
       OTHER: crop.priaNameWithUndersowing || '',
       LEGUME: crop.priaNameWithLegumeUndersowing || ''
     });
+    setEditPppLabels(crop.pppCropLabels ?? []);
     setIsEditingCrop(true);
     setIsEditingVariety(false);
   };
@@ -258,6 +276,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
       description: editCropDescription.trim() || undefined,
       isWinterCrop: editCropIsWinter,
       gddBaseC: editCropGddBase ?? 5,
+      pppCropLabels: editPppLabels,
       priaName: editCropPria.name.trim() || null,
       priaUndersowing: editCropPria.undersowing,
       priaNameWithoutUndersowing: (editCropPria.undersowing && editCropPria.NONE.trim()) || null,
@@ -548,6 +567,10 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                     value={editCropDescription}
                     onChange={(e) => setEditCropDescription(e.target.value)}
                   />
+                </Field>
+
+                <Field label="Taimekaitse registri kultuurid" htmlFor="crop-ppp-labels" span="full">
+                  <PppCropLabelsSelect value={editPppLabels} onChange={setEditPppLabels} auto={pppRef.auto} all={pppRef.all} />
                 </Field>
 
                 <Field label="PRIA nimetus" htmlFor="crop-pria-name" span="full">
