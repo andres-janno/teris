@@ -1,0 +1,49 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { prisma, runAsTenant } from '../db';
+import { createTestTenant, type TestTenant } from '../mcp/testTenant';
+import { seedPpp, cleanupPpp, type PppSeed } from './pppTestData';
+import { runPppCheck } from './check';
+
+const codes = (r: { messages: { severity: string; code: string }[] }) => r.messages.filter((m) => m.code !== 'REGISTRY_STALE').map((m) => `${m.severity}:${m.code}`);
+
+describe('taimekaitse kontroll (andmebaasiga)', () => {
+  let t: TestTenant; let s: PppSeed; let other: TestTenant;
+  beforeAll(async () => { t = await createTestTenant('ppp'); s = await seedPpp(t); other = await createTestTenant('pppx'); });
+  afterAll(async () => { if (s) await cleanupPpp(s.regNo); await t?.cleanup(); await other?.cleanup(); });
+
+  const run = (tenant: TestTenant, body: unknown) => runAsTenant(tenant.tenantId, () => runPppCheck(body), 'ppp-test');
+
+  it('salvestatud kanne E1: ainult puhvri hoiatus (kellaaeg 23:00 on lubatud)', async () => {
+    const r = await run(t, { mode: 'entry', fieldSeasonId: s.seasonId, fieldWorkId: s.w1, entryId: s.e1, date: '2026-06-10', startTime: '23:00', endTime: '23:30', areaHa: 10, lines: [{ articleId: s.articleId, quantity: 3 }] });
+    expect(codes(r)).toEqual(['warning:WATER_BUFFER']);
+  });
+
+  it('salvestatud kanne E2: norm, kordade arv, vahe, ooteaeg, tolmeldajad', async () => {
+    const r = await run(t, { mode: 'entry', fieldSeasonId: s.seasonId, fieldWorkId: s.w2, entryId: s.e2, date: '2026-06-20', startTime: '10:00', endTime: '11:00', areaHa: 10, lines: [{ articleId: s.articleId, quantity: 5 }] });
+    expect(codes(r)).toEqual(['error:DOSE_ABOVE_MAX', 'error:APPLICATIONS_EXCEEDED', 'error:INTERVAL_TOO_SHORT', 'error:PHI_VIOLATED', 'error:POLLINATOR_TIME', 'warning:WATER_BUFFER']);
+  });
+
+  it('plaan: kordade arv ületatud', async () => {
+    const r = await run(t, { mode: 'plan', fieldSeasonId: s.seasonId, fieldWorkId: s.plan, date: '2026-08-01', lines: [{ articleId: s.articleId, ratePerHa: 0.3 }] });
+    expect(codes(r)).toEqual(['error:APPLICATIONS_EXCEEDED']);
+  });
+
+  it('uus kanne (mustand) 25.06 kell 10:00', async () => {
+    const r = await run(t, { mode: 'entry', fieldSeasonId: s.seasonId, fieldWorkId: s.w2, date: '2026-06-25', startTime: '10:00', endTime: '11:00', areaHa: 10, lines: [{ articleId: s.articleId, ratePerHa: 0.5 }] });
+    expect(codes(r)).toEqual(expect.arrayContaining(['error:DOSE_ABOVE_MAX', 'error:APPLICATIONS_EXCEEDED', 'error:INTERVAL_TOO_SHORT', 'error:PHI_VIOLATED', 'error:POLLINATOR_TIME', 'warning:WATER_BUFFER']));
+  });
+
+  it('teise ettevõtte hooaeg: „Hooaega ei leitud“', async () => {
+    await expect(run(other, { mode: 'entry', fieldSeasonId: s.seasonId, date: '2026-06-25', lines: [] })).rejects.toThrow('Hooaega ei leitud');
+  });
+
+  it('vigane päring: puuduv hooaeg ja vale kuupäev', async () => {
+    await expect(run(t, { mode: 'entry', date: '2026-06-25', lines: [] })).rejects.toThrow('Hooaeg puudub');
+    await expect(run(t, { mode: 'entry', fieldSeasonId: s.seasonId, date: '25.06.2026', lines: [] })).rejects.toThrow('Vigane kuupäev');
+  });
+
+  it('platvormi tabelid pole ettevõttemudelid (kontroll näeb registrit teise ettevõtte alt)', async () => {
+    const n = await runAsTenant(other.tenantId, () => prisma.priaPlantProtectionUse.count({ where: { productId: s.productId } }), 'ppp-test');
+    expect(n).toBe(1);
+  });
+});
