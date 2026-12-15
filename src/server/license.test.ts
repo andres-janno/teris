@@ -71,6 +71,7 @@ describe('isAllowedWhenReadOnly', () => {
   });
   it('sisuliselt lugemine olev POST on lubatud', () => {
     expect(isAllowedWhenReadOnly('/api/satellite/cloud-check', 'POST')).toBe(true);
+    expect(isAllowedWhenReadOnly('/api/ppp/check', 'POST')).toBe(true);
   });
   it('muudatused on keelatud', () => {
     for (const m of ['POST', 'PUT', 'PATCH', 'DELETE']) expect(isAllowedWhenReadOnly('/api/seasons', m)).toBe(false);

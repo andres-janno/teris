@@ -24,6 +24,7 @@ describe('decideLicense', () => {
   it('aegunud litsents: lugemine lubatud, muutmine keelatud', () => {
     expect(decideLicense(expired, '/api/seasons', 'GET')).toBeNull();
     expect(decideLicense(expired, '/api/satellite/cloud-check', 'POST')).toBeNull();
+    expect(decideLicense(expired, '/api/ppp/check', 'POST')).toBeNull();
     expect(decideLicense(expired, '/api/seasons', 'POST')).toEqual({
       status: 403, body: { error: 'Litsents on aegunud — andmed on ainult lugemiseks', code: 'LICENSE_READ_ONLY' }
     });

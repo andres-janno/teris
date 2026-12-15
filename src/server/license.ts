@@ -65,7 +65,7 @@ export function moduleForRoute(pathname: string): LicenseModule | null {
 }
 
 // POST päringud, mis ainult loevad (ei kirjuta andmebaasi)
-const READ_ONLY_POSTS = new Set(['/api/satellite/cloud-check']);
+const READ_ONLY_POSTS = new Set(['/api/satellite/cloud-check', '/api/ppp/check']);
 
 // Kasutajatoe loa tühistamine ainult vähendab ligipääsu, seega on lubatud ka aegunud litsentsi korral
 export const SUPPORT_REVOKE = /^\/api\/support-grants\/[^/]+\/revoke$/;

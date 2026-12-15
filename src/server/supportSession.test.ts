@@ -308,7 +308,7 @@ const MUTATING_ROUTES: Array<[string, string]> = [
 // Lubatud erandid (meetod + tee): logout (lõpetab sessiooni), login ja support-login (avalikud, ei muuda
 // ettevõtte andmeid), cloud-check (isAllowedWhenReadOnly)
 const SUPPORT_ALLOWED_MUTATIONS = [
-  'POST /api/auth/logout', 'POST /api/auth/login', 'POST /api/auth/support-login', 'POST /api/satellite/cloud-check'
+  'POST /api/auth/logout', 'POST /api/auth/login', 'POST /api/auth/support-login', 'POST /api/satellite/cloud-check', 'POST /api/ppp/check'
 ];
 // Muutvate marsruudi-lausete arv failis, kus teekond koostatakse (adminUsers, supportGrants) ehk ei ole literaal
 const COMPOSED_ROUTE_COUNTS: Record<string, number> = { 'adminUsers.ts': 5, 'supportGrants.ts': 2 };
