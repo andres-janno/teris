@@ -134,9 +134,9 @@ export const Header: React.FC<HeaderProps> = ({
         <TerisLogo variant="responsive" />
       </a>
 
-      {/* „Täna“ on logo kõrval, peamenüü ees; valimata nagu menüükirje, valituna oma värviga (kasutaja otsus 2026-12-16); telefonil ainult ikoon */}
+      {/* „Täna“ on logo kõrval, peamenüü ees; raamita, et nupp oleks menüükirjega sama suur; valituna oma värviga (kasutaja otsus 2026-12-16); telefonil ainult ikoon */}
       {currentUser && onOpenSummary && (
-        <NavSwitch className="ml-2" aria-label="Hommikune kokkuvõte">
+        <NavSwitch className="ml-2 border-transparent bg-transparent" aria-label="Hommikune kokkuvõte">
           <NavSwitchItem
             current={summaryOpen}
             className="aria-[current=page]:bg-ripe"
