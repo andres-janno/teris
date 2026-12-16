@@ -4,7 +4,7 @@ import { createTestTenant, type TestTenant } from '../mcp/testTenant';
 import { seedPpp, cleanupPpp, type PppSeed } from '../ppp/pppTestData';
 import { DEFAULT_SPRAY_RULES } from '../../types/morning';
 import type { ForecastDeps } from './forecast';
-import { buildWeatherBlock, NO_GEOMETRY } from './weatherBlock';
+import { buildWeatherBlock, NO_GEOMETRY, NO_SEASONS } from './weatherBlock';
 import { saveSprayRules, resetSprayRules } from './sprayRules';
 import { placeTestField, fakeHours, seedTestCell, cleanupTestCell } from './morningTestData';
 
@@ -75,6 +75,19 @@ describe('ilmaplokk', () => {
     expect(b.failedFields).toBe(1);
     expect(b.selections).toHaveLength(1);
     expect(b.selections[0].fieldNames).toEqual(['Toosi']);
+  });
+
+  it('uus aasta (1. jaanuar 2027) ilma uute hooaegadeta: kasutatakse viimase aasta hooaegu, kuju ei puudu', async () => {
+    await seedTestCell(fakeHours('2026-12-31T22:00:00Z', 72));
+    const now = new Date('2027-01-01T06:00:00Z'); // 08:00 Tallinnas
+    const b = await run(t, '2027-01-01', now);
+    expect(b.available).toBe(true);
+    if (b.available) expect(b.selections[0].fieldNames).toEqual(['Toosi']);
+  });
+  it('ettevõttel pole ühtegi hooaega → eraldi teade, mitte „kuju puudub“', async () => {
+    const b = await run(t, '2025-01-01', new Date('2025-01-01T06:00:00Z'));
+    expect(b).toEqual({ available: false, message: NO_SEASONS });
+    expect(NO_SEASONS).not.toBe(NO_GEOMETRY);
   });
 
   it('põld ilma kujuta → ilmast väljas, teade', async () => {

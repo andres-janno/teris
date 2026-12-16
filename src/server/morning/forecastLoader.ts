@@ -31,8 +31,10 @@ export async function refreshAllForecasts(deps: ForecastDeps = defaultForecastDe
   }
   let failed = 0;
   for (const c of cells.values()) {
-    const r = await getForecast(c, deps);
-    if (r.hours === null || r.stale) failed++;
+    try {
+      const r = await getForecast(c, deps);
+      if (r.hours === null || r.stale) failed++;
+    } catch (err) { failed++; console.error(`[Morning] ruudu ${cellKey(c)} laadimine ebaõnnestus:`, err); }
     await sleep(opts.pauseMs ?? PAUSE_BETWEEN_MS);
   }
   return { cells: cells.size, failed };

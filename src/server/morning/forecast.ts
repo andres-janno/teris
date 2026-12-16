@@ -1,5 +1,5 @@
 // src/server/morning/forecast.ts — Met Norway locationforecast 2.0 (CC BY 4.0): parser, 0,05° ruudud ja vahemälu platvormi tabelis.
-// Päring ainult kui expiresAt on möödas; If-Modified-Since (304 → ainult expiresAt); viga → viimane prognoos, kui ≤ 12 h vana;
+// Päring ainult kui expiresAt on möödas; If-Modified-Since (304 → expiresAt ja fetchedAt); viga → viimane prognoos, kui ≤ 12 h vana;
 // 429/403 → 1 h paus kõigile päringutele; 203 (deprecated) → üks hoiatus päevas. User-Agent on üldine rakenduse tunnus (isikuandmeteta).
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../db.ts';
@@ -7,7 +7,7 @@ import { tallinnToday } from '../license.ts';
 import type { ForecastHour } from '../../types/morning.ts';
 
 export const MET_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
-export const MET_USER_AGENT = 'Teris (teris.ee)';
+export const MET_USER_AGENT = 'Teris/1.0 https://teris.ee';
 export const FORECAST_MAX_AGE_MS = 12 * 3_600_000;
 export const BLOCKED_PAUSE_MS = 3_600_000;
 const DEFAULT_TTL_MS = 30 * 60_000; // kui Expires puudub
@@ -76,7 +76,7 @@ async function fetchAndStore(cell: ForecastCell, row: { lastModified: string | n
   const expiresAt = new Date(Number.isFinite(expiresHeader) && expiresHeader > now.getTime() ? expiresHeader : now.getTime() + DEFAULT_TTL_MS);
   if (res.status === 304) {
     if (!row) throw new Error('Met Norway vastas 304 ilma vahemäluta');
-    await prisma.weatherForecastCell.update({ where: { lat_lon: cell }, data: { expiresAt, error: null, errorAt: null } });
+    await prisma.weatherForecastCell.update({ where: { lat_lon: cell }, data: { fetchedAt: now, expiresAt, error: null, errorAt: null } });
     return;
   }
   if (res.status === 203) {

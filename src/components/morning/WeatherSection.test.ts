@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { WeatherSection } from './WeatherSection';
+import { WeatherSection, hourRowKey } from './WeatherSection';
 import type { WeatherBlock, WeatherDay } from '../../types/morning';
 
 const r = (min: number, max = min) => ({ min, max });
@@ -32,7 +32,7 @@ describe('WeatherSection', () => {
     const h = html(block());
     const cards = h.slice(h.indexOf('data-testid="day-cards"'), h.indexOf('<table'));
     for (const label of ['Temperatuur, °C', 'Sademed, mm', 'Tuul, m/s', 'Puhangud, m/s']) expect(cards).toContain(label);
-    expect(cards).toContain('8…12');
+    expect(cards).toContain('8,0…12,0');
     expect(cards).toContain('07:00–12:00');
   });
   it('tunnitabelis on kõik tunnid ilma sisemise püstkeritamiseta', () => {
@@ -47,5 +47,22 @@ describe('WeatherSection', () => {
   });
   it('ploki viga näidatakse teatena', () => {
     expect(html({ available: false, message: 'Ilmaprognoos pole saadaval' })).toContain('Ilmaprognoos pole saadaval');
+  });
+
+  it('temperatuur, tuul ja puhangud on 1 komakohaga (4,4 m/s ei näi 4-na): päevatabel, päevakaardid ja tunnitabel', () => {
+    const d: WeatherDay = { ...day, temp: r(8.25, 12.4), windMax: r(4.4), gustMax: r(7.6), hours: [{ time: '07:00', tempC: r(8.3), precipMm: r(0), windMs: r(4.4), gustMs: r(7.6), ok: false }] };
+    const h = html(block({ selections: [{ key: 'all', label: 'Kõik põllud', fieldNames: ['Põld A'], days: [d] }] }));
+    expect(h.split('4,4').length - 1).toBeGreaterThanOrEqual(3); // kaart, päevatabel, tunnitabel
+    expect(h.split('7,6').length - 1).toBeGreaterThanOrEqual(3);
+    expect(h).toContain('8,3…12,4');
+    expect(h).not.toMatch(/>4</);
+  });
+  it('sobiv tund on ekraanilugejale telefonilaiuses kuuldav (sr-only „sobib“ linnukese kõrval)', () => {
+    const h = html(block());
+    expect(h).toContain('<span class="sr-only hidden max-[561px]:inline">sobib</span>'); // töölaual loeb ekraanilugeja ainult veerus „Pritsimiseks“
+  });
+  it('sügisese kellakeeramise päeva korduv 03:00 annab erineva rea võtme', () => {
+    const times = ['02:00', '03:00', '03:00', '04:00'];
+    expect(new Set(times.map((t, i) => hourRowKey(t, i))).size).toBe(4);
   });
 });

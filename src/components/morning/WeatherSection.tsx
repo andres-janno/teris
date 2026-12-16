@@ -8,6 +8,9 @@ import { dayLabel, fmtRange, fmtWindows, weatherAsOfLabel } from './morningForma
 export const WEATHER_SOURCE_TEXT = 'Ilmaandmed: Met Norway (CC BY 4.0)';
 const MAX_FIELD_NAMES = 8;
 
+/** Tunnirea võti: kellakeeramise päeval on sama kellaaeg (03:00) kaks korda, seega indeks on võtmes. */
+export const hourRowKey = (time: string, index: number): string => `${time}-${index}`;
+
 /** Pritsimisaken päeva kohta: sildid või põhjus, miks akent pole. */
 function DayWindows({ d }: { d: WeatherDay }) {
   return d.windows.length ? (
@@ -28,10 +31,10 @@ function DaySummaryCards({ days, today }: { days: WeatherDay[]; today: string })
           <div className="mb-1 font-medium">{dayLabel(d.date, today)}</div>
           <div className="mb-1.5"><DayWindows d={d} /></div>
           <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs">
-            <dt className="text-muted-foreground">Temperatuur, °C</dt><dd className="num m-0 text-right">{fmtRange(d.temp)}</dd>
+            <dt className="text-muted-foreground">Temperatuur, °C</dt><dd className="num m-0 text-right">{fmtRange(d.temp, 1)}</dd>
             <dt className="text-muted-foreground">Sademed, mm</dt><dd className="num m-0 text-right">{fmtRange(d.precipMm, 1)}</dd>
-            <dt className="text-muted-foreground">Tuul, m/s</dt><dd className="num m-0 text-right">{fmtRange(d.windMax)}</dd>
-            <dt className="text-muted-foreground">Puhangud, m/s</dt><dd className="num m-0 text-right">{d.gustMax ? fmtRange(d.gustMax) : '–'}</dd>
+            <dt className="text-muted-foreground">Tuul, m/s</dt><dd className="num m-0 text-right">{fmtRange(d.windMax, 1)}</dd>
+            <dt className="text-muted-foreground">Puhangud, m/s</dt><dd className="num m-0 text-right">{d.gustMax ? fmtRange(d.gustMax, 1) : '–'}</dd>
           </dl>
         </div>
       ))}
@@ -66,10 +69,10 @@ function DaySummaryTableWide({ days, today }: { days: WeatherDay[]; today: strin
           <TableRow key={d.date}>
             <TableCell>{dayLabel(d.date, today)}</TableCell>
             <TableCell wrap><DayWindows d={d} /></TableCell>
-            <TableCell numeric className="num">{fmtRange(d.temp)}</TableCell>
+            <TableCell numeric className="num">{fmtRange(d.temp, 1)}</TableCell>
             <TableCell numeric className="num">{fmtRange(d.precipMm, 1)}</TableCell>
-            <TableCell numeric className="num">{fmtRange(d.windMax)}</TableCell>
-            <TableCell numeric className="num">{d.gustMax ? fmtRange(d.gustMax) : '–'}</TableCell>
+            <TableCell numeric className="num">{fmtRange(d.windMax, 1)}</TableCell>
+            <TableCell numeric className="num">{d.gustMax ? fmtRange(d.gustMax, 1) : '–'}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -93,20 +96,21 @@ function HourTable({ day, today }: { day: WeatherDay; today: string }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {day.hours.map((h) => (
-            <TableRow key={h.time} tone={h.ok ? 'success' : undefined}>
+          {day.hours.map((h, i) => (
+            <TableRow key={hourRowKey(h.time, i)} tone={h.ok ? 'success' : undefined}>
               <TableCell>
                 {h.time}
                 {/* Telefonis veergu „Pritsimiseks“ pole (ruumi vähe): sobiv tund on märgitud rea värvi ja linnukesega */}
                 {h.ok && <Check size={12} className="ml-1 hidden align-[-1px] text-success-text max-[561px]:inline" aria-hidden="true" />}
+                {h.ok && <span className="sr-only hidden max-[561px]:inline">sobib</span>}
               </TableCell>
               <TableCell className="max-[561px]:hidden">
                 {h.ok ? <Badge tone="success"><Check size={12} aria-hidden="true" />sobib</Badge> : <span className="text-subtle">–</span>}
               </TableCell>
-              <TableCell numeric className="num">{fmtRange(h.tempC)}</TableCell>
+              <TableCell numeric className="num">{fmtRange(h.tempC, 1)}</TableCell>
               <TableCell numeric className="num">{fmtRange(h.precipMm, 1)}</TableCell>
-              <TableCell numeric className="num">{fmtRange(h.windMs)}</TableCell>
-              <TableCell numeric className="num">{h.gustMs ? fmtRange(h.gustMs) : '–'}</TableCell>
+              <TableCell numeric className="num">{fmtRange(h.windMs, 1)}</TableCell>
+              <TableCell numeric className="num">{h.gustMs ? fmtRange(h.gustMs, 1) : '–'}</TableCell>
             </TableRow>
           ))}
         </TableBody>

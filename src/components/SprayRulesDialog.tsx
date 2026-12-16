@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, CloudSun, RotateCcw } from 'lucide-react';
 import { api } from '../services/api';
 import { DEFAULT_SPRAY_RULES, SPRAY_RULE_LIMITS, type SprayRules } from '../types/morning';
-import { validateSprayRules, toSprayRules, type SprayRulesDraft } from './morning/sprayRulesLogic';
+import { validateSprayRules, toSprayRules, sameRules, saveActionFor, type SprayRulesDraft } from './morning/sprayRulesLogic';
 import { formatNumberText } from './ui/NumberInput';
 import { Alert, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogForm, DialogHeader, Field, FormGrid, NumberInput, hintTextClass } from './ui';
 
@@ -16,7 +16,6 @@ interface SprayRulesDialogProps {
 }
 
 const KEYS = Object.keys(SPRAY_RULE_LIMITS) as (keyof SprayRules)[];
-const sameRules = (a: SprayRulesDraft, b: SprayRules) => KEYS.every((k) => a[k] === b[k]);
 const fmt = (n: number) => formatNumberText(n, 1);
 const fmtLimit = (n: number) => fmt(n).replace('-', '−');
 const DEFAULTS_TEXT = (() => {
@@ -34,6 +33,7 @@ export const SprayRulesDialog: React.FC<SprayRulesDialogProps> = ({ open, onClos
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
+  const [restoredInForm, setRestoredInForm] = useState(false); // „Taasta vaikimisi“ on vormis, serveris veel mitte
 
   const load = async (isCancelled: () => boolean = () => false) => {
     setLoading(true);
@@ -56,6 +56,7 @@ export const SprayRulesDialog: React.FC<SprayRulesDialogProps> = ({ open, onClos
     setError(null);
     setNotice(null);
     setShowErrors(false);
+    setRestoredInForm(false);
     setSaved(null);
     setDraft(null);
     void load(() => cancelled);
@@ -76,9 +77,16 @@ export const SprayRulesDialog: React.FC<SprayRulesDialogProps> = ({ open, onClos
     if (hasErrors) { setShowErrors(true); return; }
     setBusy(true);
     try {
-      await api.saveSprayRules(toSprayRules(draft));
-      await load();
-      setNotice('Reeglid salvestatud. Uued piirid kehtivad järgmisest kokkuvõttest.');
+      const rules = toSprayRules(draft);
+      // Vaikeväärtustega mustand = serveri taastamine, nii jääb seis sama mis „Taasta vaikimisi“ puhul (isDefault tõene)
+      const toDefault = saveActionFor(draft) === 'reset';
+      if (toDefault) await api.resetSprayRules(); else await api.saveSprayRules(rules);
+      // Seis rakendatakse kohe kohapeal: serveri vastus oli edukas, seega teade ja vorm on mõlemad tõesed ka siis, kui uuesti laadimine ebaõnnestuks
+      setSaved(rules);
+      setIsDefault(toDefault);
+      setDraft({ ...rules });
+      setRestoredInForm(false);
+      setNotice(toDefault ? 'Reeglid taastati vaikeväärtustele.' : 'Reeglid salvestatud. Uued piirid kehtivad järgmisest kokkuvõttest.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Pritsimisreeglite salvestamine ebaõnnestus');
     } finally {
@@ -86,23 +94,16 @@ export const SprayRulesDialog: React.FC<SprayRulesDialogProps> = ({ open, onClos
     }
   };
 
-  const reset = async () => {
+  // Ainult vorm: serveris muutub midagi alles „Salvesta“ peale, „Tühista“ jätab kõik nagu oli
+  const restoreInForm = () => {
     setNotice(null);
     setError(null);
-    setBusy(true);
-    try {
-      await api.resetSprayRules();
-      await load();
-      setShowErrors(false);
-      setNotice('Reeglid taastati vaikeväärtustele.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Pritsimisreeglite taastamine ebaõnnestus');
-    } finally {
-      setBusy(false);
-    }
+    setShowErrors(false);
+    setDraft({ ...DEFAULT_SPRAY_RULES });
+    setRestoredInForm(true);
   };
 
-  const setField = (k: keyof SprayRules, v: number | null) => setDraft((d) => (d ? { ...d, [k]: v } : d));
+  const setField = (k: keyof SprayRules, v: number | null) => { setRestoredInForm(false); setDraft((d) => (d ? { ...d, [k]: v } : d)); };
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -161,13 +162,14 @@ export const SprayRulesDialog: React.FC<SprayRulesDialogProps> = ({ open, onClos
                 </FormGrid>
                 {showErrors && hasErrors && <p className="text-2xs text-destructive" role="alert">Paranda märgitud väljad.</p>}
                 <p className="text-2xs text-subtle">{DEFAULTS_TEXT}</p>
+                {restoredInForm && <p className="text-2xs text-subtle" role="status">Vaikeväärtused on vormis. Need hakkavad kehtima alles pärast „Salvesta“; „Tühista“ jätab praegused reeglid.</p>}
                 {!isDefault && <p className="text-2xs text-subtle">Praegu kehtivad ettevõtte oma reeglid, mis erinevad vaikeväärtustest.</p>}
               </>
             )}
           </DialogBody>
           <DialogFooter>
             {!readOnly && (
-              <Button type="button" variant="ghost" className="mr-auto" onClick={() => void reset()} disabled={busy || isDefault || !draft}>
+              <Button type="button" variant="ghost" className="mr-auto" onClick={restoreInForm} disabled={busy || !draft || sameRules(draft, DEFAULT_SPRAY_RULES)}>
                 <RotateCcw size={14} aria-hidden="true" />
                 <span>Taasta vaikimisi</span>
               </Button>

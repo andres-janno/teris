@@ -5,6 +5,8 @@ describe('morningFormat', () => {
   it('vahemik: üks väärtus kui min = max; komakoht eesti keeles', () => {
     expect(fmtRange({ min: 2, max: 5 })).toBe('2…5');
     expect(fmtRange({ min: 3, max: 3 })).toBe('3');
+    expect(fmtRange({ min: 4.4, max: 4.4 }, 1)).toBe('4,4');
+    expect(fmtRange({ min: 5, max: 5 }, 1)).toBe('5,0');
     expect(fmtRange({ min: 0.4, max: 1.25 }, 1)).toBe('0,4…1,3');
     expect(fmtRange({ min: -2.5, max: -1.8 }, 1)).toBe('−2,5…−1,8');
   });

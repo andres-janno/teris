@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { authDb, prisma } from '../db';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
+import { authDb, prisma, runAsTenant } from '../db';
 import { createTestTenant, type TestTenant } from '../mcp/testTenant';
 import { shouldRunNightly, refreshAllForecasts } from './forecastLoader';
 import { resetForecastState, type ForecastDeps } from './forecast';
@@ -44,5 +44,27 @@ describe('refreshAllForecasts', () => {
     expect(await refreshAllForecasts(deps, { tenantId: t.tenantId, pauseMs: 0 })).toEqual({ cells: 0, failed: 0 });
     expect(calls).toBe(0);
     await authDb().tenantLicense.update({ where: { tenantId: t.tenantId }, data: { validUntil: new Date('2099-12-31') } });
+  });
+  it('ühe ruudu ootamatu viga ei katkesta teisi ruute', async () => {
+    const other = { lat: 11.05, lon: 21.05 };
+    const poly = { type: 'Polygon', coordinates: [[[21.069, 11.069], [21.071, 11.069], [21.071, 11.071], [21.069, 11.071], [21.069, 11.069]]] }; // ruut 11,05 / 21,05
+    await runAsTenant(t.tenantId, async () => {
+      const season = await prisma.season.findFirstOrThrow({ where: { year: 2026 } });
+      const field = await prisma.field.findFirstOrThrow({ where: { name: 'Toosi alumine' } });
+      await prisma.fieldSeason.create({ data: { fieldId: field.id, seasonId: season.id, year: 2026, areaHa: 5, crop: 'Talinisu', geometry: poly } });
+    });
+    try {
+      await prisma.weatherForecastCell.deleteMany({ where: other });
+      const spy = vi.spyOn(prisma.weatherForecastCell, 'findUnique').mockRejectedValueOnce(new Error('DB maas'));
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const r = await refreshAllForecasts(deps, { tenantId: t.tenantId, pauseMs: 0 });
+        expect(r).toEqual({ cells: 2, failed: 1 }); // esimese ruudu viga loendati, käik ei visanud
+        expect(calls).toBe(1);                      // teine ruut laeti ikkagi
+      } finally { spy.mockRestore(); err.mockRestore(); }
+    } finally {
+      await prisma.weatherForecastCell.deleteMany({ where: other });
+      await runAsTenant(t.tenantId, async () => { await prisma.fieldSeason.deleteMany({ where: { geometry: { equals: poly } } }); });
+    }
   });
 });

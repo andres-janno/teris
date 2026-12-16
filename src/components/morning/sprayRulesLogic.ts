@@ -1,6 +1,6 @@
 // src/components/morning/sprayRulesLogic.ts — pritsimisreeglite kontroll kliendis; tekstid ja reeglid on samad mis serveris
 // (src/server/morning/sprayRules.ts parseSprayRules).
-import { SPRAY_RULE_LIMITS, type SprayRules } from '../../types/morning';
+import { DEFAULT_SPRAY_RULES, SPRAY_RULE_LIMITS, type SprayRules } from '../../types/morning';
 
 /** Vormi seis: tühi väli = null. */
 export type SprayRulesDraft = { [K in keyof SprayRules]: number | null };
@@ -25,3 +25,8 @@ export function validateSprayRules(d: SprayRulesDraft): SprayRulesErrors {
 
 /** Täidetud (veatu) mustand API jaoks. */
 export const toSprayRules = (d: SprayRulesDraft): SprayRules => d as SprayRules;
+
+export const sameRules = (a: SprayRulesDraft, b: SprayRules): boolean => KEYS.every((k) => a[k] === b[k]);
+
+/** Mustand on täpselt vaikeväärtused: salvestamine = serveri taastamine (rida kustutatakse, isDefault tõene), muidu salvestatakse oma reeglid. */
+export const saveActionFor = (d: SprayRulesDraft): 'reset' | 'save' => (sameRules(d, DEFAULT_SPRAY_RULES) ? 'reset' : 'save');

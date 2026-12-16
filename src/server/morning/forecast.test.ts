@@ -61,7 +61,7 @@ describe('getForecast (vahemälu, live platvormi tabel, võltsitud Met Norway)',
     expect(f.calls).toHaveLength(1);
     expect(f.calls[0].url).toBe('https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=11.0000&lon=21.0000');
     expect(f.calls[0].headers['User-Agent']).toBe(MET_USER_AGENT);
-    expect(MET_USER_AGENT).toBe('Teris (teris.ee)');
+    expect(MET_USER_AGENT).toBe('Teris/1.0 https://teris.ee');
     expect(f.calls[0].headers['If-Modified-Since']).toBeUndefined();
     expect(r1).toMatchObject({ stale: false });
     expect(r1.hours).toHaveLength(5);
@@ -70,7 +70,7 @@ describe('getForecast (vahemälu, live platvormi tabel, võltsitud Met Norway)',
     expect(f.calls).toHaveLength(1);
   });
 
-  it('pärast Expires-it päring If-Modified-Since-ga; 304 uuendab ainult expiresAt-i', async () => {
+  it('pärast Expires-it päring If-Modified-Since-ga; 304 uuendab expiresAt-i ja fetchedAt-i (andmed kinnitati värskeks)', async () => {
     const f = fakeFetch([
       { status: 200, headers: { Expires: 'Tue, 15 Dec 2026 05:30:00 GMT', 'Last-Modified': 'Tue, 15 Dec 2026 04:55:00 GMT' } },
       { status: 304, headers: { Expires: 'Tue, 15 Dec 2026 06:00:00 GMT' } }
@@ -83,7 +83,10 @@ describe('getForecast (vahemälu, live platvormi tabel, võltsitud Met Norway)',
     expect(f.calls[1].headers['If-Modified-Since']).toBe('Tue, 15 Dec 2026 04:55:00 GMT');
     const second = await row();
     expect(second!.expiresAt.toISOString()).toBe('2026-12-15T06:00:00.000Z');
-    expect(second!.fetchedAt.getTime()).toBe(first!.fetchedAt.getTime());
+    expect(first!.fetchedAt.toISOString()).toBe('2026-12-15T05:00:00.000Z');
+    expect(second!.fetchedAt.toISOString()).toBe('2026-12-15T05:31:00.000Z');
+    expect(second!.hours).toEqual(first!.hours);
+    expect(r2).toMatchObject({ stale: false, fetchedAt: new Date('2026-12-15T05:31:00Z') });
     expect(r2.hours).toHaveLength(5);
   });
 

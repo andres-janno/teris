@@ -113,7 +113,7 @@ describe('tööde ja eilse plokk', () => {
     const s = base();
     s.works = { ok: true, data: { today: Array.from({ length: 12 }, (_, i) => work(i + 1, { products: i === 0 ? ['Roundup', 'Glyfos'] : [] })), late: [], olderLate: 0, inProgress: [] } };
     const t = renderMorningMail(s, U).text;
-    expect(t).toContain('Põld 1 — Kündmine, 10 ha (Roundup, Glyfos)');
+    expect(t).toContain('Põld 1 — Kündmine, 10,00 ha (Roundup, Glyfos)');
     expect(t).toContain('Põld 10 —');
     expect(t).not.toContain('Põld 11 —');
     expect(t).toContain('… ja veel 2');
@@ -125,10 +125,10 @@ describe('tööde ja eilse plokk', () => {
       trips: [{ vehicle: 'Claas', trips: 2, km: 40, hours: 5.5, fieldHa: 12, fuelL: 130 }, { vehicle: 'MTZ', trips: 1, km: 3, hours: 1, fieldHa: null, fuelL: null }],
       checks: [{ kind: 'TRIP_NO_ENTRY', text: 'Claas sõitis põllul', link: null }], hiddenChecks: 4 } };
     const t = renderMorningMail(s, U).text;
-    expect(t).toContain('Toosi — Külv, 12,5 ha (Nisu, Väetis)');
-    expect(t).toContain('Claas: 2 sõitu, 40 km, 5,5 h, põllul 12 ha, kütus 130 l');
-    expect(t).toContain('MTZ: 1 sõit, 3 km, 1 h');
-    expect(t).not.toContain('MTZ: 1 sõit, 3 km, 1 h,');
+    expect(t).toContain('Toosi — Külv, 12,50 ha (Nisu, Väetis)');
+    expect(t).toContain('Claas: 2 sõitu, 40,00 km, 5,5 h, põllul 12,00 ha, kütus 130 l');
+    expect(t).toContain('MTZ: 1 sõit, 3,00 km, 1 h');
+    expect(t).not.toContain('MTZ: 1 sõit, 3,00 km, 1 h,');
     expect(t).toContain('Kontrollida: Claas sõitis põllul');
     expect(t).toContain('… ja veel 4');
   });

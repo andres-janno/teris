@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_SPRAY_RULES } from '../../types/morning';
-import { validateSprayRules, type SprayRulesDraft } from './sprayRulesLogic';
+import { validateSprayRules, sameRules, saveActionFor, type SprayRulesDraft } from './sprayRulesLogic';
 
 const draft = (patch: Partial<SprayRulesDraft> = {}): SprayRulesDraft => ({ ...DEFAULT_SPRAY_RULES, ...patch });
 
@@ -30,5 +30,17 @@ describe('validateSprayRules', () => {
   it('võrdluse viga ei varja vahemikuviga ega teki tühja välja korral', () => {
     const e = validateSprayRules(draft({ maxGustMs: null, maxWindMs: 8 }));
     expect(e).toEqual({ maxGustMs: 'Puhangud kuni: sisesta arv' });
+  });
+});
+
+describe('sameRules / saveActionFor', () => {
+  it('sameRules võrdleb kõiki välju; tühi väli ei võrdu', () => {
+    expect(sameRules(draft(), DEFAULT_SPRAY_RULES)).toBe(true);
+    expect(sameRules(draft({ maxWindMs: 3 }), DEFAULT_SPRAY_RULES)).toBe(false);
+    expect(sameRules(draft({ maxWindMs: null }), DEFAULT_SPRAY_RULES)).toBe(false);
+  });
+  it('vaikeväärtustega mustandi salvestamine on taastamine (isDefault tõene), muidu salvestamine', () => {
+    expect(saveActionFor(draft())).toBe('reset');
+    expect(saveActionFor(draft({ maxWindMs: 3 }))).toBe('save');
   });
 });

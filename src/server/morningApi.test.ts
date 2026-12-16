@@ -108,6 +108,15 @@ describe('morningApi', () => {
       await put({ enabled: false, time: '09:00', weekdaysOnly: true });
       expect((await row()).morningSummarySentOn).toBeNull();
     });
+    it('aadress hiljem eemaldatud, kiri sees: GET näitab sees olekut ja väljalülitamine (PUT enabled=false) on lubatud; sisselülitamine mitte', async () => {
+      await authDb().user.update({ where: { id: t.plainUserId }, data: { email: null, morningSummaryEmail: true } });
+      expect((await get()).json).toMatchObject({ email: null, enabled: true });
+      const off = await put({ enabled: false, time: '06:00', weekdaysOnly: true });
+      expect(off.status).toBe(200);
+      expect(off.json).toMatchObject({ email: null, enabled: false });
+      expect((await row()).morningSummaryEmail).toBe(false);
+      expect((await put({ enabled: true, time: '06:00', weekdaysOnly: true })).status).toBe(400);
+    });
   });
 
   describe('POST test-mail', () => {

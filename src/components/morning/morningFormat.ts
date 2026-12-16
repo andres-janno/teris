@@ -4,7 +4,7 @@ import type { Range, SprayWindow, SummaryLink } from '../../types/morning';
 
 const num = (n: number, digits: number): string => {
   const r = Math.round(n * 10 ** digits) / 10 ** digits;
-  return String(r).replace('-', '−').replace('.', ',');
+  return (digits > 0 ? r.toFixed(digits) : String(r)).replace('-', '−').replace('.', ',');
 };
 
 /** Vahemik: `2…5`, üks väärtus kui min = max. */

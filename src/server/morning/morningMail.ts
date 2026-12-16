@@ -14,7 +14,7 @@ export function mailSubject(s: MorningSummary): string {
 const rng = (r: Range): string => (r.min === r.max ? fmtNum(r.min) : `${fmtNum(r.min)}–${fmtNum(r.max)}`);
 const win = (w: SprayWindow[]): string => (w.length ? w.map((x) => `${x.from}–${x.to}`).join(', ') : 'aken puudub');
 const tallinnTime = (iso: string): string => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Tallinn', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
-const withHa = (name: string, ha: number | null): string => `${name}${ha !== null ? `, ${fmtNum(ha)} ha` : ''}`;
+const withHa = (name: string, ha: number | null): string => `${name}${ha !== null ? `, ${fmtNum(ha, 2)} ha` : ''}`;
 const withList = (text: string, xs: string[]): string => (xs.length ? `${text} (${xs.join(', ')})` : text);
 
 function dayLabel(s: MorningSummary, date: string): string {
@@ -87,7 +87,7 @@ function sections(s: MorningSummary): Section[] {
     const y = s.yesterday.data;
     const rows = [
       ...y.entries.map((e) => withList(withHa(`${e.fieldName} — ${e.workName}`, e.areaHa), e.materials)),
-      ...(y.trips ?? []).map((t) => `${t.vehicle}: ${t.trips} ${t.trips === 1 ? 'sõit' : 'sõitu'}, ${fmtNum(t.km)} km, ${fmtNum(t.hours)} h${t.fieldHa !== null ? `, põllul ${fmtNum(t.fieldHa)} ha` : ''}${t.fuelL !== null ? `, kütus ${fmtNum(t.fuelL)} l` : ''}`),
+      ...(y.trips ?? []).map((t) => `${t.vehicle}: ${t.trips} ${t.trips === 1 ? 'sõit' : 'sõitu'}, ${fmtNum(t.km, 2)} km, ${fmtNum(t.hours)} h${t.fieldHa !== null ? `, põllul ${fmtNum(t.fieldHa, 2)} ha` : ''}${t.fuelL !== null ? `, kütus ${fmtNum(t.fuelL)} l` : ''}`),
       ...y.checks.map((c) => `Kontrollida: ${c.text}`)
     ];
     out.push({ title: YEST, lines: rows.length || y.hiddenChecks ? capped(rows, y.hiddenChecks) : [`${single ? 'Eile' : range} kandeid ega sõite polnud`] });

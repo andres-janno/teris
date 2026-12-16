@@ -1,7 +1,7 @@
 // src/components/MorningSettingsDialog.tsx — kasutaja hommikuse kokkuvõtte e-kirja seaded (kasutajamenüü „Hommikune kokkuvõte“).
 // Aadress on kasutaja konto e-post (ainult lugemiseks). Proovikiri saadetakse alati SALVESTATUD seadetega.
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Check, Mail, Send } from 'lucide-react';
+import { AlertCircle, Check, Mail, RotateCcw, Send } from 'lucide-react';
 import { api } from '../services/api';
 import { SUMMARY_TIME_OPTIONS, type MorningSettings, type SummaryTime } from '../types/morning';
 import { firstMailDay, firstMailText } from './morning/morningSettingsLogic';
@@ -24,6 +24,7 @@ export const MorningSettingsDialog: React.FC<MorningSettingsDialogProps> = ({ op
   const [testBusy, setTestBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0); // „Proovi uuesti“ laadib seaded uuesti
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const apply = (s: MorningSettings) => {
@@ -46,7 +47,7 @@ export const MorningSettingsDialog: React.FC<MorningSettingsDialogProps> = ({ op
       .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Seadete laadimine ebaõnnestus'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [open]);
+  }, [open, reloadKey]);
 
   const hasEmail = !!saved?.email;
   const dirty = !!saved && (enabled !== saved.enabled || time !== saved.time || weekdaysOnly !== saved.weekdaysOnly);
@@ -115,6 +116,14 @@ export const MorningSettingsDialog: React.FC<MorningSettingsDialogProps> = ({ op
               </Alert>
             )}
             {loading && <p className={hintTextClass}>Laen seadeid…</p>}
+            {!loading && !saved && error && (
+              <div>
+                <Button type="button" onClick={() => setReloadKey((k) => k + 1)}>
+                  <RotateCcw size={14} aria-hidden="true" />
+                  <span>Proovi uuesti</span>
+                </Button>
+              </div>
+            )}
 
             {saved && (
               <>
@@ -126,10 +135,12 @@ export const MorningSettingsDialog: React.FC<MorningSettingsDialogProps> = ({ op
 
                 <CheckboxField
                   label="Saada hommikune kokkuvõte e-postile"
-                  checked={enabled && hasEmail}
+                  checked={enabled}
                   onCheckedChange={setEnabled}
-                  disabled={!hasEmail || busy}
-                  hint={hasEmail ? 'Kiri tuleb sinu konto aadressile. Selle saab välja lülitada ka kirjas oleva lingiga.' : undefined}
+                  disabled={busy || (!hasEmail && !saved.enabled)}
+                  hint={hasEmail
+                    ? 'Kiri tuleb sinu konto aadressile. Selle saab välja lülitada ka kirjas oleva lingiga.'
+                    : saved.enabled ? 'Aadressi pole, seega kirja ei saadeta. Saad selle siin välja lülitada.' : undefined}
                 />
                 {firstMail && <p className="text-sm text-foreground" role="status">{firstMail}</p>}
 

@@ -9,11 +9,13 @@ import { loadPppPlans } from './pppPlans.ts';
 import { loadSprayRules } from './sprayRules.ts';
 
 export const NO_GEOMETRY = 'Põldudel puudub kuju, ilmaprognoosi ei saa koostada';
+export const NO_SEASONS = 'Ettevõttel pole ühtegi hooaega, ilmaprognoosi ei saa koostada';
 const labelOf = (names: string[]) => (names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} +${names.length - 3}`);
 
 export async function buildWeatherBlock(o: { today: string; now: Date; deps?: ForecastDeps }): Promise<WeatherBlock> {
   const deps = o.deps ?? defaultForecastDeps;
-  const [rules, { groups, skipped }, plans] = await Promise.all([loadSprayRules(), loadCellGroups(Number(o.today.slice(0, 4))), loadPppPlans(o.today, 7)]);
+  const [rules, { groups, skipped, noSeasons }, plans] = await Promise.all([loadSprayRules(), loadCellGroups(Number(o.today.slice(0, 4))), loadPppPlans(o.today, 7)]);
+  if (noSeasons) return { available: false, message: NO_SEASONS };
   if (!groups.length) return { available: false, message: NO_GEOMETRY };
   const results = await Promise.all(groups.map((g) => getForecast(g.cell, deps)));
   const live = groups.flatMap((g, i) => {

@@ -45,6 +45,25 @@ function FieldName({ fieldId, name, onNavigate }: { fieldId: number | null; name
   );
 }
 
+/** Telefonis (kuni 561 px) on tabeli asemel kaardid: kõik väärtused nähtavad ilma külgkeritamiseta; kaardi klõps, põllulink ja klaviatuur töötavad nagu tabeli real. */
+const phoneListClass = 'hidden flex-col gap-2 max-[561px]:flex';
+function PhoneCard({ onClick, head, sub, values }: { onClick: () => void; head: React.ReactNode; sub?: React.ReactNode; values: [string, React.ReactNode][] }) {
+  return (
+    <Card variant="tile" padding="sm" interactive onClick={onClick} className="text-sm">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium">{head}</div>
+      {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
+      <dl className="m-0 mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs">
+        {values.map(([label, v]) => (
+          <React.Fragment key={label}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="num m-0 text-right">{v}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
 function workLink(w: WorkRow): SummaryLink { return { kind: 'work', workId: w.workId, year: w.year }; }
 
 function WorksTable({ rows, label, tone, onNavigate }: { rows: WorkRow[]; label: string; tone: 'info' | 'danger' | 'neutral'; onNavigate: (l: SummaryLink) => void }) {
@@ -63,6 +82,27 @@ function WorksTable({ rows, label, tone, onNavigate }: { rows: WorkRow[]; label:
           <TableCell>{w.planFrom ? formatDateRange(w.planFrom, w.planTo) : '–'}</TableCell>
           <TableCell numeric className="num">{w.daysLate ? w.daysLate : '–'}</TableCell>
         </TableRow>
+      ))}
+    </>
+  );
+}
+
+function WorkCards({ rows, label, tone, onNavigate }: { rows: WorkRow[]; label: string; tone: 'info' | 'danger' | 'neutral'; onNavigate: (l: SummaryLink) => void }) {
+  return (
+    <>
+      {rows.map((w) => (
+        <PhoneCard
+          key={`${label}-${w.workId}-${w.fieldId}`}
+          onClick={() => onNavigate(workLink(w))}
+          head={<><Badge tone={tone}>{label}</Badge><FieldName fieldId={w.fieldId} name={w.fieldName} onNavigate={onNavigate} /></>}
+          sub={<><span className="text-sm text-foreground">{w.workName}</span>{w.products.length > 0 && <span className="block">{w.products.join(', ')}</span>}</>}
+          values={[
+            ['Pind, ha', w.areaHa !== null ? formatQty(w.areaHa) : '–'],
+            ['Tehtud, ha', formatQty(w.doneHa)],
+            ['Plaan', w.planFrom ? formatDateRange(w.planFrom, w.planTo) : '–'],
+            ['Hilinenud, p', w.daysLate ? w.daysLate : '–']
+          ]}
+        />
       ))}
     </>
   );
@@ -147,7 +187,13 @@ export function MorningSummaryView({ onNavigate, refreshKey = 0 }: { onNavigate:
                       return (
                         <>
                           {none ? <Empty>{WORKS_EMPTY_TEXT}</Empty> : (
-                            <Table dense>
+                            <>
+                            <div className={phoneListClass} data-testid="work-cards">
+                              <WorkCards rows={w.today} label="Täna" tone="info" onNavigate={onNavigate} />
+                              <WorkCards rows={w.late} label="Hilinenud" tone="danger" onNavigate={onNavigate} />
+                              <WorkCards rows={w.inProgress} label="Pooleli" tone="neutral" onNavigate={onNavigate} />
+                            </div>
+                            <Table dense containerClassName="max-[561px]:hidden">
                               <TableHeader>
                                 <TableRow>
                                   <TableHead>Olek</TableHead>
@@ -165,6 +211,7 @@ export function MorningSummaryView({ onNavigate, refreshKey = 0 }: { onNavigate:
                                 <WorksTable rows={w.inProgress} label="Pooleli" tone="neutral" onNavigate={onNavigate} />
                               </TableBody>
                             </Table>
+                            </>
                           )}
                           {w.olderLate > 0 && <Empty>{w.olderLate} vanemat tööd ootab</Empty>}
                         </>
@@ -203,7 +250,23 @@ export function MorningSummaryView({ onNavigate, refreshKey = 0 }: { onNavigate:
                           {y.trips && y.trips.length > 0 && (
                             <div>
                               <SectionTitle>Sõidud</SectionTitle>
-                              <Table dense>
+                              <div className={phoneListClass} data-testid="trip-cards">
+                                {y.trips.map((t) => (
+                                  <PhoneCard
+                                    key={t.vehicle}
+                                    onClick={() => onNavigate(FLEET_LINK)}
+                                    head={t.vehicle}
+                                    values={[
+                                      ['Sõite', t.trips],
+                                      ['Km', formatQty(t.km)],
+                                      ['Tunde', formatQty(t.hours)],
+                                      ['Põllul, ha', t.fieldHa !== null ? formatQty(t.fieldHa) : '–'],
+                                      ['Kütus, l', t.fuelL !== null ? formatQty(t.fuelL) : '–']
+                                    ]}
+                                  />
+                                ))}
+                              </div>
+                              <Table dense containerClassName="max-[561px]:hidden">
                                 <TableHeader>
                                   <TableRow>
                                     <TableHead>Sõiduk</TableHead>

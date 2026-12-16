@@ -41,6 +41,13 @@ describe('classifyWork', () => {
   });
 });
 
+describe('classifyWork: minYear', () => {
+  it('varasem hooaeg kehtib, kui antud minimaalne aasta on sama', () => {
+    expect(classifyWork(w({ seasonYear: 2026, planFrom: '2026-12-30', planTo: '2026-12-31' }), '2027-01-02', 2026)).toBe('late');
+    expect(classifyWork(w({ seasonYear: 2026, planFrom: '2026-12-30', planTo: '2026-12-31' }), '2027-01-02')).toBeNull();
+  });
+});
+
 describe('buildWorksBlock (live-andmebaas)', () => {
   let t: TestTenant;
   beforeAll(async () => { t = await createTestTenant('works'); });
@@ -69,5 +76,12 @@ describe('buildWorksBlock (live-andmebaas)', () => {
     const old = await run('2026-09-01');
     expect(old.late).toHaveLength(0);
     expect(old.olderLate).toBe(1);
+  });
+  it('1. jaanuar ilma uue aasta hooaegadeta: eelmise aasta hooaja hilinenud töö jääb nähtavale', async () => {
+    const work = await runAsTenant(t.tenantId, async () => await prisma.fieldWork.findFirstOrThrow({ select: { id: true } }), 'morning-test');
+    await runAsTenant(t.tenantId, async () => await prisma.fieldWork.update({ where: { id: work.id }, data: { status: 'PLANNED', plannedDateFrom: new Date('2026-12-30T00:00:00Z'), plannedDateTo: new Date('2026-12-31T00:00:00Z') } }), 'morning-test');
+    const b = await run('2027-01-02');
+    expect(b.late).toHaveLength(1);
+    expect(b.late[0]).toMatchObject({ daysLate: 2, fieldName: 'Toosi' });
   });
 });
