@@ -212,7 +212,9 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     restrictionsKarst: true,
     drainage: false,
     drainageAreas: true,
-    drainageDitches: true
+    drainageDitches: true,
+    drainagePlans2004: false,
+    drainagePlans2025: false
   };
   const [rawVisibility, setVisibility] = useState<LayerVisibility>(() =>
     restoreLayerVisibility(readStorage(VISIBILITY_KEY), DEFAULT_VISIBILITY, Object.keys(BASE_MAPS))

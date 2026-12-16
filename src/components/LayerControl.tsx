@@ -274,6 +274,9 @@ export const LayerControl: React.FC<LayerControlProps> = ({
                   <CheckboxField className={LAYER_OPTION} checked={visibility.drainageAreas} onCheckedChange={() => onToggleLayer('drainageAreas')} label="Drenaažiga alad" />
                   <CheckboxField className={LAYER_OPTION} checked={visibility.drainageDitches} onCheckedChange={() => onToggleLayer('drainageDitches')} label="Kraavid ja eesvoolud" />
                   <span className={LAYER_SUBTEXT}>Nähtav suurendusel 12+</span>
+                  <CheckboxField className={LAYER_OPTION} checked={visibility.drainagePlans2004} onCheckedChange={() => onToggleLayer('drainagePlans2004')} label="Torustik (2004. a joonised)" />
+                  <CheckboxField className={LAYER_OPTION} checked={visibility.drainagePlans2025} onCheckedChange={() => onToggleLayer('drainagePlans2025')} label="Torustik (2025. a joonised)" />
+                  <span className={LAYER_SUBTEXT}>Nähtav suurendusel 15+. Asukoht orienteeriv</span>
                 </div>
               )}
             </LayerRow>

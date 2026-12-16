@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { wmsLayersFor } from './maaAmetLayers';
+import { drainagePlanLayersFor, wmsLayersFor } from './maaAmetLayers';
 
 const base = { restrictions: true, restrictionsWater: true, restrictionsGroundwater: false, restrictionsKarst: true, drainage: true, drainageAreas: false, drainageDitches: true } as any;
 
@@ -10,5 +10,16 @@ describe('wmsLayersFor', () => {
   });
   it('rühm väljas → tühi', () => {
     expect(wmsLayersFor({ ...base, drainage: false }, 'drainage')).toBe('');
+  });
+});
+
+describe('drainagePlanLayersFor', () => {
+  it('valitud jooniste kihid', () => {
+    expect(drainagePlanLayersFor(base)).toBe('');
+    expect(drainagePlanLayersFor({ ...base, drainagePlans2004: true })).toBe('maaparandusysteemi_teostusjoonis');
+    expect(drainagePlanLayersFor({ ...base, drainagePlans2004: true, drainagePlans2025: true })).toBe('maaparandusysteemi_teostusjoonis,maaparandusysteemi_teostusjoonis_25');
+  });
+  it('Maaparandus väljas → tühi', () => {
+    expect(drainagePlanLayersFor({ ...base, drainage: false, drainagePlans2004: true })).toBe('');
   });
 });

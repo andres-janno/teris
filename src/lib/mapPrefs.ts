@@ -13,7 +13,8 @@ export const PANELS_COLLAPSED_KEY = 'agrimap_panels_collapsed';
 const TOGGLE_KEYS = [
   'cadastre', 'fields', 'vehicles', 'cultivation', 'poi', 'fieldLabels', 'blockLabels',
   'swathTrails', 'soilSamples', 'photos', 'photosMonitoring', 'photosFleet', 'weatherRadar', 'satellite',
-  'restrictions', 'restrictionsWater', 'restrictionsGroundwater', 'restrictionsKarst', 'drainage', 'drainageAreas', 'drainageDitches'
+  'restrictions', 'restrictionsWater', 'restrictionsGroundwater', 'restrictionsKarst', 'drainage', 'drainageAreas', 'drainageDitches',
+  'drainagePlans2004', 'drainagePlans2025'
 ] as const satisfies readonly (keyof LayerVisibility)[];
 
 /**

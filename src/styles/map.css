@@ -7,6 +7,11 @@
   border-color: rgba(219, 39, 119, 0.4) !important;
 }
 
+/* Maaparanduse teostusjoonised (DRAINAGE_PLANS_WMS): teenus annab mustad jooned, filter teeb need siniseks */
+.drainage-plans-layer {
+  filter: invert(48%) sepia(98%) saturate(2200%) hue-rotate(180deg);
+}
+
 /* Kaardi paneeli valitud kultuuri rida (MapYearSelector, ChipButton tint): 2px roheline piir (1px ääris + 1px sisemine vari) ja värviriba; !important võidab chip-tint utiliidi */
 .crop-legend-item[data-selected] {
   /* 2 px roheline piir: 1 px border + 1 px sisemine vari (suurus ei muutu) */

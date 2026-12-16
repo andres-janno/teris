@@ -6,7 +6,8 @@ import { applyModuleLimits, parseCollapsedPanels, restoreLayerVisibility, restor
 const DEFAULTS: LayerVisibility = {
   baseMap: 'maaamet-pohikaart', cadastre: false, fields: true, vehicles: false, cultivation: false, poi: false,
   fieldLabels: false, blockLabels: false, swathTrails: true, soilSamples: false, photos: false, photosMonitoring: true, photosFleet: false, weatherRadar: false, satellite: false,
-  restrictions: false, restrictionsWater: true, restrictionsGroundwater: true, restrictionsKarst: true, drainage: false, drainageAreas: true, drainageDitches: true
+  restrictions: false, restrictionsWater: true, restrictionsGroundwater: true, restrictionsKarst: true, drainage: false, drainageAreas: true, drainageDitches: true,
+  drainagePlans2004: false, drainagePlans2025: false
 };
 const BASE_MAPS = ['maaamet-pohikaart', 'maaamet-foto'];
 const restore = (saved: string | null) => restoreLayerVisibility(saved, DEFAULTS, BASE_MAPS);
@@ -98,6 +99,13 @@ describe('parseCollapsedPanels', () => {
     expect(parseCollapsedPanels('{katki')).toEqual({});
     expect(parseCollapsedPanels('[true]')).toEqual({});
     expect(parseCollapsedPanels('null')).toEqual({});
+  });
+});
+
+describe('torustiku jooniste valikud', () => {
+  it('taastuvad mälust, vanas salvestuses puudumisel väljas', () => {
+    expect(restore(JSON.stringify({ drainage: true }))).toMatchObject({ drainagePlans2004: false, drainagePlans2025: false });
+    expect(restore(JSON.stringify({ drainagePlans2004: true }))).toMatchObject({ drainagePlans2004: true, drainagePlans2025: false });
   });
 });
 

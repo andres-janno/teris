@@ -10,7 +10,7 @@ import type { CultivationPass } from '../types/telemetry';
 import type { PointOfInterest } from '../types/poi';
 import type { SoilSample, SoilSampleMetricKey } from '../types/soilSample';
 import { getSoilMetricColor, getSoilMetricValue, SOIL_METRIC_CONFIG } from '../types/soilSample';
-import { BASE_MAPS, MAAAMET_CADASTRE_WMS, RESTRICTION_WMS, wmsLayersFor } from '../services/maaAmetLayers';
+import { BASE_MAPS, DRAINAGE_PLANS_WMS, drainagePlanLayersFor, MAAAMET_CADASTRE_WMS, RESTRICTION_WMS, wmsLayersFor } from '../services/maaAmetLayers';
 import { COPYRIGHT_TEXT } from '../copyright';
 import { createVehicleIcon, createPoiIcon, isVehicleRecentlyActive } from './MapMarkers';
 import { getVisibleElementsBounds, getBoundingBox, getGeometryLabelPoint, getGeometriesLabelPoint } from '../services/geometryEngine';
@@ -415,6 +415,22 @@ export const MapView: React.FC<MapViewProps> = ({
       }
     }
   }, [restrictionLayers, drainageLayers, visibility.baseMap, mapInstance]);
+
+  // Maaparanduse teostusjoonised (torustik): eraldi teenus, drenaažialade kohal
+  const drainagePlansRef = useRef<L.TileLayer.WMS | null>(null);
+  const drainagePlanLayers = drainagePlanLayersFor(visibility);
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const cur = drainagePlansRef.current;
+    if (!drainagePlanLayers) { cur?.remove(); return; }
+    if (!cur) {
+      drainagePlansRef.current = L.tileLayer.wms(DRAINAGE_PLANS_WMS.url, { ...DRAINAGE_PLANS_WMS, layers: drainagePlanLayers, zIndex: 291 }).addTo(map);
+    } else {
+      cur.setParams({ layers: drainagePlanLayers });
+      if (!map.hasLayer(cur)) cur.addTo(map);
+    }
+  }, [drainagePlanLayers, mapInstance]);
 
   // Valitud põllu hooaja mahaarvatavad alad (veekaitsevöönd, väetamis-/taimekaitsekeeld) viirutatult
   const hatchLayerRef = useRef<L.GeoJSON | null>(null);

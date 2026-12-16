@@ -38,6 +38,8 @@ export interface LayerVisibility {
   drainage: boolean;                // Maaparandus
   drainageAreas: boolean;           // Maaparandus → Drenaažiga alad
   drainageDitches: boolean;         // Maaparandus → Kraavid ja eesvoolud
+  drainagePlans2004: boolean;       // Maaparandus → Torustik (2004. a digiteeritud teostusjoonised)
+  drainagePlans2025: boolean;       // Maaparandus → Torustik (alates 2025. a digiteeritud teostusjoonised)
 }
 
 export type VehicleDisplayFilter = 'active' | 'all';

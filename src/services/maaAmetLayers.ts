@@ -65,3 +65,28 @@ export function wmsLayersFor(v: LayerVisibility, group: 'restrictions' | 'draina
   if (!v[group]) return '';
   return RESTRICTION_LAYERS[group].filter(([k]) => v[k]).flatMap(([, l]) => l).join(',');
 }
+
+/**
+ * Maaparanduse teostusjoonised (torustik) pildina: läbipaistva taustaga mustad jooned, sinine värv tuleb CSS-ist (map.css).
+ * X-GIS maaparanduse rakenduse WMS; aadress on selle seadistusest (xgis2/config/app/maaparandus, kiht msr_teostusjoonis) —
+ * kui kiht kaob, vaata uus aadress sealt. X-GIS-i menüü kasutab ainult raamide kihte (…_info).
+ */
+export const DRAINAGE_PLANS_WMS = {
+  url: 'https://xgis.maaamet.ee/xgis2/service/22dtdtu',
+  format: 'image/png',
+  transparent: true,
+  version: '1.1.1',
+  minZoom: 15, // kaugemalt sulavad jooned kokku
+  maxZoom: 20,
+  className: 'drainage-plans-layer',
+  attribution: '&copy; <a href="https://geoportaal.maaruum.ee" target="_blank" rel="noreferrer">Maa- ja Ruumiamet</a>'
+};
+
+/** Teostusjooniste WMS `layers` parameeter; tühi string = kiht kaardilt maha. */
+export function drainagePlanLayersFor(v: LayerVisibility): string {
+  if (!v.drainage) return '';
+  return [
+    v.drainagePlans2004 && 'maaparandusysteemi_teostusjoonis',
+    v.drainagePlans2025 && 'maaparandusysteemi_teostusjoonis_25'
+  ].filter(Boolean).join(',');
+}
