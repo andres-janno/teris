@@ -19,6 +19,7 @@ import { handleTrips } from './tripsApi.ts';
 import { handleWeather } from './weather/weatherApi.ts';
 import { handleRestrictions, seasonRestrictionsSummary, RESTRICTIONS_SELECT } from './restrictions/restrictionsApi.ts';
 import { handlePpp } from './ppp/pppApi.ts';
+import { handleMorning } from './morningApi.ts';
 import { handleAttachments } from './attachmentsApi.ts';
 import { handlePriaApi } from './pria/priaApi.ts';
 import { resourceCostIn, resourceCostOut } from './entryArticles.ts';
@@ -487,6 +488,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
     if (await handleWeather(req, res, pathname, method, url)) return;
     if (await handleRestrictions(req, res, pathname, method)) return;
     if (await handlePpp(req, res, pathname, method, url)) return;
+    if (await handleMorning(req, res, pathname, method, url)) return;
     if (await handleAttachments(req, res, pathname, method, url)) return;
     if (await handlePriaApi(req, res, pathname, method, url)) return;
 

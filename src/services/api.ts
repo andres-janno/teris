@@ -18,6 +18,7 @@ import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntr
 import type { ApiKeyRow, CreatedApiKey } from '../types/apiKey';
 import type { HarvestLotSummary, HarvestLotDetail, HarvestLotInput, HarvestLotWeighing, HarvestLotCost } from '../types/harvestLot';
 import type { WeatherCredentialStatus, WeatherPointRef, WeatherPointInfo, WeatherYears, WeatherMap, WeatherPeriod, WeatherMonth, WeatherCumulative, WeatherSeasonReport, WeatherSeasonHistoryRow } from '../types/weather';
+import type { MorningSummary, SprayRules } from '../types/morning';
 import type { PppCheckRequest, PppCheckResult, PppBatchChecks, PppProductUsesDto, PppCropLabelsDto } from '../types/ppp';
 import type { Warehouse, StockDocument, StockDocumentInput, StockDocumentFilter, ArticleMovements, StockLevel, InventoryPreviewRow } from '../types/stock';
 
@@ -821,6 +822,18 @@ export const api = {
     await jsonOrThrow(await apiFetch(`/api/attachments/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Manuse kustutamine ebaõnnestus');
   },
 
+  async getMorningSummary(): Promise<MorningSummary> {
+    return jsonOrThrow(await apiFetch('/api/morning-summary'), 'Hommikuse kokkuvõtte laadimine ebaõnnestus');
+  },
+  async getSprayRules(): Promise<{ rules: SprayRules; isDefault: boolean }> {
+    return jsonOrThrow(await apiFetch('/api/morning-summary/spray-rules'), 'Pritsimisreeglite laadimine ebaõnnestus');
+  },
+  async saveSprayRules(rules: SprayRules): Promise<void> {
+    await jsonOrThrow(await apiFetch('/api/morning-summary/spray-rules', jsonInit('PUT', rules)), 'Pritsimisreeglite salvestamine ebaõnnestus');
+  },
+  async resetSprayRules(): Promise<void> {
+    await jsonOrThrow(await apiFetch('/api/morning-summary/spray-rules', { method: 'DELETE' }), 'Pritsimisreeglite taastamine ebaõnnestus');
+  },
   async pppCheck(req: PppCheckRequest): Promise<PppCheckResult> {
     return jsonOrThrow(await apiFetch('/api/ppp/check', jsonInit('POST', req)), 'Taimekaitse kontroll ebaõnnestus');
   },
