@@ -416,7 +416,7 @@ export const MapView: React.FC<MapViewProps> = ({
     }
   }, [restrictionLayers, drainageLayers, visibility.baseMap, mapInstance]);
 
-  // Maaparanduse teostusjoonised (torustik): eraldi teenus, drenaažialade kohal
+  // Maaparanduse teostusjoonised (torustik): põldude värvi kohal (overlayPane 400), muidu kataks kultuuri värv torud; klõpsud lähevad läbi
   const drainagePlansRef = useRef<L.TileLayer.WMS | null>(null);
   const drainagePlanLayers = drainagePlanLayersFor(visibility);
   useEffect(() => {
@@ -425,7 +425,10 @@ export const MapView: React.FC<MapViewProps> = ({
     const cur = drainagePlansRef.current;
     if (!drainagePlanLayers) { cur?.remove(); return; }
     if (!cur) {
-      drainagePlansRef.current = L.tileLayer.wms(DRAINAGE_PLANS_WMS.url, { ...DRAINAGE_PLANS_WMS, layers: drainagePlanLayers, zIndex: 291 }).addTo(map);
+      const pane = map.getPane('drainagePlansPane') ?? map.createPane('drainagePlansPane');
+      pane.style.zIndex = '405';
+      pane.style.pointerEvents = 'none';
+      drainagePlansRef.current = L.tileLayer.wms(DRAINAGE_PLANS_WMS.url, { ...DRAINAGE_PLANS_WMS, layers: drainagePlanLayers, pane: 'drainagePlansPane' }).addTo(map);
     } else {
       cur.setParams({ layers: drainagePlanLayers });
       if (!map.hasLayer(cur)) cur.addTo(map);
