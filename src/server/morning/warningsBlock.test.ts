@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { runAsTenant } from '../db';
+import { prisma, runAsTenant } from '../db';
 import { createTestTenant, type TestTenant } from '../mcp/testTenant';
 import { seedPpp, cleanupPpp, type PppSeed } from '../ppp/pppTestData';
 import type { WarningRow } from '../../types/morning';
@@ -40,6 +40,20 @@ describe('buildWarningsBlock (live-andmebaas)', () => {
     expect(r!.text).toContain('Ammooniumnitraat');
     expect(r!.text).toContain('Põhiladu');
   });
+  it('sama artikkel miinuses kahes laos → üks rida kogusummaga, link suurema miinusega lattu', async () => {
+    const { articleId, big } = await runAsTenant(t.tenantId, async () => {
+      const cur = await prisma.articleStock.findFirstOrThrow({ where: { qty: { lt: 0 } }, select: { articleId: true } });
+      const wh = await prisma.warehouse.create({ data: { name: 'Teine ladu' } });
+      await prisma.articleStock.create({ data: { articleId: cur.articleId, warehouseId: wh.id, qty: -350 } });
+      return { articleId: cur.articleId, big: wh.id };
+    }, 'morning-test');
+    const rows = (await run('2026-05-11')).rows.filter((x) => x.code === 'STOCK_NEGATIVE' && x.text.includes('Ammooniumnitraat'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].text).toContain('−500');
+    expect(rows[0].text).toContain('2 ladu: Teine ladu, Põhiladu');
+    expect(rows[0].link).toEqual({ kind: 'stock', warehouseId: big });
+    await runAsTenant(t.tenantId, async () => { await prisma.articleStock.deleteMany({ where: { articleId, warehouseId: big } }); await prisma.warehouse.delete({ where: { id: big } }); }, 'morning-test');
+  });
   it('taimekaitse kontrolli viga (kanne e2 20.06: töötluste vahe liiga lühike) → punane rida töö lingiga', async () => {
     const b = await run('2026-06-22'); // e1 (10.06) annab ainult kollase puhvri hoiatuse; viga on e2-l
     const r = b.rows.find((x) => x.code === 'PPP_ERROR');
@@ -62,6 +76,15 @@ describe('buildWarningsBlock (live-andmebaas)', () => {
     expect(unsent).toHaveLength(1);
     expect(unsent[0].text).toContain('Külv');
     expect(unsent[0].severity).toBe('warning');
+  });
+  it('PRIA: jaanuaris loetakse ka eelmise aasta saatmata kanded, sama kanne ainult üks kord', async () => {
+    const asked: number[] = [];
+    const dec = { status: 'READY', fieldWorkId: 'w9', seasonId: 's1', entryId: 'e9', fieldName: 'Toosi', workName: 'Kündmine', date: '2026-12-20', errors: [] };
+    const deps: WarningDeps = { ...off, priaEnabled: async () => true, priaRows: async (y) => { asked.push(y); return [dec] as unknown as Awaited<ReturnType<WarningDeps['priaRows']>>; } };
+    const rows = (await run('2027-01-04', deps)).rows.filter((x) => x.code === 'PRIA_UNSENT');
+    expect(asked.sort()).toEqual([2026, 2027]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].text).toContain('20.12.2026');
   });
   it('register vananenud: ainult kui seotud artikleid on; vana sünkroon → kollane', async () => {
     const stale: WarningDeps = { ...off, registryAsOf: async () => new Date('2026-05-01T00:00:00Z') };

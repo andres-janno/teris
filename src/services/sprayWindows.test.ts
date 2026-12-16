@@ -135,3 +135,25 @@ describe('buildWeatherDay', () => {
     expect(buildWeatherDay('2026-06-10', [], rules(), msOf(5), false)).toBeNull();
   });
 });
+
+describe('kellakeeramise päevad', () => {
+  const day = (startIso: string, count: number) => Array.from({ length: count }, (_, i): ForecastHour => ({
+    time: new Date(Date.parse(startIso) + i * HOUR_MS).toISOString(), tempC: 12, humidityPct: 70, windMs: 2, gustMs: 4, precipMm: 0, precipProb: 0
+  }));
+  it('sügisel 25 tundi (03:00 kaks korda), kevadel 23 tundi; aknad jäävad 05:00–22:00', () => {
+    const autumn = day('2027-10-30T21:00:00Z', 40);
+    const a = buildWeatherDay('2027-10-31', [autumn], rules(), Date.parse('2027-10-30T21:00:00Z'), true)!;
+    expect(a.hours).toHaveLength(25);
+    expect(a.hours.filter((x) => x.time === '03:00')).toHaveLength(2);
+    expect(a.windows).toEqual([{ from: '05:00', to: '22:00' }]);
+    const spring = day('2027-03-27T22:00:00Z', 40);
+    const b = buildWeatherDay('2027-03-28', [spring], rules(), Date.parse('2027-03-27T22:00:00Z'), true)!;
+    expect(b.hours).toHaveLength(23);
+    expect(b.hours.some((x) => x.time === '03:00')).toBe(false);
+    expect(b.windows).toEqual([{ from: '05:00', to: '22:00' }]);
+  });
+  it('öine aken üle sügisese kellakeeramise jääb üheks aknaks 22:00–05:00', () => {
+    const d = buildWeatherDay('2027-10-30', [day('2027-10-29T21:00:00Z', 48)], rules(), Date.parse('2027-10-29T21:00:00Z'), true)!;
+    expect(d.nightWindows).toEqual([{ from: '22:00', to: '05:00' }]);
+  });
+});

@@ -138,8 +138,7 @@ export const Header: React.FC<HeaderProps> = ({
       {currentUser && onOpenSummary && (
         <Button
           variant="ghost"
-          size="sm"
-          className="ml-3 shrink-0"
+          className="ml-2 shrink-0 gap-1.5 px-3"
           title="Hommikune kokkuvõte"
           aria-label="Täna: hommikune kokkuvõte"
           aria-pressed={summaryOpen}

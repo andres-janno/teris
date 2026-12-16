@@ -37,6 +37,11 @@ describe('pritsimisreeglid ettevõtte kaupa (live-andmebaas)', () => {
     await as(a, resetSprayRules);
     expect(await as(a, loadSprayRules)).toEqual(DEFAULT_SPRAY_RULES);
   });
+  it('salvestatud vaikeväärtused on samuti „vaikimisi“', async () => {
+    await as(a, () => saveSprayRules({ ...DEFAULT_SPRAY_RULES }));
+    expect(await as(a, isDefaultSprayRules)).toBe(true);
+    await as(a, resetSprayRules);
+  });
   it('ettevõtted on eraldatud', async () => {
     await as(a, () => saveSprayRules({ ...DEFAULT_SPRAY_RULES, minWindowHours: 4 }));
     expect((await as(b, loadSprayRules)).minWindowHours).toBe(2);

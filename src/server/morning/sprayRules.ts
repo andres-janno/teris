@@ -9,7 +9,11 @@ export async function loadSprayRules(): Promise<SprayRules> {
   const row = await prisma.sprayWeatherRule.findFirst();
   return row ? fromRow(row) : { ...DEFAULT_SPRAY_RULES };
 }
-export async function isDefaultSprayRules(): Promise<boolean> { return (await prisma.sprayWeatherRule.count()) === 0; }
+/** Ka salvestatud rida, mille väärtused võrduvad vaikeväärtustega, on „vaikimisi“. */
+export async function isDefaultSprayRules(): Promise<boolean> {
+  const cur = await loadSprayRules();
+  return KEYS.every((k) => cur[k] === DEFAULT_SPRAY_RULES[k]);
+}
 
 export function parseSprayRules(body: unknown): { rules: SprayRules } | { error: string } {
   if (!body || typeof body !== 'object') return { error: 'Vigane päring' };

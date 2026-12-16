@@ -29,6 +29,14 @@ describe('mailSubject', () => {
   });
 });
 
+describe('reavahetus ettevõtte nimes', () => {
+  it('kiri koostatakse ja teema on ühel real', () => {
+    const s = { ...base(), tenantName: 'Loisu\r\nAgro' };
+    expect(mailSubject(s)).toContain('(Loisu Agro)');
+    expect(() => buildMorningMail(s, { to: 'x@example.test', ...U })).not.toThrow();
+  });
+});
+
 describe('renderMorningMail', () => {
   const r = renderMorningMail(base(), U);
   it('HTML on escape-itud, sisaldab akent ja linki Terisse; tekstiversioon olemas', () => {
@@ -132,9 +140,9 @@ describe('tööde ja eilse plokk', () => {
       checks: [{ kind: 'TRIP_NO_ENTRY', text: 'Claas sõitis põllul', link: null }], hiddenChecks: 4 } };
     const t = renderMorningMail(s, U).text;
     expect(t).toContain('Toosi — Külv, 12,50 ha (Nisu, Väetis)');
-    expect(t).toContain('Claas: 2 sõitu, 40,00 km, 5,5 h, põllul 12,00 ha, kütus 130 l');
-    expect(t).toContain('MTZ: 1 sõit, 3,00 km, 1 h');
-    expect(t).not.toContain('MTZ: 1 sõit, 3,00 km, 1 h,');
+    expect(t).toContain('Claas: 2 sõitu, 40,00 km, 5,50 h, põllul 12,00 ha, kütus 130,00 l');
+    expect(t).toContain('MTZ: 1 sõit, 3,00 km, 1,00 h');
+    expect(t).not.toContain('MTZ: 1 sõit, 3,00 km, 1,00 h,');
     expect(t).toContain('Kontrollida: Claas sõitis põllul');
     expect(t).toContain('… ja veel 4');
   });

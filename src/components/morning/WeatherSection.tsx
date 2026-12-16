@@ -26,7 +26,7 @@ function DayWindows({ d }: { d: WeatherDay }) {
 /** Telefonis (kuni 561 px) on päevatabeli asemel päev-päevalt kaart: kõik väärtused nähtavad ilma külgkeritamiseta. */
 function DaySummaryCards({ days, today }: { days: WeatherDay[]; today: string }) {
   return (
-    <div className="hidden flex-col gap-2 max-[561px]:flex" data-testid="day-cards">
+    <div className="hidden flex-col gap-2 max-[721px]:flex" data-testid="day-cards">
       {days.map((d) => (
         <div key={d.date} className="rounded-md border border-border p-2.5 text-sm">
           <div className="mb-1 font-medium">{dayLabel(d.date, today)}</div>
@@ -54,14 +54,14 @@ function DaySummaryTable({ days, today }: { days: WeatherDay[]; today: string })
 
 function DaySummaryTableWide({ days, today }: { days: WeatherDay[]; today: string }) {
   return (
-    <Table dense containerClassName="max-[561px]:hidden">
+    <Table dense containerClassName="max-[721px]:hidden">
       <TableHeader>
         <TableRow>
           <TableHead>Päev</TableHead>
           <TableHead>Pritsimisaken</TableHead>
           <TableHead numeric>Temperatuur, °C</TableHead>
           <TableHead numeric>Sademed, mm</TableHead>
-          <TableHead numeric className="max-[561px]:whitespace-normal">Tuul, m/s</TableHead>
+          <TableHead numeric>Tuul, m/s</TableHead>
           <TableHead numeric>Puhangud, m/s</TableHead>
         </TableRow>
       </TableHeader>

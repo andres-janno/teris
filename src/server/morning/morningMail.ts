@@ -7,9 +7,12 @@ import { redWarningCount } from './summary.ts';
 
 const MAX_ROWS = 10;
 
+/** Ettevõtte nimi ühel real (reavahetus nimes ei tohi kirja rikkuda). */
+const tenantLabel = (s: MorningSummary): string => s.tenantName.replace(/\s+/g, ' ').trim();
+
 export function mailSubject(s: MorningSummary): string {
   const n = redWarningCount(s);
-  return `Teris — hommikune kokkuvõte ${fmtDate(s.today)} (${s.tenantName})${n ? ` · ${n === 1 ? '1 hoiatus' : `${n} hoiatust`}` : ''}`;
+  return `Teris — hommikune kokkuvõte ${fmtDate(s.today)} (${tenantLabel(s)})${n ? ` · ${n === 1 ? '1 hoiatus' : `${n} hoiatust`}` : ''}`;
 }
 
 const rng = (r: Range): string => (r.min === r.max ? fmtNum(r.min) : `${fmtNum(r.min)}–${fmtNum(r.max)}`);
@@ -89,7 +92,7 @@ function sections(s: MorningSummary): Section[] {
     const y = s.yesterday.data;
     const rows = [
       ...y.entries.map((e) => withList(withHa(`${e.fieldName} — ${e.workName}`, e.areaHa), e.materials)),
-      ...(y.trips ?? []).map((t) => `${t.vehicle}: ${t.trips} ${t.trips === 1 ? 'sõit' : 'sõitu'}, ${fmtNum(t.km, 2)} km, ${fmtNum(t.hours)} h${t.fieldHa !== null ? `, põllul ${fmtNum(t.fieldHa, 2)} ha` : ''}${t.fuelL !== null ? `, kütus ${fmtNum(t.fuelL)} l` : ''}`),
+      ...(y.trips ?? []).map((t) => `${t.vehicle}: ${t.trips} ${t.trips === 1 ? 'sõit' : 'sõitu'}, ${fmtNum(t.km, 2)} km, ${fmtNum(t.hours, 2)} h${t.fieldHa !== null ? `, põllul ${fmtNum(t.fieldHa, 2)} ha` : ''}${t.fuelL !== null ? `, kütus ${fmtNum(t.fuelL, 2)} l` : ''}`),
       ...y.checks.map((c) => `Kontrollida: ${c.text}`)
     ];
     out.push({ title: YEST, lines: rows.length || y.hiddenChecks ? capped(rows, y.hiddenChecks) : [`${single ? 'Eile' : range} kandeid ega sõite polnud`] });
@@ -106,14 +109,14 @@ export function renderMorningMail(s: MorningSummary, o: { unsubscribeUrl: string
     '<html lang="et"><body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">',
     '<div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:28px;">',
     `<h2 style="margin:0;font-size:20px;line-height:1.3;">Hommikune kokkuvõte ${esc(fmtDate(s.today))}</h2>`,
-    `<div style="margin:2px 0 0;font-size:13px;color:#64748b;">${esc(s.tenantName)}</div>`,
+    `<div style="margin:2px 0 0;font-size:13px;color:#64748b;">${esc(tenantLabel(s))}</div>`,
     secHtml,
     '<hr style="margin:24px 0 12px;border:none;border-top:1px solid #e2e8f0;">',
     `<p style="margin:0;font-size:12px;color:#64748b;">Ilmaandmed: Met Norway (CC BY 4.0). <a href="${esc(o.unsubscribeUrl)}" style="color:#475569;">Loobu kokkuvõttest</a></p>`,
     '</div></body></html>'
   ].join('\n');
   const text = [
-    `Hommikune kokkuvõte ${fmtDate(s.today)} (${s.tenantName})`, '',
+    `Hommikune kokkuvõte ${fmtDate(s.today)} (${tenantLabel(s)})`, '',
     ...secs.flatMap((x) => [x.title.toUpperCase(), ...x.lines.map((l) => `- ${l}`), `Ava Terises: ${open}`, '']),
     'Ilmaandmed: Met Norway (CC BY 4.0)',
     `Loobu kokkuvõttest: ${o.unsubscribeUrl}`

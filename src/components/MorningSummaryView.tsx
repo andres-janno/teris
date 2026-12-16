@@ -15,7 +15,8 @@ import { WARNINGS_EMPTY_TEXT, WORKS_EMPTY_TEXT, yesterdayEmptyText, yesterdayTit
 
 const EMPTY_FAILED = 'Seda osa ei õnnestunud koostada';
 const FLEET_LINK: SummaryLink = { kind: 'fleet' };
-const twoColumnClass = 'grid grid-cols-2 gap-3 max-[1101px]:grid-cols-1';
+// Kõrvuti alles siis, kui tööde tabel (~585px) mahub poolele laiusele
+const twoColumnClass = 'grid grid-cols-2 gap-3 max-[1281px]:grid-cols-1';
 
 /** Ühe ploki kaart: ebaõnnestunud plokk näitab teadet, mitte tühja kaarti. */
 function Block<T>({ title, result, className, children }: { title: string; result: BlockResult<T>; className?: string; children: (d: T) => React.ReactNode }) {
@@ -46,7 +47,7 @@ function FieldName({ fieldId, name, onNavigate }: { fieldId: number | null; name
 }
 
 /** Telefonis (kuni 561 px) on tabeli asemel kaardid: kõik väärtused nähtavad ilma külgkeritamiseta; kaardi klõps, põllulink ja klaviatuur töötavad nagu tabeli real. */
-const phoneListClass = 'hidden flex-col gap-2 max-[561px]:flex';
+const phoneListClass = 'hidden flex-col gap-2 max-[721px]:flex';
 function PhoneCard({ onClick, head, sub, values }: { onClick: () => void; head: React.ReactNode; sub?: React.ReactNode; values: [string, React.ReactNode][] }) {
   return (
     <Card variant="tile" padding="sm" interactive onClick={onClick} className="text-sm">
@@ -193,7 +194,7 @@ export function MorningSummaryView({ onNavigate, refreshKey = 0 }: { onNavigate:
                               <WorkCards rows={w.late} label="Hilinenud" tone="danger" onNavigate={onNavigate} />
                               <WorkCards rows={w.inProgress} label="Pooleli" tone="neutral" onNavigate={onNavigate} />
                             </div>
-                            <Table dense containerClassName="max-[561px]:hidden">
+                            <Table dense containerClassName="max-[721px]:hidden">
                               <TableHeader>
                                 <TableRow>
                                   <TableHead>Olek</TableHead>
@@ -266,7 +267,7 @@ export function MorningSummaryView({ onNavigate, refreshKey = 0 }: { onNavigate:
                                   />
                                 ))}
                               </div>
-                              <Table dense containerClassName="max-[561px]:hidden">
+                              <Table dense containerClassName="max-[721px]:hidden">
                                 <TableHeader>
                                   <TableRow>
                                     <TableHead>Sõiduk</TableHead>

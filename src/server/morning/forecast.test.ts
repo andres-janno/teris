@@ -104,9 +104,9 @@ describe('getForecast (vahemälu, live platvormi tabel, võltsitud Met Norway)',
     expect(old).toEqual({ hours: null, error: 'Ilmaprognoosi ei õnnestunud laadida' });
   });
 
-  it('429: 1 h paus kõigile päringutele, logi üks kord', async () => {
+  it.each([429, 403])('%i: 1 h paus kõigile päringutele, logi üks kord', async (status) => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const f = fakeFetch([{ status: 429 }]);
+    const f = fakeFetch([{ status }]);
     const r1 = await getForecast(TEST_CELL, deps(f));
     expect(r1.hours).toBeNull();
     now = new Date('2026-12-15T05:10:00Z');
