@@ -49,7 +49,7 @@ function HourTable({ day, today }: { day: WeatherDay; today: string }) {
   return (
     <div className="min-w-0">
       <SectionTitle>{dayLabel(day.date, today)} tunni kaupa</SectionTitle>
-      <Table dense scroll="sm">
+      <Table dense>
         <TableHeader>
           <TableRow>
             <TableHead>Aeg</TableHead>

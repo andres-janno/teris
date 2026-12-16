@@ -1,8 +1,10 @@
 import React from 'react';
-import { User as UserIcon, ChevronDown, KeyRound, Moon, Sun, LogOut, Database, Users, Bot, CloudSun, BookOpen, Sparkles, IdCard } from 'lucide-react';
+import { User as UserIcon, ChevronDown, KeyRound, Moon, Sun, LogOut, Database, Users, Bot, CloudSun, BookOpen, Sparkles, IdCard, Mail, Droplets } from 'lucide-react';
 import type { AuthUser } from '../types/auth';
 import { COPYRIGHT_TEXT } from '../copyright';
 import { Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, cn } from './ui';
+import { MorningSettingsDialog } from './MorningSettingsDialog';
+import { SprayRulesDialog } from './SprayRulesDialog';
 import { headerChevronClass, headerNarrowHiddenClass, headerTriggerClass } from './ui/variants';
 
 interface UserMenuProps {
@@ -45,6 +47,8 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   onLogout,
   dbConnected
 }) => {
+  const [morningOpen, setMorningOpen] = React.useState(false);
+  const [sprayRulesOpen, setSprayRulesOpen] = React.useState(false);
   return (
     <div className="flex items-center gap-2">
       <DropdownMenu>
@@ -78,6 +82,18 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             <DropdownMenuItem onSelect={() => onOpenPersonalCode()}>
               <IdCard />
               <span>PRIA isikukood</span>
+            </DropdownMenuItem>
+          )}
+          {!user.supportView && (
+            <DropdownMenuItem onSelect={() => setMorningOpen(true)}>
+              <Mail />
+              <span>Hommikune kokkuvõte</span>
+            </DropdownMenuItem>
+          )}
+          {user.isAdmin && (
+            <DropdownMenuItem onSelect={() => setSprayRulesOpen(true)}>
+              <Droplets />
+              <span>Pritsimise ilmatingimused</span>
             </DropdownMenuItem>
           )}
           {!user.supportView && onOpenAiConnection && (
@@ -135,6 +151,9 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       <Button size="icon-sm" onClick={onLogout} title="Logi välja" aria-label="Logi välja">
         <LogOut size={16} />
       </Button>
+
+      {!user.supportView && <MorningSettingsDialog open={morningOpen} onClose={() => setMorningOpen(false)} />}
+      {user.isAdmin && <SprayRulesDialog open={sprayRulesOpen} onClose={() => setSprayRulesOpen(false)} readOnly={!!user.supportView} />}
     </div>
   );
 };

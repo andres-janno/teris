@@ -99,6 +99,8 @@
 @source '../components/HarvestLotsPanel.tsx';
 @source '../components/GuideView.tsx';
 @source '../components/ReleaseNotesModal.tsx';
+@source '../components/MorningSettingsDialog.tsx';
+@source '../components/SprayRulesDialog.tsx';
 @source '../App.tsx';
 @source '../admin';
 @source not '../components/ui/**/*.{md,test.ts,test.tsx}';

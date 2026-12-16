@@ -32,6 +32,7 @@ export const HELP_SPOTS = {
   'view.infrastructure': { area: 'Vaated', label: 'Taristu', where: 'Taristu → vaate pealkiri', guideLink: 'guide.infrastructure' },
   'view.parties': { area: 'Vaated', label: 'Isikud', where: 'Isikud → vaate pealkiri', guideLink: 'guide.parties' },
   'view.weather': { area: 'Vaated', label: 'Ilm', where: 'Ilm → vaate pealkiri', guideLink: 'guide.weather' },
+  'summary.overview': { area: 'Vaated', label: 'Hommikune kokkuvõte', where: 'Täna → vaate pealkiri', guideLink: 'guide.getting-started' },
   'view.seasons': { area: 'Vaated', label: 'Hooajad', where: 'Hooajad → vaate pealkiri', guideLink: 'guide.seasons' }
 } as const satisfies Record<string, HelpSpot>;
 

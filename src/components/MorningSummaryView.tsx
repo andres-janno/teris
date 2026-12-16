@@ -83,6 +83,7 @@ export function MorningSummaryView({ onNavigate }: { onNavigate: (link: SummaryL
         <PageHeader
           icon={<Sun />}
           title="Hommikune kokkuvõte"
+          helpKey="summary.overview"
           subtitle={data ? (
             <>
               <p>Seisuga {formatDateTimeTallinn(data.asOf)}</p>
