@@ -4,6 +4,7 @@
 import { isXroadMode, priaSubsystem, settingsProblem, type PriaMode, type PriaSettings } from './settings.ts';
 import { XRoadTransport } from './transport.ts';
 import { PRIA_SERVICES } from './paths.ts';
+import { xroadFetch } from './xroadFetch.ts';
 
 export type PriaTestStep = { name: string; ok: boolean; detail: string };
 
@@ -19,7 +20,7 @@ function errorText(err: unknown): string {
 
 const notAllowed = (code: string) => `Pole meie kliendile lubatud — taotle PRIA-lt ligipääs teenusele ${code}`;
 
-export async function testPriaConnection(input: unknown, personalCode: string, fetchImpl: typeof fetch = fetch): Promise<PriaTestStep[]> {
+export async function testPriaConnection(input: unknown, personalCode: string, fetchImpl: typeof fetch = xroadFetch): Promise<PriaTestStep[]> {
   const b = (input ?? {}) as Record<string, unknown>;
   const s: PriaSettings = { mode: str(b.mode) as PriaMode, securityServerUrl: str(b.securityServerUrl), xroadClient: str(b.xroadClient), serviceId: str(b.serviceId) };
   const steps: PriaTestStep[] = [];

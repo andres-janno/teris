@@ -5,6 +5,7 @@ import { getPriaSettings, priaSubsystem, settingsProblem, type PriaSettings } fr
 import { PriaRequestError, PriaUnavailableError, type PriaActivityDto, type PriaClassifierItem, type PriaDeleteResponse,
   type PriaError, type PriaFieldDto, type PriaRepresented, type PriaSaveResponse, type PriaUser } from './types.ts';
 import { demoTransportFor } from './mockTransport.ts';
+import { xroadFetch } from './xroadFetch.ts';
 
 export interface PriaTransport {
   represented(u: PriaUser): Promise<PriaRepresented[]>;
@@ -34,7 +35,7 @@ function queryString(q: Query): string {
 export class XRoadTransport implements PriaTransport {
   private cfg: PriaSettings;
   private fetchImpl: typeof fetch;
-  constructor(cfg: PriaSettings, fetchImpl: typeof fetch = fetch) { this.cfg = cfg; this.fetchImpl = fetchImpl; }
+  constructor(cfg: PriaSettings, fetchImpl: typeof fetch = xroadFetch) { this.cfg = cfg; this.fetchImpl = fetchImpl; }
 
   private async call<T extends { success?: boolean; veateated?: PriaError[] }>(
     method: string, path: string, u: PriaUser | null, q: Query, body?: unknown, opts: { throwOnFailure?: boolean } = { throwOnFailure: true }
