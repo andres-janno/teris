@@ -8,7 +8,7 @@ export const MAX_CHECKS = 10;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export interface EntryFact { workId: string; fieldSeasonId: number; workTypeName: string; fieldName: string; year: number; date: string; areaHa: number | null; materials: string[] }
+export interface EntryFact { workId: string; fieldId: number; fieldSeasonId: number; workTypeName: string; fieldName: string; year: number; date: string; areaHa: number | null; materials: string[] }
 
 // Üks rida põllu hooaja ja tegevuse kohta kogu vahemikus: pind summeeritud, materjalid ilma kordusteta, workId viimasest kandest
 export function groupEntryRows(facts: EntryFact[]): YesterdayEntryRow[] {
@@ -21,7 +21,7 @@ export function groupEntryRows(facts: EntryFact[]): YesterdayEntryRow[] {
     const latest = [...g].sort((a, b) => a.date.localeCompare(b.date)).at(-1)!;
     const withArea = g.filter((x) => x.areaHa !== null);
     return {
-      workId: latest.workId, year: latest.year, fieldName: latest.fieldName, workName: latest.workTypeName,
+      workId: latest.workId, year: latest.year, fieldId: latest.fieldId, fieldName: latest.fieldName, workName: latest.workTypeName,
       areaHa: withArea.length ? round2(withArea.reduce((s, x) => s + x.areaHa!, 0)) : null,
       materials: [...new Set(g.flatMap((x) => x.materials))]
     };
@@ -46,7 +46,7 @@ export async function buildYesterdayBlock(range: { from: string; to: string }, o
     orderBy: [{ date: 'asc' }]
   });
   const entryRows = groupEntryRows(entries.map((e) => ({
-    workId: e.fieldWork.id, fieldSeasonId: e.fieldWork.fieldSeason.id, workTypeName: e.fieldWork.workType.name,
+    workId: e.fieldWork.id, fieldId: e.fieldWork.fieldSeason.field.id, fieldSeasonId: e.fieldWork.fieldSeason.id, workTypeName: e.fieldWork.workType.name,
     year: e.fieldWork.fieldSeason.year, fieldName: e.fieldWork.fieldSeason.field.name, date: e.date.toISOString().slice(0, 10),
     areaHa: e.areaHa === null ? null : Number(e.areaHa), materials: e.lines.map((m) => m.article?.name ?? m.label).filter((n): n is string => !!n)
   })));

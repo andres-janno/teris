@@ -8,16 +8,56 @@ import { dayLabel, fmtRange, fmtWindows, weatherAsOfLabel } from './morningForma
 export const WEATHER_SOURCE_TEXT = 'Ilmaandmed: Met Norway (CC BY 4.0)';
 const MAX_FIELD_NAMES = 8;
 
+/** Pritsimisaken päeva kohta: sildid või põhjus, miks akent pole. */
+function DayWindows({ d }: { d: WeatherDay }) {
+  return d.windows.length ? (
+    <span className="flex flex-wrap gap-1">
+      {d.windows.map((w) => <Badge key={`${w.from}-${w.to}`} tone="success">{w.from}–{w.to}</Badge>)}
+    </span>
+  ) : (
+    <span className="text-muted-foreground">aken puudub{d.noWindowReason ? ` (${d.noWindowReason})` : ''}</span>
+  );
+}
+
+/** Telefonis (kuni 561 px) on päevatabeli asemel päev-päevalt kaart: kõik väärtused nähtavad ilma külgkeritamiseta. */
+function DaySummaryCards({ days, today }: { days: WeatherDay[]; today: string }) {
+  return (
+    <div className="hidden flex-col gap-2 max-[561px]:flex" data-testid="day-cards">
+      {days.map((d) => (
+        <div key={d.date} className="rounded-md border border-border p-2.5 text-sm">
+          <div className="mb-1 font-medium">{dayLabel(d.date, today)}</div>
+          <div className="mb-1.5"><DayWindows d={d} /></div>
+          <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs">
+            <dt className="text-muted-foreground">Temperatuur, °C</dt><dd className="num m-0 text-right">{fmtRange(d.temp)}</dd>
+            <dt className="text-muted-foreground">Sademed, mm</dt><dd className="num m-0 text-right">{fmtRange(d.precipMm, 1)}</dd>
+            <dt className="text-muted-foreground">Tuul, m/s</dt><dd className="num m-0 text-right">{fmtRange(d.windMax)}</dd>
+            <dt className="text-muted-foreground">Puhangud, m/s</dt><dd className="num m-0 text-right">{d.gustMax ? fmtRange(d.gustMax) : '–'}</dd>
+          </dl>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function DaySummaryTable({ days, today }: { days: WeatherDay[]; today: string }) {
   return (
-    <Table dense>
+    <>
+      <DaySummaryCards days={days} today={today} />
+      <DaySummaryTableWide days={days} today={today} />
+    </>
+  );
+}
+
+function DaySummaryTableWide({ days, today }: { days: WeatherDay[]; today: string }) {
+  return (
+    <Table dense containerClassName="max-[561px]:hidden">
       <TableHeader>
         <TableRow>
           <TableHead>Päev</TableHead>
           <TableHead>Pritsimisaken</TableHead>
           <TableHead numeric>Temperatuur, °C</TableHead>
           <TableHead numeric>Sademed, mm</TableHead>
-          <TableHead numeric>Tuul, m/s</TableHead>
+          <TableHead numeric className="max-[561px]:whitespace-normal">Tuul, m/s</TableHead>
           <TableHead numeric>Puhangud, m/s</TableHead>
         </TableRow>
       </TableHeader>
@@ -25,15 +65,7 @@ function DaySummaryTable({ days, today }: { days: WeatherDay[]; today: string })
         {days.map((d) => (
           <TableRow key={d.date}>
             <TableCell>{dayLabel(d.date, today)}</TableCell>
-            <TableCell wrap>
-              {d.windows.length ? (
-                <span className="flex flex-wrap gap-1">
-                  {d.windows.map((w) => <Badge key={`${w.from}-${w.to}`} tone="success">{w.from}–{w.to}</Badge>)}
-                </span>
-              ) : (
-                <span className="text-muted-foreground">aken puudub{d.noWindowReason ? ` (${d.noWindowReason})` : ''}</span>
-              )}
-            </TableCell>
+            <TableCell wrap><DayWindows d={d} /></TableCell>
             <TableCell numeric className="num">{fmtRange(d.temp)}</TableCell>
             <TableCell numeric className="num">{fmtRange(d.precipMm, 1)}</TableCell>
             <TableCell numeric className="num">{fmtRange(d.windMax)}</TableCell>
@@ -53,18 +85,22 @@ function HourTable({ day, today }: { day: WeatherDay; today: string }) {
         <TableHeader>
           <TableRow>
             <TableHead>Aeg</TableHead>
-            <TableHead>Pritsimiseks</TableHead>
+            <TableHead className="max-[561px]:hidden">Pritsimiseks</TableHead>
             <TableHead numeric>°C</TableHead>
-            <TableHead numeric>mm</TableHead>
-            <TableHead numeric>Tuul, m/s</TableHead>
-            <TableHead numeric>Puhang, m/s</TableHead>
+            <TableHead numeric className="max-[561px]:whitespace-normal">mm</TableHead>
+            <TableHead numeric className="max-[561px]:whitespace-normal">Tuul, m/s</TableHead>
+            <TableHead numeric className="max-[561px]:whitespace-normal">Puhang, m/s</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {day.hours.map((h) => (
             <TableRow key={h.time} tone={h.ok ? 'success' : undefined}>
-              <TableCell>{h.time}</TableCell>
               <TableCell>
+                {h.time}
+                {/* Telefonis veergu „Pritsimiseks“ pole (ruumi vähe): sobiv tund on märgitud rea värvi ja linnukesega */}
+                {h.ok && <Check size={12} className="ml-1 hidden align-[-1px] text-success-text max-[561px]:inline" aria-hidden="true" />}
+              </TableCell>
+              <TableCell className="max-[561px]:hidden">
                 {h.ok ? <Badge tone="success"><Check size={12} aria-hidden="true" />sobib</Badge> : <span className="text-subtle">–</span>}
               </TableCell>
               <TableCell numeric className="num">{fmtRange(h.tempC)}</TableCell>

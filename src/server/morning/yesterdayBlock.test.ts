@@ -32,6 +32,7 @@ describe('buildYesterdayBlock (live-andmebaas)', () => {
     expect(b.checks).toEqual([]);
     expect(b.entries).toHaveLength(1);
     expect(b.entries[0]).toMatchObject({ fieldName: 'Toosi', areaHa: 12.4 });
+    expect(b.entries[0].fieldId).toEqual(expect.any(Number));
   });
 
   it('kanne sõidukiga, aga ilma sõiduta (sõiduk seotud seadmega) → kontrollirida „kanne ilma sõiduta“', async () => {
@@ -71,10 +72,10 @@ describe('buildYesterdayBlock (live-andmebaas)', () => {
 });
 
 describe('groupEntryRows', () => {
-  const e = (o: object) => ({ workId: 'w1', fieldSeasonId: 1, workTypeName: 'A', fieldName: 'P', year: 2026, date: '2026-05-10', areaHa: 1 as number | null, materials: [] as string[], ...o });
+  const e = (o: object) => ({ workId: 'w1', fieldId: 7, fieldSeasonId: 1, workTypeName: 'A', fieldName: 'P', year: 2026, date: '2026-05-10', areaHa: 1 as number | null, materials: [] as string[], ...o });
   it('pind on null ainult siis, kui kõik on null; materjalid ilma kordusteta; workId viimasest kandest', () => {
     const r = groupEntryRows([e({ areaHa: null, materials: ['x'] }), e({ workId: 'w2', date: '2026-05-11', areaHa: null, materials: ['x', 'y'] })]);
-    expect(r).toEqual([{ workId: 'w2', year: 2026, fieldName: 'P', workName: 'A', areaHa: null, materials: ['x', 'y'] }]);
+    expect(r).toEqual([{ workId: 'w2', year: 2026, fieldId: 7, fieldName: 'P', workName: 'A', areaHa: null, materials: ['x', 'y'] }]);
     expect(groupEntryRows([e({ areaHa: null }), e({ areaHa: 2 })])[0].areaHa).toBe(2);
   });
 });

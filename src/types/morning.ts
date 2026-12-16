@@ -68,7 +68,7 @@ export interface WorkRow {
 }
 export interface WorksBlock { today: WorkRow[]; late: WorkRow[]; olderLate: number; inProgress: WorkRow[] }
 
-export interface YesterdayEntryRow { workId: string; year: number; fieldName: string; workName: string; areaHa: number | null; materials: string[] }
+export interface YesterdayEntryRow { workId: string; year: number; fieldId: number; fieldName: string; workName: string; areaHa: number | null; materials: string[] }
 export interface YesterdayTripRow { vehicle: string; trips: number; km: number; hours: number; fieldHa: number | null; fuelL: number | null }
 export interface YesterdayCheck { kind: 'TRIP_NO_ENTRY' | 'ENTRY_NO_TRIP' | 'GAP'; text: string; link: SummaryLink | null }
 export interface YesterdayBlock {

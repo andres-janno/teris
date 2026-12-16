@@ -642,13 +642,19 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   // Kaardi põllukastist avatud põllutööde vaate otsing
   const [worksSearch, setWorksSearch] = useState<string | null>(null);
   const clearWorksSearch = React.useCallback(() => setWorksSearch(null), []);
+  // Kokkuvõtte vaade laeb ennast uuesti, kui töö või põllu aken sulgub või salvestab
+  const [summaryRefreshKey, setSummaryRefreshKey] = useState(0);
+  const bumpSummary = React.useCallback(() => setSummaryRefreshKey((k) => k + 1), []);
   const openFieldWork = (fieldWorkId: string, year: number) => setWorkDialog({ id: fieldWorkId, year });
   // Kokkuvõtte rea klõps: töö ja põllu aken avanevad kokkuvõtte peal, tehnika ja ladu vahetavad vaadet
   const openSummaryLink = (link: SummaryLink) => {
     const t = linkTarget(link);
     if (t.kind === 'work') openFieldWork(t.workId, t.year);
-    else if (t.kind === 'field') setEditFieldId(t.fieldId);
-    else if (t.kind === 'view') changeMainView(t.view);
+    else if (t.kind === 'field') {
+      // Põld, mida põldude nimekirjas pole (nt arhiveeritud või teisest hooajast), ei tohi jääda vaikselt avamata
+      if (masterFields.some((f) => String(f.id) === String(t.fieldId))) setEditFieldId(t.fieldId);
+      else void alertDialog('Seda põldu ei leitud põldude nimekirjast.');
+    } else if (t.kind === 'view') changeMainView(t.view);
     else openWarehouse(t.warehouseId);
   };
 
@@ -1143,7 +1149,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   );
   // Põllu aken avatakse pärast joonistamist uuesti samal proovil
   const [reopenSoilSampleId, setReopenSoilSampleId] = useState<number | null>(null);
-  const closeEditField = React.useCallback(() => { setEditFieldId(null); setReopenSoilSampleId(null); }, []);
+  const closeEditField = React.useCallback(() => { setEditFieldId(null); setReopenSoilSampleId(null); setSummaryRefreshKey((k) => k + 1); }, []);
   // Kaardi kontekstimenüüst avatud kande dialoog
   const [entryDialog, setEntryDialog] = useState<{ fieldLabel: string; fieldAreaHa: number; work: FieldWork; entry: WorkEntry | null } | null>(null);
   const [workRefs, setWorkRefs] = useState<{ workTypes: WorkType[]; articles: Article[] } | null>(null);
@@ -2081,7 +2087,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
       {mainView === 'summary' && (
         <Suspense fallback={null}>
-          <MorningSummaryView onNavigate={openSummaryLink} />
+          <MorningSummaryView onNavigate={openSummaryLink} refreshKey={summaryRefreshKey} />
         </Suspense>
       )}
 
@@ -2312,8 +2318,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             implementsList={implementsList.map((i) => ({ id: i.id, name: i.name }))}
             canManageFinance={user.isAdmin || user.isFinanceManager}
             telemetryEnabled={modules.telemetry}
-            onClose={() => setWorkDialog(null)}
-            onChanged={() => setPriaReloadKey((k) => k + 1)}
+            onClose={() => { setWorkDialog(null); bumpSummary(); }}
+            onChanged={() => { setPriaReloadKey((k) => k + 1); bumpSummary(); }}
           />
         </Suspense>
       )}

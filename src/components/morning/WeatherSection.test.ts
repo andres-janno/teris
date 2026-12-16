@@ -28,6 +28,17 @@ describe('WeatherSection', () => {
     expect(h).toContain('Met Norway (CC BY 4.0)');
     expect(h).toContain('Prognoos 15.12.2026 06:05');
   });
+  it('telefonil on päevadel kaardid, kus on kõik neli väärtust', () => {
+    const h = html(block());
+    const cards = h.slice(h.indexOf('data-testid="day-cards"'), h.indexOf('<table'));
+    for (const label of ['Temperatuur, °C', 'Sademed, mm', 'Tuul, m/s', 'Puhangud, m/s']) expect(cards).toContain(label);
+    expect(cards).toContain('8…12');
+    expect(cards).toContain('07:00–12:00');
+  });
+  it('tunnitabelis on kõik tunnid ilma sisemise püstkeritamiseta', () => {
+    const h = html(block());
+    expect(h).not.toContain('max-h-[40vh]');
+  });
   it('ebaõnnestunud ja vahele jäetud põllud, vananenud prognoos', () => {
     const h = html(block({ failedFields: 2, skippedFields: 3, stale: true }));
     expect(h).toContain('2 põllu prognoos ei ole saadaval');

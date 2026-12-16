@@ -121,7 +121,7 @@ describe('tööde ja eilse plokk', () => {
   it('eile: materjalid, sõidud km/h/põllul ha/kütus, kontrollid ja peidetud', () => {
     const s = base();
     s.yesterday = { ok: true, data: { from: '2026-12-14', to: '2026-12-14',
-      entries: [{ workId: 'w', year: 2026, fieldName: 'Toosi', workName: 'Külv', areaHa: 12.5, materials: ['Nisu', 'Väetis'] }],
+      entries: [{ workId: 'w', year: 2026, fieldId: 1, fieldName: 'Toosi', workName: 'Külv', areaHa: 12.5, materials: ['Nisu', 'Väetis'] }],
       trips: [{ vehicle: 'Claas', trips: 2, km: 40, hours: 5.5, fieldHa: 12, fuelL: 130 }, { vehicle: 'MTZ', trips: 1, km: 3, hours: 1, fieldHa: null, fuelL: null }],
       checks: [{ kind: 'TRIP_NO_ENTRY', text: 'Claas sõitis põllul', link: null }], hiddenChecks: 4 } };
     const t = renderMorningMail(s, U).text;

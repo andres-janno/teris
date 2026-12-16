@@ -9,6 +9,8 @@ import type { BlockResult, MorningSummary, SummaryLink, WorkRow } from '../types
 import { Alert, Badge, Button, Card, PageHeader, SectionTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from './ui';
 import { boardBodyClass, boardContentClass, boardMainClass, boardViewClass } from './ui/variants';
 import { WeatherSection } from './morning/WeatherSection';
+import { createRequestGuard } from './morning/requestGuard';
+import { openFieldFromRow } from './morning/fieldLink';
 import { WARNINGS_EMPTY_TEXT, WORKS_EMPTY_TEXT, yesterdayEmptyText, yesterdayTitle } from './morning/morningFormat';
 
 const EMPTY_FAILED = 'Seda osa ei õnnestunud koostada';
@@ -33,6 +35,16 @@ function Linked({ link, onNavigate, children }: { link: SummaryLink | null; onNa
   return <Button variant="link" size="inline" className="text-left text-inherit" onClick={() => onNavigate(link)}>{children}</Button>;
 }
 
+/** Põllunimi, mis avab põllu (rea klõps ehk töö ei käivitu); ilma põllutunnuseta lihttekst. */
+function FieldName({ fieldId, name, onNavigate }: { fieldId: number | null; name: string; onNavigate: (l: SummaryLink) => void }) {
+  if (fieldId === null) return <>{name}</>;
+  return (
+    <Button type="button" variant="link" size="inline" className="text-left text-inherit" onClick={(e) => openFieldFromRow(e, fieldId, onNavigate)}>
+      {name}
+    </Button>
+  );
+}
+
 function workLink(w: WorkRow): SummaryLink { return { kind: 'work', workId: w.workId, year: w.year }; }
 
 function WorksTable({ rows, label, tone, onNavigate }: { rows: WorkRow[]; label: string; tone: 'info' | 'danger' | 'neutral'; onNavigate: (l: SummaryLink) => void }) {
@@ -41,7 +53,7 @@ function WorksTable({ rows, label, tone, onNavigate }: { rows: WorkRow[]; label:
       {rows.map((w) => (
         <TableRow key={`${label}-${w.workId}-${w.fieldId}`} onClick={() => onNavigate(workLink(w))}>
           <TableCell><Badge tone={tone}>{label}</Badge></TableCell>
-          <TableCell>{w.fieldName}</TableCell>
+          <TableCell><FieldName fieldId={w.fieldId} name={w.fieldName} onNavigate={onNavigate} /></TableCell>
           <TableCell wrap>
             {w.workName}
             {w.products.length > 0 && <span className="block text-xs text-muted-foreground">{w.products.join(', ')}</span>}
@@ -56,26 +68,28 @@ function WorksTable({ rows, label, tone, onNavigate }: { rows: WorkRow[]; label:
   );
 }
 
-export function MorningSummaryView({ onNavigate }: { onNavigate: (link: SummaryLink) => void }) {
+/** refreshKey: kui see muutub (töö või põllu aken suleti/salvestati), laetakse kokkuvõte vaikselt uuesti; vana sisu jääb nähtavale. */
+export function MorningSummaryView({ onNavigate, refreshKey = 0 }: { onNavigate: (link: SummaryLink) => void; refreshKey?: number }) {
   const [data, setData] = useState<MorningSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const requestRef = useRef(0);
+  const guardRef = useRef(createRequestGuard());
 
   // Hilinenud vastus (vana päring) ignoreeritakse; vana kokkuvõte jääb nähtavale kuni uus tuleb
   const load = useCallback(() => {
-    const id = ++requestRef.current;
+    const guard = guardRef.current;
+    const id = guard.next();
     setLoading(true);
     setError(null);
     api.getMorningSummary()
-      .then((r) => { if (id === requestRef.current) setData(r); })
-      .catch((e: Error) => { if (id === requestRef.current) setError(e.message || 'Hommikuse kokkuvõtte laadimine ebaõnnestus'); })
-      .finally(() => { if (id === requestRef.current) setLoading(false); });
+      .then((r) => { if (guard.isCurrent(id)) setData(r); })
+      .catch((e: Error) => { if (guard.isCurrent(id)) setError(e.message || 'Hommikuse kokkuvõtte laadimine ebaõnnestus'); })
+      .finally(() => { if (guard.isCurrent(id)) setLoading(false); });
   }, []);
   useEffect(() => {
     load();
-    return () => { requestRef.current++; };
-  }, [load]);
+    return () => guardRef.current.invalidate();
+  }, [load, refreshKey]);
 
   return (
     <div className={boardViewClass}>
@@ -175,7 +189,7 @@ export function MorningSummaryView({ onNavigate }: { onNavigate: (link: SummaryL
                               <TableBody>
                                 {y.entries.map((e, i) => (
                                   <TableRow key={`${e.workId}-${i}`} onClick={() => onNavigate({ kind: 'work', workId: e.workId, year: e.year })}>
-                                    <TableCell>{e.fieldName}</TableCell>
+                                    <TableCell><FieldName fieldId={e.fieldId} name={e.fieldName} onNavigate={onNavigate} /></TableCell>
                                     <TableCell wrap>
                                       {e.workName}
                                       {e.materials.length > 0 && <span className="block text-xs text-muted-foreground">{e.materials.join(', ')}</span>}
