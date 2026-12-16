@@ -130,16 +130,15 @@ export function PriaAdminView() {
             </div>
           </FormGrid>
         )}
+        {/* Iga samm oma toonis: õnnestunud roheline, ebaõnnestunud punane (kasutaja otsus 2026-12-16) */}
         {testSteps && (
-          <Alert tone={testSteps.every((st) => st.ok) ? 'success' : 'error'} className="mt-3">
-            <ul className="grid list-none gap-1 p-0">
-              {testSteps.map((st) => (
-                <li key={st.name}>
-                  {st.ok ? '✓' : '✗'} <strong>{st.name}:</strong> {st.detail}
-                </li>
-              ))}
-            </ul>
-          </Alert>
+          <div className="mt-3 flex flex-col gap-1.5">
+            {testSteps.map((st) => (
+              <Alert key={st.name} tone={st.ok ? 'success' : 'error'}>
+                <span>{st.ok ? '✓' : '✗'} <strong>{st.name}:</strong> {st.detail}</span>
+              </Alert>
+            ))}
+          </div>
         )}
         <p className={adminHintClass}>
           „X-tee test“ kasutab PRIA test- või arenduskeskkonda: klient ja alamsüsteem algavad „ee-test/“ või „ee-dev/“. „X-tee“ on päris PRIA (EE). PRIA alamsüsteem on nt „ee-dev/GOV/70005967/toetusteregister“ (tähesuurus loeb); Teris kasutab selle all teenuseid poldudeHaldamine ja poldudeKlassifikaatorid. Ühenduse test kasutab vormil olevaid väärtusi ka enne salvestamist; isikukoodiga tehakse lisaks üks päris PRIA päring (esindatavad).
