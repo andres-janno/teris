@@ -13,7 +13,12 @@ export function classifyWork(w: WorkFacts, today: string): 'today' | 'late' | 'i
   if (w.status === 'DONE' || !w.planFrom) return null;
   if (w.seasonYear < Number(today.slice(0, 4))) return null;
   const end = w.planTo ?? w.planFrom;
-  if (end < today) return 'late';
+  if (end < today) {
+    // hilinenud: kandeid pole või tehtud pind on plaanist väiksem; täielikult tehtud (või plaanipind teadmata) töö ei ole
+    const noEntries = w.entryCount === 0;
+    const notCovered = w.plannedHa !== null && w.doneHa + AREA_TOLERANCE_HA < w.plannedHa;
+    return noEntries || notCovered ? 'late' : null;
+  }
   const covers = w.planFrom <= today && today <= end;
   const partial = w.entryCount > 0 && w.plannedHa !== null && w.doneHa + AREA_TOLERANCE_HA < w.plannedHa;
   if (partial) return 'inProgress';

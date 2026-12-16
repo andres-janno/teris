@@ -23,6 +23,15 @@ describe('classifyWork', () => {
     expect(classifyWork(w({ entryCount: 1, doneHa: 9.995 }), '2026-05-11')).toBeNull();
     expect(classifyWork(w({ entryCount: 1, doneHa: 4 }), '2026-05-13')).toBe('late');
   });
+  it('plaani lõpp möödas: täielikult tehtud (kuid staatus pole DONE) ei ole hilinenud', () => {
+    expect(classifyWork(w({ entryCount: 1, doneHa: 10 }), '2026-05-13')).toBeNull();
+    expect(classifyWork(w({ entryCount: 2, doneHa: 9.995 }), '2026-05-13')).toBeNull();
+  });
+  it('plaani lõpp möödas: osaliselt tehtud on hilinenud; tundmatu plaanipind koos kandega ei ole', () => {
+    expect(classifyWork(w({ entryCount: 1, doneHa: 4 }), '2026-05-13')).toBe('late');
+    expect(classifyWork(w({ entryCount: 1, doneHa: 4, plannedHa: null }), '2026-05-13')).toBeNull();
+    expect(classifyWork(w({ entryCount: 0, plannedHa: null }), '2026-05-13')).toBe('late');
+  });
   it('pooleli töö plaanipindala puudumisel kasutatakse hooaja pinda (plannedHa = hooaja pind)', () => {
     expect(classifyWork(w({ entryCount: 1, doneHa: 12.4, plannedHa: 12.4 }), '2026-05-11')).toBeNull();
   });
@@ -51,6 +60,12 @@ describe('buildWorksBlock (live-andmebaas)', () => {
     expect(todayBlock.today[0]).toMatchObject({ fieldName: 'Toosi', planFrom: '2026-07-01', planTo: '2026-07-03', daysLate: null });
     const late = await run('2026-07-06');
     expect(late.late[0]).toMatchObject({ daysLate: 3 });
+    const edge30 = await run('2026-08-02'); // plaani lõpust 30 päeva: veel real
+    expect(edge30.late).toHaveLength(1);
+    expect(edge30.olderLate).toBe(0);
+    const edge31 = await run('2026-08-03'); // 31 päeva: ainult loendur
+    expect(edge31.late).toHaveLength(0);
+    expect(edge31.olderLate).toBe(1);
     const old = await run('2026-09-01');
     expect(old.late).toHaveLength(0);
     expect(old.olderLate).toBe(1);
