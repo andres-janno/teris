@@ -10,7 +10,7 @@ import { loadPppPlans } from './pppPlans.ts';
 export const MAX_WARNING_ROWS = 10;
 const UNSENT_AFTER_DAYS = 7;
 const LICENSE_WARN_DAYS = 60;
-const REGISTRY_STALE_DAYS = 7;
+const REGISTRY_STALE_DAYS = 14;
 
 export function capWarnings(rows: WarningRow[], max = MAX_WARNING_ROWS): WarningsBlock {
   const sorted = [...rows.filter((r) => r.severity === 'error'), ...rows.filter((r) => r.severity === 'warning')];
@@ -48,14 +48,16 @@ async function pppRows(today: string): Promise<WarningRow[]> {
   if (!seasonIds.length) return [];
   const res = await checkPppForSeasons(seasonIds);
   const out: WarningRow[] = [];
+  // Üks rida kande/plaani kohta: esimene viga + „(+N)“ ülejäänud vigade arvuga
   const push = (w: (typeof plans)[number], workId: string, msgs: { severity: string; productName: string | null; message: string }[] | undefined, when: string | null) => {
-    for (const m of (msgs ?? []).filter((x) => x.severity === 'error')) {
-      out.push({
-        severity: 'error', code: 'PPP_ERROR',
-        text: `${w.fieldSeason.field.name}, ${w.workType.name}${when ? ` (${fmtDate(when)})` : ''}: ${m.productName ? `${m.productName} — ` : ''}${m.message}`,
-        link: { kind: 'work', workId, year: w.fieldSeason.year }
-      });
-    }
+    const errs = (msgs ?? []).filter((x) => x.severity === 'error');
+    if (!errs.length) return;
+    const m = errs[0];
+    out.push({
+      severity: 'error', code: 'PPP_ERROR',
+      text: `${w.fieldSeason.field.name}, ${w.workType.name}${when ? ` (${fmtDate(when)})` : ''}: ${m.productName ? `${m.productName} — ` : ''}${m.message}${errs.length > 1 ? ` (+${errs.length - 1})` : ''}`,
+      link: { kind: 'work', workId, year: w.fieldSeason.year }
+    });
   };
   for (const e of entries) push(e.fieldWork, e.fieldWork.id, res.entries[e.id], e.date.toISOString().slice(0, 10));
   for (const w of plans) push(w, w.id, res.works[w.id], null);
@@ -63,21 +65,35 @@ async function pppRows(today: string): Promise<WarningRow[]> {
 }
 
 async function stockRows(): Promise<WarningRow[]> {
-  const rows = await prisma.articleStock.findMany({ where: { qty: { lt: 0 } }, select: { qty: true, warehouseId: true, warehouse: { select: { name: true } }, article: { select: { name: true, unit: true } } }, orderBy: { qty: 'asc' }, take: 50 });
-  return rows.map((r) => ({
-    severity: 'error' as const, code: 'STOCK_NEGATIVE' as const,
-    text: `${r.article.name}: laojääk ${fmtNum(r.qty)} ${r.article.unit} (${r.warehouse.name})`,
-    link: { kind: 'stock', warehouseId: r.warehouseId } as SummaryLink
-  }));
+  const rows = await prisma.articleStock.findMany({ where: { qty: { lt: 0 } }, select: { qty: true, articleId: true, warehouseId: true, warehouse: { select: { name: true } }, article: { select: { name: true, unit: true } } }, orderBy: { qty: 'asc' }, take: 200 });
+  // Üks rida artikli kohta: ladude miinused kokku, lingi ladu = suurima miinusega ladu
+  const byArticle = new Map<string, typeof rows>();
+  for (const r of rows) byArticle.set(r.articleId, [...(byArticle.get(r.articleId) ?? []), r]);
+  return [...byArticle.values()].map((rs) => {
+    const total = rs.reduce((sum, r) => sum + r.qty, 0);
+    const where = rs.length === 1 ? rs[0].warehouse.name : `${rs.length} ladu: ${rs.map((r) => r.warehouse.name).join(', ')}`;
+    return {
+      severity: 'error' as const, code: 'STOCK_NEGATIVE' as const,
+      text: `${rs[0].article.name}: laojääk ${fmtNum(total)} ${rs[0].article.unit} (${where})`,
+      link: { kind: 'stock', warehouseId: rs[0].warehouseId } as SummaryLink
+    };
+  });
 }
 
 async function priaRows(today: string, deps: WarningDeps): Promise<WarningRow[]> {
   if (!(await deps.priaEnabled())) return [];
   const year = Number(today.slice(0, 4));
-  const rows = await deps.priaRows(year);
+  // jooksev + eelmine aasta (jaanuaris jäävad detsembri saatmata kanded muidu märkamata)
+  const seenKeys = new Set<string>();
+  const rows = [...(await deps.priaRows(year)), ...(await deps.priaRows(year - 1))].filter((r) => {
+    const k = r.entryId ?? r.key ?? `${r.fieldWorkId}|${r.date}|${r.workName}`;
+    if (seenKeys.has(k)) return false;
+    seenKeys.add(k);
+    return true;
+  });
   const out: WarningRow[] = [];
   for (const r of rows) {
-    const link: SummaryLink | null = r.fieldWorkId ? { kind: 'work', workId: r.fieldWorkId, year } : null;
+    const link: SummaryLink | null = r.fieldWorkId ? { kind: 'work', workId: r.fieldWorkId, year: Number(r.date?.slice(0, 4)) || year } : null;
     const what = `${r.fieldName}, ${r.workName} (${fmtDate(r.date)})`;
     if (r.status === 'ERROR') out.push({ severity: 'error', code: 'PRIA_ERROR', text: `PRIA: ${what} — ${r.errors?.[0] || 'saatmine ebaõnnestus'}`, link });
     else if ((r.status === 'READY' || r.status === 'CHANGED') && r.date && daysBetween(r.date, today) >= UNSENT_AFTER_DAYS) out.push({ severity: 'warning', code: 'PRIA_UNSENT', text: `PRIA-sse saatmata: ${what}`, link });

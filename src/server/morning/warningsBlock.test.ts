@@ -63,11 +63,17 @@ describe('buildWarningsBlock (live-andmebaas)', () => {
     expect(unsent[0].text).toContain('Külv');
     expect(unsent[0].severity).toBe('warning');
   });
-  it('register vananenud: ainult kui seotud artikleid on; 8 päeva vana sünkroon → kollane', async () => {
+  it('register vananenud: ainult kui seotud artikleid on; vana sünkroon → kollane', async () => {
     const stale: WarningDeps = { ...off, registryAsOf: async () => new Date('2026-05-01T00:00:00Z') };
     const b = await run('2026-06-11', stale);
     expect(b.rows.some((x) => x.code === 'REGISTRY_STALE')).toBe(true);
-    const fresh: WarningDeps = { ...off, registryAsOf: async () => new Date('2026-06-10T00:00:00Z') };
+    const fresh: WarningDeps = { ...off, registryAsOf: async () => new Date('2026-06-02T00:00:00Z') };
     expect((await run('2026-06-11', fresh)).rows.some((x) => x.code === 'REGISTRY_STALE')).toBe(false);
+  });
+  it('mitu viga ühel kandel → üks rida', async () => {
+    const b = await run('2026-06-22');
+    const rows = b.rows.filter((x) => x.code === 'PPP_ERROR' && x.link?.kind === 'work' && x.link.workId === s.w2);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].text).toMatch(/\(\+\d+\)/);
   });
 });
