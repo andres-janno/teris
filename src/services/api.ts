@@ -18,7 +18,7 @@ import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntr
 import type { ApiKeyRow, CreatedApiKey } from '../types/apiKey';
 import type { HarvestLotSummary, HarvestLotDetail, HarvestLotInput, HarvestLotWeighing, HarvestLotCost } from '../types/harvestLot';
 import type { WeatherCredentialStatus, WeatherPointRef, WeatherPointInfo, WeatherYears, WeatherMap, WeatherPeriod, WeatherMonth, WeatherCumulative, WeatherSeasonReport, WeatherSeasonHistoryRow } from '../types/weather';
-import type { MorningSummary, SprayRules } from '../types/morning';
+import type { MorningSettings, MorningSettingsUpdate, MorningSummary, SprayRules } from '../types/morning';
 import type { PppCheckRequest, PppCheckResult, PppBatchChecks, PppProductUsesDto, PppCropLabelsDto } from '../types/ppp';
 import type { Warehouse, StockDocument, StockDocumentInput, StockDocumentFilter, ArticleMovements, StockLevel, InventoryPreviewRow } from '../types/stock';
 
@@ -824,6 +824,15 @@ export const api = {
 
   async getMorningSummary(): Promise<MorningSummary> {
     return jsonOrThrow(await apiFetch('/api/morning-summary'), 'Hommikuse kokkuvõtte laadimine ebaõnnestus');
+  },
+  async getMorningSettings(): Promise<MorningSettings> {
+    return jsonOrThrow(await apiFetch('/api/morning-summary/settings'), 'Hommikuse kokkuvõtte seadete laadimine ebaõnnestus');
+  },
+  async saveMorningSettings(s: MorningSettingsUpdate): Promise<MorningSettings> {
+    return jsonOrThrow(await apiFetch('/api/morning-summary/settings', jsonInit('PUT', s)), 'Hommikuse kokkuvõtte seadete salvestamine ebaõnnestus');
+  },
+  async sendMorningTestMail(): Promise<{ to: string }> {
+    return jsonOrThrow(await apiFetch('/api/morning-summary/test-mail', { method: 'POST' }), 'Proovikirja saatmine ebaõnnestus');
   },
   async getSprayRules(): Promise<{ rules: SprayRules; isDefault: boolean }> {
     return jsonOrThrow(await apiFetch('/api/morning-summary/spray-rules'), 'Pritsimisreeglite laadimine ebaõnnestus');

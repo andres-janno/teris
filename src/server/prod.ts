@@ -17,6 +17,7 @@ import { startRestrictionsScheduler } from './restrictions/runner';
 import { startPriaRegistryScheduler } from './pria/registries';
 import { startReleaseNoteMailScheduler } from './releaseNoteMailer';
 import { startAttachmentCleanupScheduler } from './attachmentCleanup';
+import { startMorningSummaryScheduler } from './morning/schedule';
 
 const PORT = Number(process.env.PORT ?? 8820);
 const HOST = '127.0.0.1';
@@ -80,4 +81,5 @@ server.listen(PORT, HOST, () => {
   startPriaRegistryScheduler();
   startReleaseNoteMailScheduler();
   startAttachmentCleanupScheduler();
+  startMorningSummaryScheduler(); // käivitab ka prognoosi öise laadija (startForecastScheduler), mujal seda ei kutsuta
 });

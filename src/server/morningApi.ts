@@ -7,6 +7,8 @@ import { sendMail } from './mail.ts';
 import { buildMorningMail } from './morning/morningMail.ts';
 import { unsubscribeUrl } from './morning/unsubscribeToken.ts';
 import { buildMorningSummary } from './morning/summary.ts';
+import { SUMMARY_TIME_OPTIONS, type MorningSettings, type SummaryTime } from '../types/morning.ts';
+import { sentOnAfterChange } from './morning/schedule.ts';
 import { loadSprayRules, parseSprayRules, saveSprayRules, resetSprayRules, isDefaultSprayRules } from './morning/sprayRules.ts';
 
 const BASE = '/api/morning-summary';
@@ -40,6 +42,32 @@ export async function handleMorning(req: IncomingMessage, res: ServerResponse, p
         throw e;
       }
       json(res, { ok: true, to: me.email });
+      return true;
+    }
+    // Kasutaja enda seaded; kiri läheb alati kasutaja e-postile (seda siin ei muudeta), lüliti = morningSummaryEmail
+    if (pathname === `${BASE}/settings` && (method === 'GET' || method === 'PUT')) {
+      if (user.supportView || user.id.startsWith('support:')) { json(res, { error: 'Tugivaates ei saa seadeid muuta' }, 403); return true; }
+      const toSettings = (u: { email: string | null; morningSummaryEmail: boolean; morningSummaryTime: string; morningSummaryWeekdaysOnly: boolean }): MorningSettings =>
+        ({ email: u.email, enabled: u.morningSummaryEmail, time: u.morningSummaryTime as SummaryTime, weekdaysOnly: u.morningSummaryWeekdaysOnly });
+      const cur = await authDb().user.findUnique({ where: { id: user.id }, select: { email: true, morningSummaryEmail: true, morningSummaryTime: true, morningSummaryWeekdaysOnly: true, morningSummarySentOn: true } });
+      if (!cur) { json(res, { error: 'Kasutajat ei leitud' }, 404); return true; }
+      if (method === 'GET') { json(res, toSettings(cur)); return true; }
+      let body: unknown;
+      try { body = await parseBody(req, 10_000); } catch { json(res, { error: 'Päringu sisu on vigane' }, 400); return true; }
+      const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+      if (typeof b.enabled !== 'boolean' || typeof b.weekdaysOnly !== 'boolean') { json(res, { error: 'Vigased seaded' }, 400); return true; }
+      if (typeof b.time !== 'string' || !(SUMMARY_TIME_OPTIONS as readonly string[]).includes(b.time)) { json(res, { error: 'Vigane saatmise aeg' }, 400); return true; }
+      if (b.enabled && !cur.email) { json(res, { error: 'Lisa kasutajale e-posti aadress' }, 400); return true; }
+      // Päeva märget arvutatakse ainult lüliti või kellaaja muutmisel; täna juba saadetud jääb täna
+      const changed = cur.morningSummaryEmail !== b.enabled || cur.morningSummaryTime !== b.time;
+      const curSentOn = cur.morningSummarySentOn ? cur.morningSummarySentOn.toISOString().slice(0, 10) : null;
+      const sentOn = changed ? sentOnAfterChange(new Date(), b.enabled, b.time, curSentOn) : curSentOn;
+      const saved = await authDb().user.update({
+        where: { id: user.id },
+        data: { morningSummaryEmail: b.enabled, morningSummaryTime: b.time, morningSummaryWeekdaysOnly: b.weekdaysOnly, morningSummarySentOn: sentOn ? new Date(`${sentOn}T00:00:00Z`) : null },
+        select: { email: true, morningSummaryEmail: true, morningSummaryTime: true, morningSummaryWeekdaysOnly: true }
+      });
+      json(res, toSettings(saved));
       return true;
     }
     if (pathname === `${BASE}/spray-rules`) {

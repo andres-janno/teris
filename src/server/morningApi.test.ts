@@ -7,6 +7,7 @@ import { runAsTenant, authDb } from './db';
 import { sendMail } from './mail';
 import { handleMorning } from './morningApi';
 import { DEFAULT_SPRAY_RULES } from '../types/morning';
+import { tallinnToday } from './license';
 
 // Päris kirju ei saadeta kunagi: sendMail on asendatud (vaikimisi ei tee midagi) ja MAIL_DISABLED=1 on ka seatud.
 vi.mock('./mail', async (orig) => ({ ...(await orig<typeof import('./mail')>()), sendMail: vi.fn(async () => {}) }));
@@ -43,6 +44,70 @@ describe('morningApi', () => {
     expect((await call(t, 'DELETE', '/api/morning-summary/spray-rules', undefined, 'user')).status).toBe(403);
     expect((await call(t, 'DELETE', '/api/morning-summary/spray-rules')).status).toBe(200);
     expect((await call(t, 'GET', '/api/morning-summary/spray-rules')).json.isDefault).toBe(true);
+  });
+
+  describe('seaded /api/morning-summary/settings', () => {
+    const PATH = '/api/morning-summary/settings';
+    const as = () => ({ id: t.plainUserId, username: t.plainUserId });
+    const put = (b: unknown) => call(t, 'PUT', PATH, b, 'user', as());
+    const get = () => call(t, 'GET', PATH, undefined, 'user', as());
+    const row = () => authDb().user.findUniqueOrThrow({ where: { id: t.plainUserId } });
+    const email = `seaded-${process.pid}@example.test`;
+    beforeAll(async () => { await authDb().user.update({ where: { id: t.plainUserId }, data: { email: null, morningSummaryEmail: false, morningSummaryTime: '06:00', morningSummaryWeekdaysOnly: true, morningSummarySentOn: null } }); });
+
+    it('GET: vaikeväärtused ilma aadressita', async () => {
+      expect((await get()).json).toEqual({ email: null, enabled: false, time: '06:00', weekdaysOnly: true });
+    });
+    it('PUT enabled ilma aadressita → 400; tugikasutaja → 403', async () => {
+      const r = await put({ enabled: true, time: '07:30', weekdaysOnly: false });
+      expect(r.status).toBe(400);
+      expect(r.json.error).toBe('Lisa kasutajale e-posti aadress');
+      expect((await row()).morningSummaryEmail).toBe(false);
+      expect((await call(t, 'GET', PATH, undefined, 'user', { id: `support:${t.plainUserId}`, supportView: true })).status).toBe(403);
+      expect((await call(t, 'PUT', PATH, { enabled: false, time: '06:00', weekdaysOnly: true }, 'user', { id: 'support:1' })).status).toBe(403);
+    });
+    it('PUT vigased väljad → 400', async () => {
+      const bad = async (b: unknown, msg: string) => { const r = await put(b); expect(r.status).toBe(400); expect(r.json.error).toBe(msg); };
+      await bad({ enabled: false, time: '04:00', weekdaysOnly: true }, 'Vigane saatmise aeg');
+      await bad({ enabled: false, time: '06:15', weekdaysOnly: true }, 'Vigane saatmise aeg');
+      await bad({ enabled: false, time: 600, weekdaysOnly: true }, 'Vigane saatmise aeg');
+      expect((await put({ enabled: 'yes', time: '06:00', weekdaysOnly: true })).status).toBe(400);
+      expect((await put({ enabled: false, time: '06:00', weekdaysOnly: 1 })).status).toBe(400);
+      expect((await put({ time: '06:00', weekdaysOnly: true })).status).toBe(400);
+      expect((await put(null)).status).toBe(400);
+    });
+    it('PUT sisse: salvestab, aadressi ei muuda; GET annab samad väärtused', async () => {
+      await authDb().user.update({ where: { id: t.plainUserId }, data: { email } });
+      const r = await put({ enabled: true, time: '07:30', weekdaysOnly: false, email: 'teine@example.test' });
+      expect(r.status).toBe(200);
+      expect(r.json).toEqual({ email, enabled: true, time: '07:30', weekdaysOnly: false });
+      expect((await get()).json).toEqual({ email, enabled: true, time: '07:30', weekdaysOnly: false });
+      expect((await row()).email).toBe(email);
+    });
+    it('väljalülitamine jätab kellaaja ja „ainult tööpäevadel“ alles', async () => {
+      const r = await put({ enabled: false, time: '07:30', weekdaysOnly: false });
+      expect(r.json).toEqual({ email, enabled: false, time: '07:30', weekdaysOnly: false });
+      const u = await row();
+      expect(u.morningSummaryEmail).toBe(false);
+      expect(u.morningSummaryTime).toBe('07:30');
+      expect(u.morningSummaryWeekdaysOnly).toBe(false);
+    });
+    it('täna juba saadetud: hilisem kellaaeg ja välja-sisse lülitamine jätavad sentOn-i tänaseks', async () => {
+      const today = tallinnToday(new Date());
+      await authDb().user.update({ where: { id: t.plainUserId }, data: { morningSummarySentOn: new Date(`${today}T00:00:00Z`) } });
+      const same = async () => (await row()).morningSummarySentOn?.toISOString().slice(0, 10);
+      await put({ enabled: true, time: '09:00', weekdaysOnly: true });
+      expect(await same()).toBe(today);
+      await put({ enabled: false, time: '09:00', weekdaysOnly: true });
+      expect(await same()).toBe(today);
+      await put({ enabled: true, time: '09:00', weekdaysOnly: true });
+      expect(await same()).toBe(today);
+    });
+    it('varasem sentOn väljalülitamisel tühjendatakse', async () => {
+      await authDb().user.update({ where: { id: t.plainUserId }, data: { morningSummarySentOn: new Date('2020-01-01T00:00:00Z') } });
+      await put({ enabled: false, time: '09:00', weekdaysOnly: true });
+      expect((await row()).morningSummarySentOn).toBeNull();
+    });
   });
 
   describe('POST test-mail', () => {
