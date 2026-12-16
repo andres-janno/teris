@@ -134,20 +134,20 @@ export const Header: React.FC<HeaderProps> = ({
         <TerisLogo variant="responsive" />
       </a>
 
-      {/* „Täna“ on logo kõrval, peamenüü ees (kasutaja otsus 2026-12-16); telefonil ainult ikoon */}
+      {/* „Täna“ on logo kõrval, peamenüü ees; valimata nagu menüükirje, valituna oma värviga (kasutaja otsus 2026-12-16); telefonil ainult ikoon */}
       {currentUser && onOpenSummary && (
-        <Button
-          variant="ghost"
-          className="ml-2 shrink-0 gap-1.5 px-3 bg-ripe text-white enabled:hover:bg-ripe enabled:hover:text-white enabled:hover:brightness-95 aria-pressed:bg-ripe aria-pressed:text-white aria-pressed:ring-3 aria-pressed:ring-ripe/35"
-          title="Hommikune kokkuvõte"
-          aria-label="Täna: hommikune kokkuvõte"
-          aria-pressed={summaryOpen}
-          aria-current={summaryOpen ? 'page' : undefined}
-          onClick={onOpenSummary}
-        >
-          <Sun size={15} />
-          <span className="max-[561px]:hidden">Täna</span>
-        </Button>
+        <NavSwitch className="ml-2" aria-label="Hommikune kokkuvõte">
+          <NavSwitchItem
+            current={summaryOpen}
+            className="aria-[current=page]:bg-ripe"
+            title="Hommikune kokkuvõte"
+            aria-label="Täna: hommikune kokkuvõte"
+            onClick={onOpenSummary}
+          >
+            <Sun size={15} />
+            <span className="max-[561px]:hidden">Täna</span>
+          </NavSwitchItem>
+        </NavSwitch>
       )}
 
       {/* Menüü on logo ja paremal olevate nuppude vahelise ruumi keskel; kitsal ekraanil (≤ 1100px) hamburgeri rippmenüü */}
