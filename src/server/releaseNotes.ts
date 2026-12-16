@@ -582,8 +582,9 @@ export async function handleReleaseNotesApi(
 // AVALIK LOOBUMISLINK (/api/release-notes/unsubscribe?token=...)
 // ============================================================================
 
-function htmlPage(title: string, body: string): string {
-  return `<!DOCTYPE html><html lang="et"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} — TERIS</title></head><body style="margin:0;padding:40px 16px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;"><div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:28px;"><h1 style="margin:0 0 12px;font-size:20px;">${escapeHtml(title)}</h1><p style="margin:0 0 20px;line-height:1.6;color:#334155;">${escapeHtml(body)}</p><a href="${escapeHtml(APP_BASE_URL)}" style="display:inline-block;background:#15803d;color:#fff;text-decoration:none;font-weight:600;padding:9px 16px;border-radius:8px;font-size:14px;">Tagasi TERISesse</a></div></body></html>`;
+/** `trustedHtml` lisatakse teksti järele escape-ita (ainult serveri enda märgistus, nt vorm). */
+export function htmlPage(title: string, body: string, trustedHtml = ''): string {
+  return `<!DOCTYPE html><html lang="et"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} — TERIS</title></head><body style="margin:0;padding:40px 16px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;"><div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:28px;"><h1 style="margin:0 0 12px;font-size:20px;">${escapeHtml(title)}</h1><p style="margin:0 0 20px;line-height:1.6;color:#334155;">${escapeHtml(body)}</p>${trustedHtml}<a href="${escapeHtml(APP_BASE_URL)}" style="display:inline-block;background:#15803d;color:#fff;text-decoration:none;font-weight:600;padding:9px 16px;border-radius:8px;font-size:14px;">Tagasi TERISesse</a></div></body></html>`;
 }
 
 export async function handleReleaseNoteUnsubscribe(

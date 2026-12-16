@@ -20,6 +20,7 @@ import { handleWeather } from './weather/weatherApi.ts';
 import { handleRestrictions, seasonRestrictionsSummary, RESTRICTIONS_SELECT } from './restrictions/restrictionsApi.ts';
 import { handlePpp } from './ppp/pppApi.ts';
 import { handleMorning } from './morningApi.ts';
+import { handleMorningUnsubscribe } from './morning/unsubscribeToken.ts';
 import { handleAttachments } from './attachmentsApi.ts';
 import { handlePriaApi } from './pria/priaApi.ts';
 import { resourceCostIn, resourceCostOut } from './entryArticles.ts';
@@ -471,6 +472,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
     if (pathname.startsWith('/api/platform/')) return json(res, { error: 'Not found' }, 404);
     if (await handleLandingApi(req, res, pathname, method, options.allowedOrigins)) return;
     if (await handleReleaseNoteUnsubscribe(res, pathname, method, url)) return;
+    if (await handleMorningUnsubscribe(req, res, url)) return;
     if (await authGate(req, res, pathname, method, options)) return;
     const sessionUser = sessionUserOf(req);
     setRequestUser(sessionUser ? { username: sessionUser.username, tenantId: sessionUser.tenantId } : null);

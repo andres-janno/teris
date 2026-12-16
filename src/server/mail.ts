@@ -188,6 +188,38 @@ export function buildReleaseNoteMail(o: {
   ].join('\n');
 }
 
+/** Valmis HTML + tekst kiri (multipart/alternative, base64); päised ja reavahetused nagu buildReleaseNoteMail-il. */
+export function buildHtmlTextMail(o: { to: string; subject: string; html: string; text: string; extraHeaders?: Record<string, string> }): string {
+  const boundary = `teris_${randomBytes(12).toString('hex')}`;
+  const headers = [
+    `From: TERIS <${assertHeaderSafe(MAIL_FROM)}>`,
+    `To: ${assertHeaderSafe(o.to)}`,
+    `Subject: ${encodeHeader(assertHeaderSafe(o.subject))}`,
+    `Date: ${new Date().toUTCString()}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    ...Object.entries(o.extraHeaders ?? {}).map(([k, v]) => `${assertHeaderSafe(k)}: ${assertHeaderSafe(v)}`)
+  ];
+  return [
+    headers.join('\n'),
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodeBase64Mime(o.text),
+    '',
+    `--${boundary}`,
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodeBase64Mime(o.html),
+    '',
+    `--${boundary}--`,
+    ''
+  ].join('\n');
+}
+
 const SENDMAIL_TIMEOUT_MS = 15_000;
 
 // Saaja antakse argumendina (mitte -t + To: päisest), et päisesse sattunud
