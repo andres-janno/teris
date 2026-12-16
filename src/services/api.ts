@@ -823,7 +823,7 @@ export const api = {
   },
 
   async getMorningSummary(): Promise<MorningSummary> {
-    return jsonOrThrow(await apiFetch('/api/morning-summary'), 'Hommikuse kokkuvõtte laadimine ebaõnnestus');
+    return jsonOrThrow(await apiFetch('/api/morning-summary'), 'Päeva kokkuvõtte laadimine ebaõnnestus');
   },
   async getMorningSettings(): Promise<MorningSettings> {
     return jsonOrThrow(await apiFetch('/api/morning-summary/settings'), 'Hommikuse kokkuvõtte seadete laadimine ebaõnnestus');

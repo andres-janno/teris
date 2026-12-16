@@ -1,4 +1,4 @@
-// src/components/MorningSummaryView.tsx — „Hommikune kokkuvõte“: hoiatused, ilm ja pritsimisaknad, tänased/hilinenud tööd, eile tehtud.
+// src/components/MorningSummaryView.tsx — „Päeva kokkuvõte“: hoiatused, ilm ja pritsimisaknad, tänased/hilinenud tööd, eile tehtud.
 // Avaneb päise nupust „Täna“ ja e-kirja lingist `/#summary`; kokkuvõte koostatakse serveris iga kord värskelt.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Sun, TriangleAlert } from 'lucide-react';
@@ -124,7 +124,7 @@ export function MorningSummaryView({ onNavigate, refreshKey = 0 }: { onNavigate:
     setError(null);
     api.getMorningSummary()
       .then((r) => { if (guard.isCurrent(id)) setData(r); })
-      .catch((e: Error) => { if (guard.isCurrent(id)) setError(e.message || 'Hommikuse kokkuvõtte laadimine ebaõnnestus'); })
+      .catch((e: Error) => { if (guard.isCurrent(id)) setError(e.message || 'Päeva kokkuvõtte laadimine ebaõnnestus'); })
       .finally(() => { if (guard.isCurrent(id)) setLoading(false); });
   }, []);
   useEffect(() => {
@@ -137,7 +137,7 @@ export function MorningSummaryView({ onNavigate, refreshKey = 0 }: { onNavigate:
       <main className={boardMainClass}>
         <PageHeader
           icon={<Sun />}
-          title="Hommikune kokkuvõte"
+          title="Päeva kokkuvõte"
           helpKey="summary.overview"
           subtitle={data ? (
             <>

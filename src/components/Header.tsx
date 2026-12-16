@@ -136,12 +136,12 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* „Täna“ on logo kõrval, peamenüü ees; raamita, et nupp oleks menüükirjega sama suur; valituna oma värviga (kasutaja otsus 2026-12-16); telefonil ainult ikoon */}
       {currentUser && onOpenSummary && (
-        <NavSwitch className="ml-2 border-transparent bg-transparent" aria-label="Hommikune kokkuvõte">
+        <NavSwitch className="ml-2 border-transparent bg-transparent" aria-label="Päeva kokkuvõte">
           <NavSwitchItem
             current={summaryOpen}
             className="aria-[current=page]:bg-ripe"
-            title="Hommikune kokkuvõte"
-            aria-label="Täna: hommikune kokkuvõte"
+            title="Päeva kokkuvõte"
+            aria-label="Täna: päeva kokkuvõte"
             onClick={onOpenSummary}
           >
             <Sun size={15} />

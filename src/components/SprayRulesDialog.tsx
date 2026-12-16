@@ -1,5 +1,5 @@
 // src/components/SprayRulesDialog.tsx — „Pritsimise ilmatingimused“ (ainult administraator): piirid, mille järgi
-// hommikuses kokkuvõttes pritsimisaknad arvutatakse. Reeglid kehtivad kogu ettevõttele.
+// päeva kokkuvõttes pritsimisaknad arvutatakse. Reeglid kehtivad kogu ettevõttele.
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, CloudSun, RotateCcw } from 'lucide-react';
 import { api } from '../services/api';
@@ -111,7 +111,7 @@ export const SprayRulesDialog: React.FC<SprayRulesDialogProps> = ({ open, onClos
         <DialogHeader
           icon={<CloudSun size={22} />}
           title="Pritsimise ilmatingimused"
-          description="Nende piiride järgi arvutatakse hommikuses kokkuvõttes pritsimisaknad. Piiril olev väärtus sobib."
+          description="Nende piiride järgi arvutatakse päeva kokkuvõttes pritsimisaknad. Piiril olev väärtus sobib."
         />
         <DialogForm onSubmit={save}>
           <DialogBody>
