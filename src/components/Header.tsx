@@ -11,10 +11,12 @@ import {
   Package,
   Repeat,
   CloudSun,
+  Sun,
   Menu,
   X
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { headerNarrowHiddenClass, headerTriggerClass } from './ui/variants';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, NavSwitch, NavSwitchItem, cn } from './ui';
 import { TerisLogo } from './TerisLogo';
 import { UserMenu } from './UserMenu';
@@ -26,8 +28,9 @@ import type { RelatedParty } from '../types/party';
 import type { AuthUser } from '../types/auth';
 
 export const MAIN_VIEWS = ['map', 'seasons', 'fields', 'crops', 'rotation', 'works', 'fleet', 'infrastructure', 'parties', 'stock', 'weather'] as const;
-// `guide` (Juhend) pole peamenüü kirje ega salvestu localStorage'isse: avaneb URL-i hash'iga (src/help/guideRoute.ts)
-export type MainView = typeof MAIN_VIEWS[number] | 'guide';
+// `guide` (Juhend) ja `summary` (Täna) pole peamenüü kirjed ega salvestu localStorage'isse: avanevad URL-i hash'iga
+// (src/help/guideRoute.ts, src/help/summaryRoute.ts)
+export type MainView = typeof MAIN_VIEWS[number] | 'guide' | 'summary';
 
 // Peamenüü kirjed järjekorras; Ilm näidatakse ainult siis, kui `showWeather`.
 const NAV_ITEMS: { view: MainView; label: string; Icon: LucideIcon }[] = [
@@ -79,6 +82,8 @@ interface HeaderProps {
   showWeather?: boolean;
   onOpenGuide?: () => void;
   guideOpen?: boolean;
+  onOpenSummary?: () => void;
+  summaryOpen?: boolean;
   onOpenReleaseNotes?: () => void;
   hasUnreadReleaseNotes?: boolean;
   masterFields?: MasterField[]; // kiirpildistamise põllu tuvastuseks
@@ -103,6 +108,8 @@ export const Header: React.FC<HeaderProps> = ({
   showWeather = false,
   onOpenGuide,
   guideOpen = false,
+  onOpenSummary,
+  summaryOpen = false,
   onOpenReleaseNotes,
   hasUnreadReleaseNotes = false,
   masterFields = []
@@ -153,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({
                     title="Peamenüü"
                   >
                     {mobileMenuOpen ? <X size={16} className="shrink-0" /> : <Menu size={16} className="shrink-0" />}
-                    <span className="truncate">{activeNavItem?.label ?? (mainView === 'guide' ? 'Juhend' : 'Menüü')}</span>
+                    <span className="truncate">{activeNavItem?.label ?? (mainView === 'guide' ? 'Juhend' : mainView === 'summary' ? 'Täna' : 'Menüü')}</span>
                   </Button>
                 </DropdownMenuTrigger>
 
@@ -185,6 +192,21 @@ export const Header: React.FC<HeaderProps> = ({
         {currentUser && <QuickPhotoButton fields={masterFields} />}
         {onOperatorFilterChange && (
           <OperatorSelector parties={parties} selected={operatorFilter} onChange={onOperatorFilterChange} />
+        )}
+
+        {currentUser && onOpenSummary && (
+          <Button
+            variant="ghost"
+            className={headerTriggerClass}
+            title="Hommikune kokkuvõte"
+            aria-label="Täna: hommikune kokkuvõte"
+            aria-pressed={summaryOpen}
+            aria-current={summaryOpen ? 'page' : undefined}
+            onClick={onOpenSummary}
+          >
+            <Sun size={14} />
+            <span className={headerNarrowHiddenClass}>Täna</span>
+          </Button>
         )}
 
         {currentUser && (

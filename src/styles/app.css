@@ -27,6 +27,8 @@
    Tehnika ja sõitude failid on 4c-s üle viidud. Kaardi paneelide failid on 4d-s üle viidud. Dialoogide failid on 4e-s üle viidud. Päis, menüüd, ribad, rakenduse kest, väikesed vaated ja teenusepakkuja admin (src/admin, kataloogina) on 4f-s üle viidud. 4g: põhireeglid → base.css, teemamuutujad → themes.css, `index.css`/`admin.css` kustutatud.
    Valvur: `npm run ui-audit` rida „Tailwindi klasse ilma @source-ita“. */
 @source '../components/ui';
+@source '../components/MorningSummaryView.tsx';
+@source '../components/morning';
 @source '../components/FinanceModal.tsx';
 @source '../components/LoginPage.tsx';
 @source '../components/SetPasswordPage.tsx';

@@ -34,6 +34,9 @@ import { enrichVehicles } from './services/fleet';
 import { hasModule } from './services/license';
 import { useGuideRoute, openGuide, closeGuide } from './help/guideRoute';
 import { parseGuideRef } from './help/guideLink';
+import { useSummaryRoute, openSummary, closeSummary, isSummaryHash } from './help/summaryRoute';
+import { linkTarget } from './components/morning/morningFormat';
+import type { SummaryLink } from './types/morning';
 import { TelemetrySimulator, buildCompletedPass } from './services/telemetrySimulator';
 import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
@@ -94,6 +97,7 @@ const RelatedPartiesModal = lazy(() => import('./components/RelatedPartiesModal'
 const WorkRegisterModal = lazy(() => import('./components/WorkRegisterModal').then((m) => ({ default: m.WorkRegisterModal })));
 const WeatherView = lazy(() => import('./components/WeatherView').then((m) => ({ default: m.WeatherView })));
 const ArticlesView = lazy(() => import('./components/ArticlesView').then((m) => ({ default: m.ArticlesView })));
+const MorningSummaryView = lazy(() => import('./components/MorningSummaryView').then((m) => ({ default: m.MorningSummaryView })));
 const GuideView = lazy(() => import('./components/GuideView').then((m) => ({ default: m.GuideView })));
 const FieldWorkDialog = lazy(() => import('./components/FieldWorkDialog').then((m) => ({ default: m.FieldWorkDialog })));
 const FieldWorksBoard = lazy(() => import('./components/FieldWorksBoard').then((m) => ({ default: m.FieldWorksBoard })));
@@ -592,28 +596,31 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       return 'map';
     }
   };
-  // Juhend avaneb URL-i hash'iga (#guide.fields#import); `guide` ei salvestu localStorage'isse, sulgemisel tagasi eelmisesse vaatesse
+  // Juhend (#guide.fields#import) ja hommikune kokkuvõte (#summary, e-kirja link) avanevad URL-i hash'iga; need ei salvestu
+  // localStorage'isse, sulgemisel (hash kaob, tagasi-nupp) minnakse tagasi eelmisesse vaatesse. Hash kehtib ka esmasel laadimisel.
   const guideRoute = useGuideRoute();
+  const summaryRoute = useSummaryRoute();
   const [initialView] = useState<MainView>(readSavedView);
   const viewBeforeGuideRef = useRef<MainView>(initialView);
-  const [mainView, setMainView] = useState<MainView>(() => (parseGuideRef(window.location.hash) ? 'guide' : initialView));
+  const [mainView, setMainView] = useState<MainView>(() => (parseGuideRef(window.location.hash) ? 'guide' : isSummaryHash(window.location.hash) ? 'summary' : initialView));
   useEffect(() => {
-    if (guideRoute) {
-      setMainView((v) => {
-        if (v !== 'guide') viewBeforeGuideRef.current = v;
-        return 'guide';
-      });
-    } else {
-      setMainView((v) => (v === 'guide' ? viewBeforeGuideRef.current : v));
-    }
-  }, [guideRoute]);
+    const overlay: MainView | null = guideRoute ? 'guide' : summaryRoute ? 'summary' : null;
+    setMainView((v) => {
+      if (overlay) {
+        if (v !== 'guide' && v !== 'summary') viewBeforeGuideRef.current = v;
+        return overlay;
+      }
+      return v === 'guide' || v === 'summary' ? viewBeforeGuideRef.current : v;
+    });
+  }, [guideRoute, summaryRoute]);
   const guideHasModule = React.useCallback((m: Parameters<typeof hasModule>[1]) => hasModule(user, m), [user]);
   const changeMainView = (view: MainView) => {
     if (guideRoute) closeGuide(); // peamenüü valik sulgeb juhendi
+    if (summaryRoute) closeSummary(); // ... ja hommikuse kokkuvõtte
     setMainView(view);
     if (view !== 'works') setWorksSearch(null); // ootel otsing ei kehti pärast vaate vahetust
     try {
-      localStorage.setItem(mainViewKey, view);
+      if (view !== 'guide' && view !== 'summary') localStorage.setItem(mainViewKey, view);
     } catch {
       // brauseri salvestus pole saadaval — valik kehtib ainult selle seansi ajal
     }
@@ -636,6 +643,14 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   const [worksSearch, setWorksSearch] = useState<string | null>(null);
   const clearWorksSearch = React.useCallback(() => setWorksSearch(null), []);
   const openFieldWork = (fieldWorkId: string, year: number) => setWorkDialog({ id: fieldWorkId, year });
+  // Kokkuvõtte rea klõps: töö ja põllu aken avanevad kokkuvõtte peal, tehnika ja ladu vahetavad vaadet
+  const openSummaryLink = (link: SummaryLink) => {
+    const t = linkTarget(link);
+    if (t.kind === 'work') openFieldWork(t.workId, t.year);
+    else if (t.kind === 'field') setEditFieldId(t.fieldId);
+    else if (t.kind === 'view') changeMainView(t.view);
+    else openWarehouse(t.warehouseId);
+  };
 
   const handleSaveCrop = (cropToSave: Crop) => {
     setCrops((prev) => {
@@ -1865,6 +1880,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
         showWeather={hasModule(user, 'WEATHER')}
         onOpenGuide={() => openGuide()}
         guideOpen={mainView === 'guide'}
+        onOpenSummary={openSummary}
+        summaryOpen={mainView === 'summary'}
         onOpenReleaseNotes={handleOpenReleaseNotes}
         hasUnreadReleaseNotes={releaseNotesData.hasUnread}
       />
@@ -2059,6 +2076,12 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             initialWarehouseId={articlesWarehouseId}
             onInitialWarehouseConsumed={clearArticlesWarehouse}
           />
+        </Suspense>
+      )}
+
+      {mainView === 'summary' && (
+        <Suspense fallback={null}>
+          <MorningSummaryView onNavigate={openSummaryLink} />
         </Suspense>
       )}
 
