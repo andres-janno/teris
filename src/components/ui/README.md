@@ -178,7 +178,7 @@ CSS-i jäävad (põhjused kommentaarides): `.year-col(.selected) .year-col-label
 | `belowHeaderHeightClass` | akna kõrgus miinus päis (64px = Header `h-16`); `boardViewClass` ja kaardi konteiner | `h-[calc(100vh-64px)]` |
 | `headerTriggerClass`, `headerNarrowHiddenClass`, `headerChevronClass` | päise menüünupud (operaator, kasutaja), kitsal ekraanil ainult ikoon | (4f uus) |
 | `dialogHeaderControlsClass`, `dialogActionsBarClass` | dialoogi päise juhtnupud ja tegevusriba | (4f uus) |
-| `TerisLogo variant="responsive"` | ikoon alla 1280px, täislogo alates 1280px (Tailwindi vaike `xl:`; päise nimede piir on `max-[1656px]`, need on eri piirid) | (4g: kasutaja logo) |
+| `TerisLogo variant="responsive"` | ikoon alla 1280px, täislogo alates 1280px (Tailwindi vaike `xl:`; päise nimede piir on `max-[1741px]`, need on eri piirid) | (4g: kasutaja logo) |
 | `collapsedPanelButtonClass` | kaardi ujuvpaneeli (kaardikihid, hooaja paneel) ahendatud 40px ikoonnupp; asukoha annab pakk (`items-start`/`items-end`) | (4g: kasutaja ahendatavad paneelid) |
 | `dropzoneStateClass`, `dropzoneIconClass`, `fileReuploadHintClass`, `uploadFormatListClass` | üleslaadimise modaali kasti sisu | `dropzone-*`, `file-reupload-hint` |
 | `previewBoxClass`, `previewHeaderClass`, `previewFieldsScrollClass`, `previewFieldRowClass`, `previewFieldClass`, `previewCropClass`, `previewValueClass` | üleslaadimise eelvaade | `preview-*`, `parsed-preview-box` |

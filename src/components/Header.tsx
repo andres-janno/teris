@@ -16,7 +16,6 @@ import {
   X
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { headerNarrowHiddenClass, headerTriggerClass } from './ui/variants';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, NavSwitch, NavSwitchItem, cn } from './ui';
 import { TerisLogo } from './TerisLogo';
 import { UserMenu } from './UserMenu';
@@ -135,15 +134,32 @@ export const Header: React.FC<HeaderProps> = ({
         <TerisLogo variant="responsive" />
       </a>
 
+      {/* „Täna“ on logo kõrval, peamenüü ees (kasutaja otsus 2026-12-16); telefonil ainult ikoon */}
+      {currentUser && onOpenSummary && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-3 shrink-0"
+          title="Hommikune kokkuvõte"
+          aria-label="Täna: hommikune kokkuvõte"
+          aria-pressed={summaryOpen}
+          aria-current={summaryOpen ? 'page' : undefined}
+          onClick={onOpenSummary}
+        >
+          <Sun size={15} />
+          <span className="max-[561px]:hidden">Täna</span>
+        </Button>
+      )}
+
       {/* Menüü on logo ja paremal olevate nuppude vahelise ruumi keskel; kitsal ekraanil (≤ 1100px) hamburgeri rippmenüü */}
-      <div className="flex min-w-0 flex-1 items-center px-4">
+      <div className="flex min-w-0 flex-1 items-center px-3">
         {onChangeMainView && (
           <>
             <div className="hidden min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[1101px]:flex">
               <NavSwitch className="mx-auto" aria-label="Põhivaade">
                 {visibleNavItems.map(({ view, label, Icon }) => (
                   <NavSwitchItem key={view} current={mainView === view} onClick={() => onChangeMainView(view)}>
-                    <Icon size={15} className="max-[1401px]:hidden" />
+                    <Icon size={15} className="max-[1451px]:hidden" />
                     <span>{label}</span>
                   </NavSwitchItem>
                 ))}
@@ -192,21 +208,6 @@ export const Header: React.FC<HeaderProps> = ({
         {currentUser && <QuickPhotoButton fields={masterFields} />}
         {onOperatorFilterChange && (
           <OperatorSelector parties={parties} selected={operatorFilter} onChange={onOperatorFilterChange} />
-        )}
-
-        {currentUser && onOpenSummary && (
-          <Button
-            variant="ghost"
-            className={headerTriggerClass}
-            title="Hommikune kokkuvõte"
-            aria-label="Täna: hommikune kokkuvõte"
-            aria-pressed={summaryOpen}
-            aria-current={summaryOpen ? 'page' : undefined}
-            onClick={onOpenSummary}
-          >
-            <Sun size={14} />
-            <span className={headerNarrowHiddenClass}>Täna</span>
-          </Button>
         )}
 
         {currentUser && (

@@ -54,7 +54,7 @@ Ettevõtte kohta (kõigil kasutajatel sama), Tallinna aeg, plokid järjestuses:
    - akna puudumisel põhjus (nt „tuul üle 4 m/s kogu päeva“).
 3. **Tänased ja hilinenud tööd**:
    - tänased plaanitud tööd (põld, tegevus, pindala, toode);
-   - hilinenud: plaani lõpp möödas, kanne puudub või tehtud pindala < plaani pindala; ainult käesolev hooaeg ja kuni 30 päeva hilinenud, päevade arvuga; vanemad üks rida „N vanemat tööd ootab“;
+   - hilinenud: plaani lõpp möödas, kanne puudub või tehtud pindala < plaani pindala; käesolev hooaeg ja kuni 30 päeva hilinenud, päevade arvuga (aastavahetusel ka eelmise hooaja kuni 30 päeva hilinenud tööd, kasutaja otsus 16.12.2026); vanemad üks rida „N vanemat tööd ootab“;
    - pooleli: kandeid on, tehtud pindala < plaani pindala.
 4. **Eilsed tööd ja sõidud**:
    - eilsed kanded põllu ja tegevuse kaupa (ha, materjalid);
@@ -66,7 +66,7 @@ Tühi plokk → üks rida (nt „Eile kandeid ega sõite polnud“). Prognoos pu
 
 ## 3. Vaade, e-kiri, seaded
 
-- **Vaade**: päises kasutaja ikooni kõrval nupp „Täna“ (päikeseikoon) → täisleht „Hommikune kokkuvõte“ (nagu kasutusjuhend). Neli plokki, read lingitud (põld, kanne, töö, sõit, laokaart). Ilmas tunnitabel täna/homme (temp, sademed, tuul, puhangud) ja roheline riba sobivatel tundidel; valik „Kõik põllud“ / ruut (põldude rühm). „Seisuga pp.kk.aaaa HH:MM“ ja „Värskenda“. Olemasolevad ui/ komponendid, hele ja tume teema.
+- **Vaade**: päises logo kõrval, peamenüü ees nupp „Täna“ (päikeseikoon; kasutaja otsus 16.12.2026) → täisleht „Hommikune kokkuvõte“ (nagu kasutusjuhend). Neli plokki, read lingitud (põld, kanne, töö, sõit, laokaart). Ilmas tunnitabel täna/homme (temp, sademed, tuul, puhangud) ja roheline riba sobivatel tundidel; valik „Kõik põllud“ / ruut (põldude rühm). „Seisuga pp.kk.aaaa HH:MM“ ja „Värskenda“. Olemasolevad ui/ komponendid, hele ja tume teema.
 - **E-kiri**: pealkiri „Teris — hommikune kokkuvõte pp.kk.aaaa (Ettevõte)“, punaste hoiatuste korral lõppu „· N hoiatust“. Samad plokid lühemalt (ilm tekstina, ilma tunnitabelita), kuni 10 rida plokis, iga ploki lõpus „Ava Terises“. HTML + tekst, olemasoleva meilimalli stiilis. Lõpus Met Norway viide ja „Loobu kokkuvõttest“ (allkirjastatud link, kehtib 60 päeva, lülitab ilma sisselogimiseta välja).
 - **Saatmine**: ajasti iga 5 min; saadab kasutajatele, kellel lüliti sees, e-post olemas, kasutaja aktiivne, ettevõtte litsents aktiivne, kellaaeg käes ja `morningSummarySentOn` ≠ täna; „ainult tööpäevadel“ → laupäeval ja pühapäeval ei saadeta (riigipühi ei arvestata). Tugiligipääsu kasutajatele ei saadeta. Vea korral kuni 3 katset 15 min vahega, edasi logi; `morningSummarySentOn` ainult edukal saatmisel.
 - **Seaded**: kasutajamenüüs „Hommikune kokkuvõte“ (lüliti, kellaaeg, ainult tööpäevadel, „Saada proovikiri“ saadab kohe ega muuda `morningSummarySentOn`-i). Ettevõtte seadetes admini jaoks „Pritsimise ilmatingimused“ (7 välja, „Taasta vaikimisi“).
