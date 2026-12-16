@@ -14,7 +14,7 @@ const day: WeatherDay = {
   ]
 };
 const block = (over: Partial<Extract<WeatherBlock, { available: true }>> = {}): WeatherBlock => ({
-  available: true, asOf: '2026-12-15T04:05:00Z', stale: false, skippedFields: 0, failedFields: 0,
+  available: true, asOf: '2026-12-15T04:05:00Z', stale: false, nightOnlyProducts: [], skippedFields: 0, failedFields: 0,
   selections: [{ key: 'all', label: 'Kõik põllud', fieldNames: ['Põld A'], days: [day] }], ...over
 });
 const html = (b: WeatherBlock) => renderToStaticMarkup(createElement(WeatherSection, { block: b, today: '2026-12-15' }));
@@ -27,6 +27,11 @@ describe('WeatherSection', () => {
     expect(h).toContain('22:00–04:00');
     expect(h).toContain('Met Norway (CC BY 4.0)');
     expect(h).toContain('Prognoos 15.12.2026 06:05');
+  });
+  it('tolmeldajatele ohtliku vahendi korral hoiatab, et päevased aknad selle jaoks ei sobi; muidu hoiatust pole', () => {
+    expect(html(block({ nightOnlyProducts: ['Karate Zeon'] }))).toContain('Plaanis on tolmeldajatele ohtlik vahend: Karate Zeon. Selle jaoks päevased aknad ei sobi');
+    expect(html(block({ nightOnlyProducts: ['A', 'B'] }))).toContain('ohtlikud vahendid: A, B. Nende jaoks');
+    expect(html(block())).not.toContain('päevased aknad ei sobi');
   });
   it('telefonil on päevadel kaardid, kus on kõik neli väärtust', () => {
     const h = html(block());

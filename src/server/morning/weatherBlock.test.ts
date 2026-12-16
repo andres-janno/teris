@@ -105,6 +105,8 @@ describe('ilmaplokk: tolmeldajatele ohtliku toote plaan', () => {
     const now = new Date('2026-07-28T04:00:00Z');
     const b = await runAsTenant(t.tenantId, () => buildWeatherBlock({ today: '2026-07-28', now, deps: { now: () => now, fetch: async () => { throw new Error('võrk maas'); } } }), 'morning-test');
     if (!b.available) throw new Error('prognoos puudub');
+    expect(b.nightOnlyProducts).toHaveLength(1);
+    expect(b.nightOnlyProducts[0]).toBeTruthy();
     expect(b.selections[0].days[0].nightWindows).toEqual([{ from: '22:00', to: '05:00' }]);
     expect(b.selections[0].days[1].nightWindows).toEqual([{ from: '22:00', to: '05:00' }]);
   });
@@ -113,6 +115,7 @@ describe('ilmaplokk: tolmeldajatele ohtliku toote plaan', () => {
     const now = new Date('2026-07-20T04:00:00Z');
     const b = await runAsTenant(t.tenantId, () => buildWeatherBlock({ today: '2026-07-20', now, deps: { now: () => now, fetch: async () => { throw new Error('võrk maas'); } } }), 'morning-test');
     if (!b.available) throw new Error('prognoos puudub');
+    expect(b.nightOnlyProducts).toEqual([]);
     expect(b.selections[0].days[0].nightWindows).toBeNull();
   });
 });

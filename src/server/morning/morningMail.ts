@@ -2,6 +2,7 @@
 import { APP_BASE_URL, buildHtmlTextMail, escapeHtml as esc } from '../mail.ts';
 import type { MorningSummary, SprayWindow, WeatherDay, WeatherSelection, WorkRow, Range } from '../../types/morning.ts';
 import { addDays, fmtDate, fmtNum } from './days.ts';
+import { pollinatorNightNote } from '../../services/sprayWindows.ts';
 import { redWarningCount } from './summary.ts';
 
 const MAX_ROWS = 10;
@@ -61,7 +62,8 @@ function sections(s: MorningSummary): Section[] {
       ...first.days.map((d) => `${others.length ? `${first.label} — ` : ''}${dayLine(s, d)}`),
       ...others.filter((x) => windowsKey(x) !== windowsKey(first)).map((x) => otherSelectionLine(s, x))
     ];
-    const lines = capped(rows);
+    const note = pollinatorNightNote(w.nightOnlyProducts);
+    const lines = [...(note ? [note] : []), ...capped(rows)];
     if (w.failedFields > 0) lines.push(`${w.failedFields} põllu prognoos ei ole saadaval`);
     if (w.skippedFields > 0) lines.push(`${w.skippedFields} põllul puudub kuju, ilmaprognoosi neile ei tehta`);
     if (w.stale) lines.push(`Prognoos seisuga ${tallinnTime(w.asOf)}`);

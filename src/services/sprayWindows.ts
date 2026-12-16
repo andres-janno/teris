@@ -7,6 +7,13 @@ export const HOUR_MS = 3_600_000;
 export const DAY_START_HOUR = 5;
 export const DAY_END_HOUR = 22;
 
+/** Näidatakse vaates ja kirjas, kui lähima 7 päeva plaanis on vahend, mida tohib mõnel kultuuril kasutada ainult öösel. */
+export function pollinatorNightNote(products: string[]): string | null {
+  if (!products.length) return null;
+  const one = products.length === 1;
+  return `Plaanis on tolmeldajatele ${one ? 'ohtlik vahend' : 'ohtlikud vahendid'}: ${products.join(', ')}. ${one ? 'Selle' : 'Nende'} jaoks päevased aknad ei sobi, kasuta öiseid aknaid (22:00–05:00).`;
+}
+
 export type HourReason = 'WIND' | 'GUST' | 'TEMP_LOW' | 'TEMP_HIGH' | 'HUMIDITY' | 'RAIN';
 /** Tunni algus (ms UTC) → mittesobivuse põhjused; tühi loend = tund sobib. */
 export type Evaluation = Map<number, HourReason[]>;

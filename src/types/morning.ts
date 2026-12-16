@@ -47,7 +47,7 @@ export interface WeatherDay {
 /** Valik vaates: 'all' (kõik ruudud koos, ainult kui ruute on > 1) või üks ruut. */
 export interface WeatherSelection { key: string; label: string; fieldNames: string[]; days: WeatherDay[] }
 export type WeatherBlock =
-  | { available: true; asOf: string; stale: boolean; skippedFields: number; failedFields: number; selections: WeatherSelection[] }
+  | { available: true; asOf: string; stale: boolean; nightOnlyProducts: string[]; skippedFields: number; failedFields: number; selections: WeatherSelection[] }
   | { available: false; message: string };
 
 /** Viide rakenduse kohale, kuhu rea klõps viib. */

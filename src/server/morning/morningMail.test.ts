@@ -12,7 +12,7 @@ const work = (n: number, over: Partial<WorkRow> = {}): WorkRow => ({ workId: `w$
 const base = (): MorningSummary => ({
   asOf: '2026-12-15T04:00:00.000Z', today: '2026-12-15', range: { from: '2026-12-14', to: '2026-12-14' }, tenantName: 'Loisu Agro',
   warnings: { ok: true, data: { rows: [{ severity: 'error', code: 'STOCK_NEGATIVE', text: 'Karbamiid <b>: laojääk -3 t', link: null }], hidden: 0, redCount: 1 } },
-  weather: { ok: true, data: { available: true, asOf: '2026-12-15T03:00:00Z', stale: false, skippedFields: 0, failedFields: 0, selections: [sel('58.15,25.90', 'Toosi', ['Toosi'], [day('2026-12-15')])] } },
+  weather: { ok: true, data: { available: true, asOf: '2026-12-15T03:00:00Z', stale: false, nightOnlyProducts: [], skippedFields: 0, failedFields: 0, selections: [sel('58.15,25.90', 'Toosi', ['Toosi'], [day('2026-12-15')])] } },
   works: { ok: true, data: { today: [], late: [], olderLate: 0, inProgress: [] } },
   yesterday: { ok: true, data: { from: '2026-12-14', to: '2026-12-14', entries: [], trips: null, checks: [], hiddenChecks: 0 } }
 });
@@ -45,6 +45,12 @@ describe('renderMorningMail', () => {
     expect(r.html).toContain('Loobu kokkuvõttest');
     expect(r.text).toContain('Met Norway (CC BY 4.0)');
     expect(r.text).toContain('Loobu kokkuvõttest: https://teris.ee/api/morning-summary/unsubscribe?t=abc');
+  });
+  it('tolmeldajatele ohtliku vahendi hoiatus on mõlemas osas ja ainult siis, kui vahend on plaanis', () => {
+    expect(r.text).not.toContain('päevased aknad ei sobi');
+    const s = base(); weatherOf(s).nightOnlyProducts = ['Karate Zeon'];
+    const x = renderMorningMail(s, U);
+    for (const part of [x.html, x.text]) expect(part).toContain('ohtlik vahend: Karate Zeon. Selle jaoks päevased aknad ei sobi');
   });
   it('„Ava Terises“ iga ploki lõpus', () => {
     expect(r.html.match(/Ava Terises/g)!.length).toBe(4);

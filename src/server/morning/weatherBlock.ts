@@ -24,7 +24,8 @@ export async function buildWeatherBlock(o: { today: string; now: Date; deps?: Fo
   });
   if (!live.length) return { available: false, message: FORECAST_FAILED };
 
-  const withNight = plans.some((p) => p.pollinatorNightOnly);
+  const nightOnlyProducts = [...new Set(plans.filter((p) => p.pollinatorNightOnly).map((p) => p.productName))].sort((a, b) => a.localeCompare(b, 'et'));
+  const withNight = nightOnlyProducts.length > 0;
   const dates = [o.today, addDays(o.today, 1)];
   const nowMs = o.now.getTime();
   const select = (key: string, label: string, fieldNames: string[], cells: ForecastHour[][]): WeatherSelection => ({
@@ -45,6 +46,7 @@ export async function buildWeatherBlock(o: { today: string; now: Date; deps?: Fo
     available: true,
     asOf: new Date(Math.min(...live.map((x) => x.fetchedAt.getTime()))).toISOString(),
     stale: live.some((x) => x.stale),
+    nightOnlyProducts,
     skippedFields: skipped,
     failedFields,
     selections

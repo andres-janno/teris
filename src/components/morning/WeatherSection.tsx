@@ -1,6 +1,7 @@
 // src/components/morning/WeatherSection.tsx — kokkuvõtte ilmaplokk: päevade kokkuvõte, pritsimisaknad, tolmeldajate öised aknad, tunnitabel.
 import React, { useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
+import { pollinatorNightNote } from '../../services/sprayWindows';
 import type { WeatherBlock, WeatherDay } from '../../types/morning';
 import { Alert, Badge, FilterClear, FilterSelect, SectionTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui';
 import { dayLabel, fmtRange, fmtWindows, weatherAsOfLabel } from './morningFormat';
@@ -132,6 +133,7 @@ export const WeatherSection: React.FC<{ block: WeatherBlock; today: string; onSe
   const choose = (key: string) => { setPicked(key); onSelect?.(key); };
   const names = current.fieldNames;
   const shownNames = names.slice(0, MAX_FIELD_NAMES).join(', ') + (names.length > MAX_FIELD_NAMES ? ` ja veel ${names.length - MAX_FIELD_NAMES}` : '');
+  const nightNote = pollinatorNightNote(block.nightOnlyProducts);
   const nightDays = current.days.filter((d) => d.nightWindows !== null);
 
   return (
@@ -149,6 +151,7 @@ export const WeatherSection: React.FC<{ block: WeatherBlock; today: string; onSe
       )}
       {names.length > 0 && <p className="text-xs leading-natural text-muted-foreground">Põllud: {shownNames}</p>}
 
+      {nightNote && <Alert tone="warning">{nightNote}</Alert>}
       <DaySummaryTable days={current.days} today={today} />
 
       {nightDays.length > 0 && (
