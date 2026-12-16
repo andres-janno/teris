@@ -192,7 +192,7 @@
   --color-selection: var(--selection-bg);
   --color-selection-hover: var(--selection-bg-hover);
   --color-info: var(--blue-500);
-  --color-ripe: #d9822b; /* logo küps viljapea: päise nupp „Täna“ (kasutaja otsus 2026-12-16) */
+  --color-ripe: #d9822b; /* logo küps viljapea: päise nupu „Täna“ taust (kasutaja otsus 2026-12-16) */
   --color-warning: var(--amber-500);
   /* Tahke oranž #f59e0b mõlemas teemas (warning on heledas teemas pruunikas #b45309): tahvli harvester-/planeerimata toonid. */
   --color-warning-solid: #f59e0b;
