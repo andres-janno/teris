@@ -1,10 +1,11 @@
 // src/components/HarvestLotsPanel.tsx — saagipartiide register (finantsõigusega)
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, UploadCloud } from 'lucide-react';
 import { api } from '../services/api';
 import { formatQty } from '../services/units';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { HarvestLotDialog } from './HarvestLotDialog';
+import { GrainLoadImportDialog } from './GrainLoadImportDialog';
 import type { Article } from '../types/fieldWork';
 import type { Warehouse } from '../types/stock';
 import type { HarvestLotStatus, HarvestLotSummary } from '../types/harvestLot';
@@ -26,6 +27,7 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
   const [status, setStatus] = useState<HarvestLotStatus | ''>('');
   const [knownYears, setKnownYears] = useState<number[]>([]);
   const [dialog, setDialog] = useState<{ lotId: string | null } | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -71,6 +73,7 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
             options={[{ value: '', label: 'Kõik staatused' }, ...(Object.keys(HARVEST_LOT_STATUS_LABEL) as HarvestLotStatus[]).map((s) => ({ value: s, label: HARVEST_LOT_STATUS_LABEL[s] }))]} />
         </FilterClear>
         <div className={registerIoButtonsClass}>
+          <Button size="sm" onClick={() => setImporting(true)}><UploadCloud size={14} /><span>Impordi Kevili koormad</span></Button>
           <Button variant="primary" size="sm" onClick={() => setDialog({ lotId: null })}><Plus size={14} /><span>Uus partii</span></Button>
         </div>
       </div>
@@ -100,7 +103,7 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
               <TableCell wrap>{l.name}</TableCell>
               <TableCell>{l.cropName}</TableCell>
               <TableCell>{l.seasonYear}</TableCell>
-              <TableCell numeric>{l.bunkers}</TableCell>
+              <TableCell numeric>{l.bunkers.toLocaleString('et-EE')}</TableCell>
               <TableCell numeric>{formatQty(l.weighedTonnes)}</TableCell>
               <TableCell numeric>{l.bunkerTonnes == null ? '–' : formatQty(l.bunkerTonnes)}</TableCell>
               <TableCell>{HARVEST_LOT_STATUS_LABEL[l.status]}</TableCell>
@@ -113,6 +116,7 @@ export const HarvestLotsPanel: React.FC<Props> = ({ warehouses, articles, onChan
         </TableBody>
       </Table>
 
+      {importing && <GrainLoadImportDialog warehouses={warehouses} onClose={() => setImporting(false)} onImported={() => { void reload(); onChanged(); }} />}
       {dialog && (
         <HarvestLotDialog
           lotId={dialog.lotId}

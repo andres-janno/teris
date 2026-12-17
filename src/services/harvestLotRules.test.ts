@@ -146,3 +146,11 @@ describe('allocateBunkerWriteOff', () => {
     expect(allocateBunkerWriteOff([{ warehouseId: 'fA', qty: 2 }], [{ fromId: 'fA', toId: 'x', qty: 10 }, { fromId: 'muu', toId: 'x', qty: 3 }])).toEqual([{ warehouseId: 'x', qty: 2 }]);
   });
 });
+
+describe('splitLot: ülejäänud põldudele kaalu ei jää', () => {
+  it('annab vea, mitte nullsaagi', () => {
+    const entries = [{ key: 'a', bunkers: 5, manual: false, tonnes: 0 }, { key: 'b', bunkers: 3, manual: false, tonnes: 0 }] as Parameters<typeof splitLot>[1];
+    const r = splitLot([{ tonnes: 40, fields: [{ key: 'a', bunkers: null }] }], entries, new Set(['a']));
+    expect(r.ok).toBe(false);
+  });
+});

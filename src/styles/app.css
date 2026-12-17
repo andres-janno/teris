@@ -97,6 +97,8 @@
 @source '../components/WarehousesPanel.tsx';
 @source '../components/HarvestLotDialog.tsx';
 @source '../components/HarvestLotsPanel.tsx';
+@source '../components/GrainLoadImportDialog.tsx';
+@source '../components/WeighingFieldsInput.tsx';
 @source '../components/GuideView.tsx';
 @source '../components/ReleaseNotesModal.tsx';
 @source '../components/MorningSettingsDialog.tsx';

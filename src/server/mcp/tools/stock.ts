@@ -237,9 +237,10 @@ export const stockTools = [
         prisma.harvestLotWeighing.findMany({
           where: {
             ...(date ? { date } : {}),
-            lot: { ...(warehouseId ? { warehouseId } : {}), ...(a.article ? { article: { name: ci(a.article) } } : {}) }
+            ...(warehouseId ? { OR: [{ warehouseId }, { warehouseId: null, lot: { warehouseId } }] } : {}),
+            ...(a.article ? { lot: { article: { name: ci(a.article) } } } : {})
           },
-          include: { lot: { select: { name: true, warehouse: { select: { name: true } }, article: { select: { name: true, unit: true } } } } }
+          include: { warehouse: { select: { name: true } }, load: { select: { waybillNo: true } }, lot: { select: { name: true, warehouse: { select: { name: true } }, article: { select: { name: true, unit: true } } } } }
         }),
         prisma.harvestLotCost.findMany({
           where: {
@@ -274,7 +275,7 @@ export const stockTools = [
           // Teisendamatu kaalumine ei ole laoarvestuses: ära näita 0-ga
           if (qty === null) return [];
           return [{
-            sortDate: w.date, date: fmtDate(w.date), type: 'HARVEST_WEIGHING', warehouse: w.lot.warehouse.name,
+            sortDate: w.date, date: fmtDate(w.date), type: 'HARVEST_WEIGHING', warehouse: w.warehouse?.name ?? w.lot.warehouse.name, documentNo: w.load?.waybillNo ?? null,
             article: w.lot.article.name, quantity: Math.round(qty * 1e6) / 1e6, unit: w.lot.article.unit,
             lot: w.lot.name, notes: w.notes, cost: null
           }];

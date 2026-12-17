@@ -72,6 +72,7 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
   onRestrictionsUpdated
 }) => {
   const seasonRec = field.history.find((h) => h.year === selectedYear);
+  const currentYieldFromLot = !!seasonRec?.yieldFromLot; // saagikus tuleb saagipartiist, käsitsi ei muudeta
   // Drenaažimärge tuleb viimase hooaja arvutusest; enne arvutust pole „Ei“ tõene
   const latestRec = field.history.reduce<(typeof field.history)[number] | null>((a, h) => (!a || h.year > a.year ? h : a), null);
   const drainageComputed = !!latestRec?.restrictions?.computedAt;
@@ -598,7 +599,7 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
           />
         </Field>
 
-        <Field label="Saagiootus (t/ha) & Koristatud saak (t/ha)">
+        <Field label="Saagiootus (t/ha) & Koristatud saak (t/ha)" hint={currentYieldFromLot ? 'Koristatud saak tuleb saagipartii kaalumisest' : undefined}>
           <FieldRow>
             <NumberInput
               disabled={isEditSeasonLocked}
@@ -608,8 +609,8 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
               onChange={(v) => setEditTargetYield(v ?? undefined)}
             />
             <NumberInput
-              disabled={isEditSeasonLocked}
-              placeholder="Tegelik t/ha"
+              disabled={isEditSeasonLocked || currentYieldFromLot}
+              placeholder={currentYieldFromLot ? 'Selgub pärast kaalumist' : 'Tegelik t/ha'}
               aria-label="Koristatud saak (t/ha)"
               value={editActualYield || null}
               onChange={(v) => setEditActualYield(v ?? undefined)}

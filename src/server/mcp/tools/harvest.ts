@@ -4,7 +4,8 @@ import { prisma, tenantTransaction } from '../../db.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, parseDateInput, tallinnYear, ToolInputError } from '../format.ts';
 import { HarvestLotError } from '../../harvestLots.ts';
-import { saveLot, deleteLot, setLotStatus, addWeighing, deleteWeighing, addCost, deleteCost } from '../../harvestLotOps.ts';
+import { lotOverview, setFieldWeighed } from '../../harvestYield.ts';
+import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost } from '../../harvestLotOps.ts';
 
 const ci = (s: string) => ({ contains: s, mode: 'insensitive' as const });
 
@@ -72,7 +73,7 @@ export const harvestTools = [
   defineTool({
     name: 'get_harvest_lot',
     title: 'Saagipartii detailid',
-    description: 'Ühe saagipartii täisvaade: seotud koristuskanded (põld, kuupäev, punkrid, tonnid), kaalumised ja kuivatuskulud (kaubad ja teenused; hinnad finantsõigusega).',
+    description: 'Ühe saagipartii täisvaade: põllud (fields: punkrid, põllule märgitud kaal, saak, t/ha; known = false on alles prognoos seni kaalutud koormatest), koristuskanded, kaalumised (ladu, põllud, Kevili koorma andmed: saateleht, märg kaal, niiskus, kvaliteet), kuivatuskulud, koristuskandeta põllud (missingFields) ja põhjus, miks partiid veel sulgeda ei saa (closeError).',
     when: canSeeFinance, // nagu rakenduses: saagipartiid näeb ainult finantsjuht ja admin
     input: { lot: z.string().min(1).describe('Saagipartii nimi') },
     run: async (a, ctx) => {
@@ -93,13 +94,20 @@ export const harvestTools = [
               lines: { where: { kind: 'HARVEST' }, select: { quantity: true, unit: true } }
             }
           },
-          weighings: { orderBy: { date: 'asc' } },
+          weighings: {
+            orderBy: { date: 'asc' },
+            include: {
+              warehouse: { select: { name: true } }, load: true,
+              fields: { select: { bunkers: true, fieldSeason: { select: { num: true, field: { select: { num: true, name: true } } } } } }
+            }
+          },
           costs: {
             orderBy: { date: 'asc' },
             include: { article: { select: { name: true, unit: true, category: { select: { group: true } } } } }
           }
         }
       });
+      const o = await tenantTransaction((tx) => lotOverview(tx, l.id));
       return {
         name: l.name,
         year: l.season.year,
@@ -118,7 +126,17 @@ export const harvestTools = [
           tonnes: round2(e.lines.reduce((s, h) => s + h.quantity, 0)),
           manualTonnes: e.harvestTonnesManual
         })),
-        weighings: l.weighings.map((w) => ({ id: w.id, date: fmtDate(w.date), tonnes: round2(w.tonnes), notes: w.notes })),
+        fields: o.fields.map((f) => ({
+          field: fieldLabel({ num: f.fieldNum, name: f.fieldName }), harvestedHa: round2(f.areaHa), bunkers: round2(f.bunkers), taggedTonnes: round2(f.taggedTonnes),
+          weighed: f.weighed, known: f.known, bunkerTonnes: round2(f.bunkerTonnes), tonnes: round2(f.tonnes), yieldTHa: round2(f.yieldTHa),
+          ...(f.deviates ? { warning: 'Punkri kaal erineb teistest põldudest üle 25% — kontrolli, kas kõik koormad on põlluga märgitud' } : {})
+        })),
+        missingFields: o.missingFields, lateHarvest: o.lateHarvest, closeError: l.status === 'OPEN' ? o.closeError : null,
+        weighings: l.weighings.map((w) => ({
+          id: w.id, date: fmtDate(w.date), tonnes: round2(w.tonnes), warehouse: w.warehouse?.name ?? l.warehouse.name, notes: w.notes,
+          fields: w.fields.map((f) => ({ field: fieldLabel({ num: f.fieldSeason.num ?? f.fieldSeason.field.num, name: f.fieldSeason.field.name }), bunkers: round2(f.bunkers) })),
+          ...(w.load ? { load: { waybillNo: w.load.waybillNo, vehicleNo: w.load.vehicleNo, goods: w.load.goodsDetail ?? w.load.goods, wetTonnes: round2(w.load.wetTonnes), moisturePct: round2(w.load.moisturePct), quality: w.load.quality } } : {})
+        })),
         costs: l.costs.map((c) => {
           const up = c.unitPrice === null ? null : Number(c.unitPrice);
           return {
@@ -151,6 +169,21 @@ async function resolveWarehouse(name: string): Promise<string> {
   const rows = await prisma.warehouse.findMany({ select: { id: true, name: true } });
   return pickOne('Ladu', name, rows.map((w) => ({ id: w.id, label: w.name, keys: [w.name] }))).id;
 }
+const weighingFieldsInput = z.array(z.object({
+  field: z.string().min(1).describe('Põllu number või nimi (get_harvest_lot → fields[].field)'),
+  bunkers: z.number().positive().optional().describe('Selle põllu punkrite arv koormas (kohustuslik, kui põlde on mitu)')
+})).max(50);
+/** Partii põllud numbri või nime järgi */
+async function resolveLotField(lotId: string, name: string): Promise<{ id: number; label: string }> {
+  const { fields } = await tenantTransaction((tx) => lotOverview(tx, lotId));
+  const hit = pickOne('Partii põld', name, fields.map((f) => ({ id: String(f.fieldSeasonId), label: fieldLabel({ num: f.fieldNum, name: f.fieldName }) ?? f.fieldName, keys: [f.fieldNum, f.fieldName] })));
+  return { id: Number(hit.id), label: hit.label };
+}
+async function resolveWeighingFields(lotId: string, fields: z.infer<typeof weighingFieldsInput> | undefined) {
+  const out: { fieldSeasonId: number; bunkers: number | null }[] = [];
+  for (const f of fields ?? []) out.push({ fieldSeasonId: (await resolveLotField(lotId, f.field)).id, bunkers: f.bunkers ?? null });
+  return out;
+}
 /** HarvestLotError → AI-le loetav viga; muu viga edasi */
 async function lotWrite<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -178,7 +211,7 @@ export const harvestWriteTools = [
   defineTool({
     name: 'create_harvest_lot',
     title: 'Loo saagipartii',
-    description: 'Loob saagipartii (koristatud vili, mis läheb ühte hoidlasse): nimi, hooaeg, kultuur ja hoidla (ladu; mitte põllu ladu). Toodanguartikkel luuakse/leitakse kultuuri järgi. Koristuskanded seotakse partiiga kande lisamisel. Nõuab finantsõigust ja aktiivset litsentsi.',
+    description: 'Loob saagipartii: nimi, hooaeg, kultuur ja vaikimisi hoidla (ladu; mitte põllu ladu). Kultuuril on hooajas üks partii ja see tekib koristuskande lisamisel ise, seega on käsitsi loomist harva vaja. Toodanguartikkel luuakse/leitakse kultuuri järgi. Nõuab finantsõigust ja aktiivset litsentsi.',
     readOnly: false,
     when: canWriteLots,
     input: {
@@ -199,7 +232,7 @@ export const harvestWriteTools = [
   defineTool({
     name: 'update_harvest_lot',
     title: 'Muuda, sulge või ava saagipartii',
-    description: 'Muudab partii nime, hoidlat või märkust ning sulgeb (status: "CLOSE") või avab uuesti ("REOPEN"). Sulgemine arvutab punkri kaalu (kaalutud tonnid / punkrite arv), jagab tonnid koristuskannetele ja kannab punkrid partii laost tonnideks; selleks peavad kaalumised olemas olema. Suletud partiile ei saa kaalumisi lisada ega kustutada. Enne sulgemist kontrolli get_harvest_lot-iga punkreid ja kaalumisi ning kinnita kasutajaga. Nõuab finantsõigust.',
+    description: 'Muudab partii nime, hoidlat või märkust ning sulgeb (status: "CLOSE") või avab uuesti ("REOPEN"). Sulge siis, kui kultuur on koristatud ja kogu saak kaalutud: sulgemine jagab kaalu punkritele (märkega „Põld kaalutud“ põllud saavad oma koormad, teised ülejäänud kaalu keskmise), arvutab põldude saagikuse ja kannab punkrid partii laost tonnideks; selleks peavad kaalumised olemas olema. Suletud partiile ei saa kaalumisi lisada ega kustutada. Enne sulgemist kontrolli get_harvest_lot-iga punkreid ja kaalumisi ning kinnita kasutajaga. Nõuab finantsõigust.',
     readOnly: false,
     when: canWriteLots,
     input: {
@@ -241,20 +274,55 @@ export const harvestWriteTools = [
   defineTool({
     name: 'create_harvest_lot_weighing',
     title: 'Lisa partii kaalumine',
-    description: 'Lisab lahtisele saagipartiile kaalumise (tegelik kaalutud kogus tonnides, nt kuivati või vastuvõtu kaalusedel). Kaalumised määravad sulgemisel punkri kaalu. Nõuab finantsõigust.',
+    description: 'Lisab lahtisele saagipartiile kaalumise: põllult või kuivatist tulnud vilja puhas kaal pärast kuivatamist, ladu ja soovi korral põllud, kust vili tuli. Oma salvest mujale viidud vili on laoülekanne (create_stock_transfer), mitte kaalumine: muidu läheks saak topelt. Kevili koormad imporditakse rakenduses failist. Nõuab finantsõigust.',
     readOnly: false,
     when: canWriteLots,
     input: {
       ...lotInput,
-      tonnes: z.number().positive().describe('Kaalutud kogus tonnides'),
+      tonnes: z.number().positive().describe('Puhas kaal tonnides (pärast kuivatamist)'),
+      warehouse: z.string().optional().describe('Ladu, kuhu vili läks (vaikimisi partii ladu)'),
+      fields: weighingFieldsInput.optional().describe('Põllud, kust vili tuli; jäta ära, kui pole teada'),
       date: z.string().optional().describe('Kaalumise kuupäev pp.kk.aaaa (vaikimisi täna)'),
       notes: z.string().max(1000).optional().describe('Märkus (nt kaalusedeli nr, niiskus)')
     },
     run: async (a) => {
       const lot = await resolveLot(a.lot, a.year);
       const date = parseDateInput(a.date, 'date') ?? tallinnToday();
-      const w = await lotWrite(() => tenantTransaction((tx) => addWeighing(tx, lot.id, { date, tonnes: a.tonnes, notes: a.notes?.trim() || null })));
+      const warehouseId = a.warehouse ? await resolveWarehouse(a.warehouse) : null;
+      const fields = await resolveWeighingFields(lot.id, a.fields);
+      const w = await lotWrite(() => tenantTransaction((tx) => addWeighing(tx, lot.id, { date, tonnes: a.tonnes, notes: a.notes?.trim() || null, warehouseId, fields })));
       return { weighing: { id: w.id, date: fmtDate(w.date), tonnes: round2(w.tonnes), notes: w.notes }, lot: await lotState(lot.id) };
+    }
+  }),
+  defineTool({
+    name: 'set_harvest_lot_fields',
+    title: 'Märgi koorma põllud või põld kaalutuks',
+    description: 'Märgib lahtises saagipartiis kaalumisele põllud (weighingId + fields; tühi loend eemaldab) või põllu kaalutuks (field + weighed). „Põld kaalutud“ tähendab, et põllu kõik koormad on põlluga märgitud: siis arvutatakse selle põllu saagikus kohe ainult tema koormatest. Küsi kasutajalt kinnitust, et põllu kõik koormad on kirjas. Nõuab finantsõigust.',
+    readOnly: false,
+    when: canWriteLots,
+    input: {
+      ...lotInput,
+      weighingId: z.string().optional().describe('Kaalumise id (get_harvest_lot → weighings[].id)'),
+      fields: weighingFieldsInput.optional().describe('Kaalumise põllud (asendab senised)'),
+      field: z.string().optional().describe('Põld, mille märget „Põld kaalutud“ muuta'),
+      weighed: z.boolean().optional().describe('true = põld kaalutud, false = eemalda märge')
+    },
+    run: async (a) => {
+      const byWeighing = !!a.weighingId && !!a.fields;
+      const byField = !!a.field && a.weighed !== undefined;
+      if (!byWeighing && !byField) throw new ToolInputError('Anna weighingId ja fields või field ja weighed');
+      const lot = await resolveLot(a.lot, a.year);
+      const fields = byWeighing ? await resolveWeighingFields(lot.id, a.fields) : [];
+      const field = byField ? await resolveLotField(lot.id, a.field!) : null;
+      const o = await lotWrite(() => tenantTransaction(async (tx) => {
+        if (byWeighing) await setWeighingFields(tx, lot.id, a.weighingId!, fields);
+        if (field) await setFieldWeighed(tx, lot.id, field.id, a.weighed!);
+        return lotOverview(tx, lot.id);
+      }));
+      return {
+        lot: lot.label,
+        fields: o.fields.map((f) => ({ field: fieldLabel({ num: f.fieldNum, name: f.fieldName }), bunkers: round2(f.bunkers), taggedTonnes: round2(f.taggedTonnes), weighed: f.weighed, known: f.known, yieldTHa: round2(f.yieldTHa) }))
+      };
     }
   }),
   defineTool({

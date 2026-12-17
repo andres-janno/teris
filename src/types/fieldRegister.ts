@@ -26,6 +26,7 @@ export interface FieldYearlyRecord {
   worksCount?: number;          // Terise tööde arv sel aastal (ainult lugemiseks)
   targetYieldTonsHa?: number | null; // Plaaniline saagikus (t/ha)
   actualYieldTonsHa?: number | null; // Tegelik koristatud saagikus (t/ha)
+  yieldFromLot?: boolean;       // Tegelik saak tuleb saagipartii kaalumisest (tühi saak = kaalumata; ainult lugemiseks)
   workedAreaHa?: number;        // Haritud pindala sellel aastal
   workProgress?: number;        // Töö edenemine (0 - 100%)
   status?: 'not_started' | 'in_progress' | 'completed';

@@ -40,7 +40,7 @@ export interface HarvestLotWeighing {
   warehouseName: string;
   fields: HarvestLotWeighingField[]; // tühi = põld teadmata
   load: {
-    waybillNo: string; vehicleNo: string | null; goodsDetail: string; wetTonnes: number; moisturePct: number | null; quality: Record<string, number>;
+    waybillNo: string; vehicleNo: string | null; goodsDetail: string | null; wetTonnes: number; moisturePct: number | null; quality: Record<string, number>;
   } | null; // Kevili importist
 }
 

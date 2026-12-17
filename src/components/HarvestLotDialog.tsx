@@ -1,30 +1,38 @@
 // src/components/HarvestLotDialog.tsx — saagipartii vaade: kanded, kaalumised, kuivatuskulud, sulgemine
 import React, { useCallback, useEffect, useState } from 'react';
-import { Wheat, Trash2 } from 'lucide-react';
+import { AlertCircle, Pencil, Wheat, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { formatQty } from '../services/units';
 import { formatDate, todayTallinn } from '../services/dateFormat';
 import { alertDialog, confirmDialog } from './ConfirmDialog';
-import type { Article } from '../types/fieldWork';
+import { FINANCE_STATUS_LABEL, type Article, type FinanceStatus } from '../types/fieldWork';
 import type { Crop } from '../types/crop';
 import type { Warehouse } from '../types/stock';
-import type { HarvestLotDetail } from '../types/harvestLot';
+import type { HarvestLotDetail, HarvestLotWeighing } from '../types/harvestLot';
 import { HARVEST_LOT_STATUS_LABEL } from '../types/harvestLot';
+import { WeighingFieldsInput, weighingFieldsError, type WeighingFieldValue } from './WeighingFieldsInput';
 import {
-  Button, StatTile, cn, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
+  Alert, Badge, Button, Checkbox, StatTile, cn, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
   DateInput, Field, Input, NumberInput, Select
 } from './ui';
-import { tableMutedClass } from './ui/variants';
+import { cellSubClass, tableMutedClass } from './ui/variants';
 
 // Saagipartii akna plokid: kitsal aknal (≤ 720px) kaks veergu
 const lotHeadClass = 'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto] items-end gap-3 max-[721px]:grid-cols-2';
 const lotTilesClass = 'grid grid-cols-4 gap-3 max-[721px]:grid-cols-2';
 const lotSectionClass = 'flex flex-col gap-2';
 const lotAddClass = 'grid items-end gap-2.5 rounded-md border border-dashed border-border px-3 py-2.5 max-[721px]:grid-cols-2';
-const lotAddWeighingClass = 'grid-cols-[150px_120px_minmax(0,1fr)_auto]';
+const lotAddWeighingClass = 'grid-cols-[140px_150px_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)_auto]';
 const lotAddCostClass = 'grid-cols-[150px_minmax(0,1.4fr)_110px_minmax(0,1fr)_auto]';
 
+const fmtBunkers = (n: number) => n.toLocaleString('et-EE');
 const fmtEur = (n: number) => n.toLocaleString('et-EE', { style: 'currency', currency: 'EUR' });
+/** „PROTEIIN (%)“: 12,1 → „proteiin 12,1 %“; nullid jäetakse välja */
+const qualityText = (q: Record<string, number>) => Object.entries(q).filter(([, v]) => v !== 0).map(([k, v]) => {
+  const m = /^(.*?) \((.+)\)$/.exec(k);
+  const unit = m && !['number', 'tk'].includes(m[2].toLowerCase()) ? ` ${m[2].toLowerCase().replace('°c', '°C')}` : '';
+  return `${(m?.[1] ?? k).toLowerCase()} ${v.toLocaleString('et-EE')}${unit}`;
+}).join(' · ');
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
 
 interface Props {
@@ -48,6 +56,9 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
   const [wDate, setWDate] = useState(todayTallinn());
   const [wTonnes, setWTonnes] = useState<number | null>(null);
   const [wNotes, setWNotes] = useState('');
+  const [wWarehouse, setWWarehouse] = useState(''); // tühi = partii ladu
+  const [wFields, setWFields] = useState<WeighingFieldValue[]>([]);
+  const [editFields, setEditFields] = useState<{ id: string; value: WeighingFieldValue[] } | null>(null);
   const [cDate, setCDate] = useState(todayTallinn());
   const [cArticle, setCArticle] = useState('');
   const [cQty, setCQty] = useState<number | null>(null);
@@ -109,12 +120,28 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
 
   const addWeighing = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lotId) return;
+    if (!lotId || !lot) return;
+    const bad = weighingFieldsError(wFields);
+    if (bad) return void alertDialog(bad);
     void run(async () => {
-      await api.addHarvestLotWeighing(lotId, { date: wDate, tonnes: wTonnes ?? '', notes: wNotes || null });
+      await api.addHarvestLotWeighing(lotId, { date: wDate, tonnes: wTonnes ?? '', notes: wNotes || null, warehouseId: wWarehouse || lot.warehouseId, fields: wFields });
       setWTonnes(null);
       setWNotes('');
+      setWFields([]);
     });
+  };
+  const saveFields = () => {
+    if (!lotId || !editFields) return;
+    const bad = weighingFieldsError(editFields.value);
+    if (bad) return void alertDialog(bad);
+    void run(async () => {
+      await api.setHarvestLotWeighingFields(lotId, editFields.id, editFields.value);
+      setEditFields(null);
+    });
+  };
+  const removeWeighing = async (w: HarvestLotWeighing) => {
+    if (!lotId || !(await confirmDialog(`Kas kustutan kaalumise ${formatDate(w.date)}, ${formatQty(w.tonnes)} t${w.load ? ` (saateleht ${w.load.waybillNo})` : ''}?`))) return;
+    void run(async () => { await api.deleteHarvestLotWeighing(lotId, w.id); });
   };
   const addCost = (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,7 +153,15 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
     });
   };
   const closeLot = async () => {
-    if (!lotId || !(await confirmDialog('Sulgen partii ja arvutan kannete tonnid punkri kaalu järgi?'))) return;
+    if (!lotId || !lot) return;
+    if (lot.closeError) return void alertDialog(lot.closeError);
+    const text = [
+      `Kas ${lot.cropName} on koristatud ja kogu saak kaalutud? Jagan kaalu punkritele ja arvutan põldude saagikuse.`,
+      lot.averageBunkerTonnes != null ? `Punkri kaal tuleb ${formatQty(lot.averageBunkerTonnes)} t.` : '',
+      lot.missingFields.length ? `Koristuskanne puudub põldudel: ${lot.missingFields.join(', ')}.` : '',
+      lot.lateHarvest ? 'Pärast viimast koristust pole ühtegi kaalumist: kontrolli, kas kõik koormad on kirjas.' : ''
+    ].filter(Boolean).join('\n\n');
+    if (!(await confirmDialog(text, { title: 'Kultuur koristatud ja kaalutud', confirmLabel: 'Arvuta saagikus' }))) return;
     void run(async () => { await api.closeHarvestLot(lotId); });
   };
   const removeLot = async () => {
@@ -141,13 +176,15 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
     }
   };
 
+  const fieldOptions = (lot?.fields ?? []).map((f) => ({ fieldSeasonId: f.fieldSeasonId, label: `${f.fieldNum} ${f.fieldName}`.trim() }));
+
   const tile = (label: string, value: React.ReactNode) => (
     <StatTile label={label} value={value} />
   );
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent size="lg" dismissible={!busy}>
+      <DialogContent size={lot ? 'xl' : 'lg'} dismissible={!busy}>
         <DialogHeader
           icon={<Wheat size={20} />}
           title={lot ? `Saagipartii: ${lot.name}` : 'Uus saagipartii'}
@@ -182,14 +219,59 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
           {lot && (
             <>
               <div className={lotTilesClass}>
-                {tile('Punkreid', lot.bunkers)}
+                {tile('Punkreid', fmtBunkers(lot.bunkers))}
                 {tile('Kaalutud', `${formatQty(lot.weighedTonnes)} t`)}
-                {tile('Punkri kaal', closed && lot.bunkerTonnes != null ? `${formatQty(lot.bunkerTonnes)} t` : '–')}
+                {closed
+                  ? tile('Punkri kaal', lot.bunkerTonnes != null ? `${formatQty(lot.bunkerTonnes)} t` : '–')
+                  : tile('Punkri kaal seni kaalutust', lot.averageBunkerTonnes != null ? `${formatQty(lot.averageBunkerTonnes)} t` : '–')}
                 {tile('Kuivatuskulu', fmtEur(dryingTotal))}
               </div>
 
+              {!closed && lot.missingFields.length > 0 && (
+                <Alert tone="warning"><AlertCircle size={18} className="shrink-0" /><span>Koristuskanne puudub põldudel: {lot.missingFields.join(', ')}</span></Alert>
+              )}
+
               <section className={lotSectionClass}>
-                <h4>Kanded</h4>
+                <h4>Põllud</h4>
+                <Table scroll="sm" bordered>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Põld</TableHead><TableHead numeric>Koristatud, ha</TableHead><TableHead numeric>Punkreid</TableHead><TableHead numeric>Oma koormad, t</TableHead>
+                      <TableHead numeric>Punkri kaal, t</TableHead><TableHead numeric>Saak, t</TableHead><TableHead numeric>Saagikus, t/ha</TableHead><TableHead>Põld kaalutud</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lot.fields.length === 0 && <TableEmpty colSpan={8}>Koristuskandeid pole.</TableEmpty>}
+                    {lot.fields.map((f) => {
+                      const value = (n: number | null) => (n == null ? <span className={tableMutedClass}>–</span>
+                        : f.known ? formatQty(n) : <span className={tableMutedClass} title="Seni kaalutud koormate järgi; lõplik selgub, kui kultuur on koristatud ja kaalutud">{formatQty(n)}</span>);
+                      return (
+                        <TableRow key={f.fieldSeasonId}>
+                          <TableCell wrap>{f.fieldNum} {f.fieldName}</TableCell>
+                          <TableCell numeric>{formatQty(f.areaHa)}</TableCell>
+                          <TableCell numeric>{fmtBunkers(f.bunkers)}</TableCell>
+                          <TableCell numeric>{f.taggedTonnes ? formatQty(f.taggedTonnes) : '–'}</TableCell>
+                          <TableCell numeric>{f.deviates && <Badge tone="warning" title="Erineb teiste põldude punkri kaalust üle 25%: kontrolli, kas kõik selle põllu koormad on kirjas">kontrolli</Badge>} {value(f.bunkerTonnes)}</TableCell>
+                          <TableCell numeric>{value(f.tonnes)}</TableCell>
+                          <TableCell numeric>{value(f.yieldTHa)}</TableCell>
+                          <TableCell>
+                            <Checkbox aria-label={`Põld kaalutud: ${f.fieldName}`} checked={f.weighed} disabled={busy || closed || (!f.weighed && (!f.taggedTonnes || !f.bunkers))}
+                              onCheckedChange={(on) => void run(async () => { await api.setHarvestLotFieldWeighed(lot.id, f.fieldSeasonId, on); })} />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+                {!closed && (
+                  <p className={cellSubClass}>
+                    Hallid numbrid on arvutatud seni kaalutud koormatest ja muutuvad. Kui põllu kõik koormad on põlluga märgitud, pane linnuke „Põld kaalutud“: siis selgub selle põllu saagikus kohe.
+                  </p>
+                )}
+              </section>
+
+              <section className={lotSectionClass}>
+                <h4>Koristuskanded</h4>
                 <Table scroll="sm" bordered>
                   <TableHeader>
                     <TableRow><TableHead>Kuupäev</TableHead><TableHead>Põld</TableHead><TableHead numeric>Punkreid</TableHead><TableHead numeric>Tonnid</TableHead><TableHead>Finants</TableHead></TableRow>
@@ -200,12 +282,12 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                       <TableRow key={e.id}>
                         <TableCell>{formatDate(e.date)}</TableCell>
                         <TableCell wrap>{e.fieldName}</TableCell>
-                        <TableCell numeric>{e.bunkers ?? '–'}</TableCell>
+                        <TableCell numeric>{e.bunkers == null ? '–' : fmtBunkers(e.bunkers)}</TableCell>
                         <TableCell numeric>
                           {e.manual && <span className={tableMutedClass} title="Tonnid sisestatud käsitsi">käsitsi </span>}
                           {!e.manual && !(e.tonnes != null && e.tonnes > 0) ? <span className={tableMutedClass}>kaalumata</span> : formatQty(e.tonnes ?? 0)}
                         </TableCell>
-                        <TableCell>{e.financeStatus ?? ''}</TableCell>
+                        <TableCell>{e.financeStatus ? FINANCE_STATUS_LABEL[e.financeStatus as FinanceStatus] : ''}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -216,22 +298,56 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                 <h4>Kaalumised</h4>
                 <Table scroll="sm" bordered>
                   <TableHeader>
-                    <TableRow><TableHead>Kuupäev</TableHead><TableHead numeric>Tonnid</TableHead><TableHead>Märkus</TableHead><TableHead actions><span className="sr-only">Tegevused</span></TableHead></TableRow>
+                    <TableRow>
+                      <TableHead>Kuupäev</TableHead><TableHead>Saateleht</TableHead><TableHead>Ladu</TableHead><TableHead>Põld</TableHead>
+                      <TableHead numeric>Märg, t</TableHead><TableHead numeric>Niiskus, %</TableHead><TableHead numeric>Puhas, t</TableHead>
+                      <TableHead>Märkus ja kvaliteet</TableHead><TableHead actions><span className="sr-only">Tegevused</span></TableHead>
+                    </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {lot.weighings.length === 0 && <TableEmpty colSpan={4}>Kaalumisi pole.</TableEmpty>}
+                    {lot.weighings.length === 0 && <TableEmpty colSpan={9}>Kaalumisi pole.</TableEmpty>}
                     {lot.weighings.map((w) => (
-                      <TableRow key={w.id}>
-                        <TableCell>{formatDate(w.date)}</TableCell>
-                        <TableCell numeric>{formatQty(w.tonnes)}</TableCell>
-                        <TableCell wrap>{w.notes ?? ''}</TableCell>
-                        <TableCell actions>
-                          {!closed && (
-                            <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta kaalumine" disabled={busy}
-                              onClick={() => void run(async () => { await api.deleteHarvestLotWeighing(lot.id, w.id); })}><Trash2 size={14} /></Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
+                      <React.Fragment key={w.id}>
+                        <TableRow>
+                          <TableCell>{formatDate(w.date)}</TableCell>
+                          <TableCell>{w.load ? <>{w.load.waybillNo}{w.load.vehicleNo && <div className={cellSubClass}>{w.load.vehicleNo}</div>}</> : '–'}</TableCell>
+                          <TableCell>{w.warehouseName}</TableCell>
+                          <TableCell wrap>
+                            {w.fields.length === 0 ? <span className={tableMutedClass}>teadmata</span>
+                              : w.fields.map((f) => `${f.fieldName}${w.fields.length > 1 ? ` (${fmtBunkers(f.bunkers ?? 0)} p)` : ''}`).join(', ')}
+                          </TableCell>
+                          <TableCell numeric>{w.load ? formatQty(w.load.wetTonnes) : '–'}</TableCell>
+                          <TableCell numeric>{w.load?.moisturePct == null ? '–' : formatQty(w.load.moisturePct)}</TableCell>
+                          <TableCell numeric>{formatQty(w.tonnes)}</TableCell>
+                          <TableCell wrap>
+                            {[w.load?.goodsDetail, w.notes].filter(Boolean).join(' · ')}
+                            {w.load && <div className={cellSubClass}>{qualityText(w.load.quality)}</div>}
+                          </TableCell>
+                          <TableCell actions>
+                            {!closed && (
+                              <>
+                                <Button type="button" variant="ghost" size="icon-sm" title="Muuda põldu" aria-label="Muuda põldu" disabled={busy}
+                                  onClick={() => setEditFields({ id: w.id, value: w.fields.map(({ fieldSeasonId, bunkers }) => ({ fieldSeasonId, bunkers })) })}><Pencil size={14} /></Button>
+                                <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta kaalumine" disabled={busy}
+                                  onClick={() => void removeWeighing(w)}><Trash2 size={14} /></Button>
+                              </>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                        {editFields?.id === w.id && !closed && (
+                          <TableRow>
+                            <TableCell colSpan={9}>
+                              <div className="flex max-w-xl items-end gap-2">
+                                <Field label="Koorma põld" className="flex-1">
+                                  <WeighingFieldsInput value={editFields.value} onChange={(value) => setEditFields({ id: w.id, value })} options={fieldOptions} disabled={busy} />
+                                </Field>
+                                <Button type="button" variant="primary" size="sm" disabled={busy} onClick={saveFields}>Salvesta</Button>
+                                <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setEditFields(null)}>Loobu</Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </React.Fragment>
                     ))}
                   </TableBody>
                 </Table>
@@ -240,8 +356,15 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                     <Field label="Kuupäev" htmlFor="hl-w-date">
                       <DateInput id="hl-w-date" value={wDate} onChange={setWDate} required />
                     </Field>
-                    <Field label="Tonnid" htmlFor="hl-w-t">
-                      <NumberInput id="hl-w-t" required decimals={6} value={wTonnes} onChange={setWTonnes} />
+                    <Field label="Kaal pärast kuivatamist" htmlFor="hl-w-t">
+                      <NumberInput id="hl-w-t" required decimals={6} end="t" value={wTonnes} onChange={setWTonnes} />
+                    </Field>
+                    <Field label="Ladu" htmlFor="hl-w-wh">
+                      <Select id="hl-w-wh" required value={wWarehouse || lot.warehouseId} onValueChange={setWWarehouse}
+                        options={warehouses.filter((w) => (w.isActive && !w.fieldId) || w.id === lot.warehouseId).map((w) => ({ value: w.id, label: w.name }))} />
+                    </Field>
+                    <Field label="Põld (kui on teada)" htmlFor="hl-w-field">
+                      <WeighingFieldsInput size="md" id="hl-w-field" value={wFields} onChange={setWFields} options={fieldOptions} />
                     </Field>
                     <Field label="Märkus" htmlFor="hl-w-notes">
                       <Input id="hl-w-notes" value={wNotes} onChange={(e) => setWNotes(e.target.value)} />
@@ -304,7 +427,7 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
             )}
             {closed
               ? <Button type="button" disabled={busy} onClick={() => void run(async () => { await api.reopenHarvestLot(lot.id); })}>Ava uuesti</Button>
-              : <Button type="button" variant="primary" disabled={busy} onClick={() => void closeLot()}>Sulge partii</Button>}
+              : <Button type="button" variant="primary" disabled={busy} onClick={() => void closeLot()}>Kultuur koristatud ja kaalutud</Button>}
           </DialogFooter>
         )}
       </DialogContent>

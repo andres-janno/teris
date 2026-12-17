@@ -170,6 +170,7 @@ export interface WorkEntry {
   observations: WorkEntryObservation[];
   notes: string | null;
   financeStatus: FinanceStatus;
+  harvestNotice?: string | null; // salvestamise vastuses: koristuse muudatus mõjutas kaalutud põldu
   // ainult finantsjuhile/adminile:
   financeNotes?: string | null;
   financeConfirmedAt?: string | null;
@@ -328,10 +329,13 @@ export interface FieldResult {
   profit: number;
 }
 
+export const FINANCE_STATUS_LABEL: Record<FinanceStatus, string> = { PENDING: 'Ootab finantsi', CONFIRMED: 'Finants kinnitatud', CHANGED: 'Muudetud – kinnita uuesti' };
+
 export interface FieldSeasonWorks {
   fieldSeasonId: number | null;
   areaHa: number;
   targetYieldTonsHa: number | null;
   actualYieldTonsHa: number | null;
+  yieldFromLot: boolean; // saagikus tuleb saagipartii kaalumisest
   works: FieldWork[];
 }

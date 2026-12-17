@@ -1,4 +1,5 @@
 // src/server/mcp/tools/fields.ts — põllud hooaja kaupa ja ühe põllu hooaja täisvaade.
+import { lotYieldSeasonIds } from '../../harvestYield.ts';
 import { z } from 'zod';
 import { prisma, tenantTransaction } from '../../db.ts';
 import { workTypeDisplayName } from '../../../services/workTypeName.ts';
@@ -61,7 +62,7 @@ export const fieldTools = [
           ...(a.search ? { field: { OR: [{ name: { contains: a.search, mode: 'insensitive' as const } }, { num: { contains: a.search, mode: 'insensitive' as const } }] } } : {})
         },
         select: {
-          num: true, areaHa: true, eligibleAreaHa: true, usableAreaHa: true, workedAreaHa: true, crop: true, priaCropName: true, cropVariety: true, undersowing: true,
+          id: true, num: true, areaHa: true, eligibleAreaHa: true, usableAreaHa: true, workedAreaHa: true, crop: true, priaCropName: true, cropVariety: true, undersowing: true,
           status: true, workProgress: true, seedingDate: true, harvestDate: true, targetYieldTonsHa: true, actualYieldTonsHa: true,
           operator: { select: { name: true } },
           field: { select: { num: true, name: true, operator: { select: { name: true } } } }
@@ -69,6 +70,7 @@ export const fieldTools = [
       });
       rows.sort((p, q) => byNum({ num: p.num ?? p.field.num }, { num: q.num ?? q.field.num }));
       const out = limitRows(rows, a.limit);
+      const lotYield = await lotYieldSeasonIds(prisma, { year: y });
       return {
         year: y,
         total: out.total,
@@ -80,7 +82,8 @@ export const fieldTools = [
           crop: r.crop, priaCrop: r.priaCropName, variety: r.cropVariety, undersowing: r.undersowing,
           operator: r.operator?.name ?? r.field.operator?.name ?? null,
           status: r.status, progressPct: round2(r.workProgress), seeded: fmtDate(r.seedingDate), harvested: fmtDate(r.harvestDate),
-          targetYieldTHa: round2(r.targetYieldTonsHa), actualYieldTHa: round2(r.actualYieldTonsHa)
+          targetYieldTHa: round2(r.targetYieldTonsHa), actualYieldTHa: round2(r.actualYieldTonsHa),
+          ...(r.actualYieldTonsHa === null && lotYield.has(r.id) ? { yieldAwaitsWeighing: true } : {})
         }))
       };
     }
@@ -129,6 +132,7 @@ export const fieldTools = [
         crop: s.crop, priaCrop: s.priaCropName, variety: s.cropVariety, undersowing: s.undersowing,
         status: s.status, progressPct: round2(s.workProgress), seeded: fmtDate(s.seedingDate), harvested: fmtDate(s.harvestDate),
         targetYieldTHa: round2(s.targetYieldTonsHa), actualYieldTHa: round2(s.actualYieldTonsHa),
+        ...(s.actualYieldTonsHa === null && (await lotYieldSeasonIds(prisma, { id: s.id })).size ? { yieldAwaitsWeighing: true } : {}),
         priaCode: s.field.fieldCode, soilType: s.field.soilType, drainage: s.field.drainageSystem,
         restrictions: (() => {
           const r = seasonRestrictionsSummary(s);

@@ -11,6 +11,7 @@ import type { MasterField, FieldYearlyRecord } from '../types/fieldRegister';
 import type { Crop } from '../types/crop';
 import type { RelatedParty } from '../types/party';
 import { WORK_PHASE_META, FINANCE_STATUS_BADGE, type FieldWork, type Article, type WorkEntry, type WorkType } from '../types/fieldWork';
+import { FINANCE_STATUS_LABEL } from '../types/fieldWork';
 import { FieldWorkEntryDialog } from './FieldWorkEntryDialog';
 import { FieldWorkPlanForm } from './FieldWorkPlanForm';
 import { FinanceModal } from './FinanceModal';
@@ -28,7 +29,6 @@ const WORK_STATUS_TONE: Record<FieldWork['status'], { tone: BadgeTone; variant: 
   IN_PROGRESS: { tone: 'success', variant: 'soft' },
   DONE: { tone: 'success', variant: 'solid' }
 };
-const FINANCE_LABEL = { PENDING: 'Ootab finantsi', CONFIRMED: 'Finants kinnitatud', CHANGED: 'Muudetud – kinnita uuesti' } as const;
 
 // Planeerimata: kandeid pole ja plaan on tühi (aega, materjale, töötajat ega märkusi pole)
 export const isUnplanned = (w: FieldWork) =>
@@ -366,11 +366,11 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                     >
                       <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>
                         <Euro size={10} />
-                        {FINANCE_LABEL[e.financeStatus]}
+                        {FINANCE_STATUS_LABEL[e.financeStatus]}
                       </Badge>
                     </Button>
                   ) : (
-                    <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>{FINANCE_LABEL[e.financeStatus]}</Badge>
+                    <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>{FINANCE_STATUS_LABEL[e.financeStatus]}</Badge>
                   )}
                 </div>
               </EntryRow>

@@ -1,0 +1,5 @@
+{"commit":"442c791","date":"2026-12-17","type":"FEATURE","area":"Laoarvestus","text":"Kevili koormad saab importida Exceli failist: puhas kaal, niiskus ja kvaliteet jõuavad saagipartiisse, oma salvest viidud koorem läheb kirja laoülekandena ja sama saatelehte kaks korda ei impordita."}
+{"commit":"442c791","date":"2026-12-17","type":"IMPROVEMENT","area":"Laoarvestus","text":"Kultuuril on hooajas üks saagipartii, mis tekib koristuskandest ise. Partii aknas on näha iga põllu punkrid, kaal ja saagikus ning millistel põldudel koristuskanne puudub."}
+{"commit":"442c791","date":"2026-12-17","type":"FEATURE","area":"Põllud","text":"Põllu saagikus selgub kaalutud koormatest, kui kultuur on koristatud ja kaalutud. Kui koormatele märkida põld ja põld kaalutuks, on selle põllu t/ha teada kohe."}
+{"commit":"442c791","date":"2026-12-17","type":"IMPROVEMENT","area":"AI ühendus","text":"AI abiline oskab kaalumisele märkida lao ja põllud, näitab Kevili koormate andmeid ning ütleb, kui põllu saagikus ootab veel kaalumist."}
+{"commit":"442c791","date":"2026-12-17","type":"FIX","area":"Laoarvestus","text":"Punkriartikli laokaart avaneb jälle."}

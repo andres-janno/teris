@@ -8,6 +8,7 @@ import { handleHarvestLots } from './harvestLotApi';
 import { getDefaultWarehouseId } from './stock';
 import { parseGrainLoadRows } from '../services/grainLoadParser';
 import { KEVILI_ROWS } from '../services/grainLoadFixture';
+import { harvestTools, harvestWriteTools } from './mcp/tools/harvest';
 
 const T = `test-tenant-grainload-${process.pid}`;
 const T2 = `${T}-b`;
@@ -145,6 +146,19 @@ describe('Kevili koormate import', () => {
     const w = d.json.weighings.find((x: any) => x.load?.waybillNo === 'TST0003');
     expect((await call('DELETE', `/api/harvest-lots/${s.winter}/weighings/${w.id}`)).status).toBe(200);
     expect((await send([row(2)])).json.weighings).toBe(1);
+  });
+
+  it('AI ühendus: koorma põllud, „Põld kaalutud“ ja koormate andmed', async () => {
+    const ctx = { user: user(T), license: { readOnly: false, modules: [] } } as never;
+    const tool = (name: string) => [...harvestTools, ...harvestWriteTools].find((t) => t.name === name) as unknown as { run: (a: object, c: never) => Promise<any> };
+    const lot = 'Talinisu 2025';
+    const before = await run(() => tool('get_harvest_lot').run({ lot }, ctx));
+    const load = before.weighings.find((w: any) => w.load?.waybillNo === 'TST0002');
+    expect(load).toMatchObject({ warehouse: 'Kevili', fields: [], load: { wetTonnes: 30.8, moisturePct: 18.2 } });
+    const set = await run(() => tool('set_harvest_lot_fields').run({ lot, weighingId: load.id, fields: [{ field: 'A' }], field: 'A', weighed: true }, ctx));
+    expect(set.fields[0]).toMatchObject({ weighed: true, known: true, taggedTonnes: 49.44, yieldTHa: 4.94 });
+    expect(set.fields[1]).toMatchObject({ weighed: false, known: false });
+    expect((await run(() => prisma.fieldSeason.findUniqueOrThrow({ where: { id: s.fsA } }))).actualYieldTonsHa).toBeCloseTo(4.944, 2);
   });
 
   it('suletud partiisse kaalumist ei impordita, salvest ülekanne on lubatud', async () => {

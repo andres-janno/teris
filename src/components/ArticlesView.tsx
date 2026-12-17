@@ -22,7 +22,7 @@ import { WarehousesPanel } from './WarehousesPanel';
 import { formatQty } from '../services/units';
 import { articlePriaMatch, ARTICLE_PRIA_STATE_LABEL, type ArticlePriaState } from '../services/articlePria';
 import { Badge, type BadgeTone, Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, PageHeader } from './ui';
-import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellBadgeClass, overuseClass, stockQtyClass } from './ui/variants';
+import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellBadgeClass, overuseClass, stockQtyClass, cellSubClass } from './ui/variants';
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
 
 const fmtQty = formatQty;
@@ -302,6 +302,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                     {isGoods(m.category.group) ? (
                       <TableCell numeric className={stockQtyClass({ sign: (m.stockQty ?? 0) < 0 ? 'out' : (m.stockQty ?? 0) > 0 ? 'in' : undefined })}>
                         {fmtQty(m.stockQty ?? 0)}
+                        {m.category.systemKind === 'BUNKERS' && (m.stockQty ?? 0) > 0 && <div className={cellSubClass}>ootab kaalumist</div>}
                       </TableCell>
                     ) : <TableCell numeric>–</TableCell>}
                     {canManageFinance && <TableCell numeric>{isGoods(m.category.group) ? fmtEur(m.stockValue ?? 0) : '–'}</TableCell>}

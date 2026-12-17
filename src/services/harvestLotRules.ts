@@ -114,6 +114,7 @@ export function splitLot(weighings: LotWeighing[], entries: LotEntryShare[], wei
   const poolTonnes = round6(total - used);
   if (bunkersOf(pool) > 0) {
     const r = computeBunkerTonnes(poolTonnes, pool);
+    if (weighed.size && r.ok && !(r.bunkerTonnes > 0)) return { ok: false, error: 'Kogu kaalutud kogus on kaalutud põldude oma, teistele põldudele kaalu ei jää — lisa puuduvad kaalumised või paranda koormate põlde' };
     return r.ok ? { ok: true, bunkerTonnes: r.bunkerTonnes, fieldBunkerTonnes } : r;
   }
   const rest = round6(poolTonnes - manualTonnesOf(pool));

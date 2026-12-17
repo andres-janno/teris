@@ -208,7 +208,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
       'Oma maa (ha)', 'Rendimaa (ha)', 'Omanik / rendileandja', 'Katastriüksused', 'Maamaks (€/a)', 'Rent (€/a)', 'Operaator', ...RESTRICTION_CSV_HEADERS];
     const lines = filteredRows.map((r) => [
       esc(r.field.num), esc(r.field.name), esc(r.field.fieldCode), r.rec.areaHa ?? '',
-      esc(isCropUndetermined(r.rec.crop) ? '' : r.rec.crop), esc(r.rec.cropVariety), r.rec.targetYieldTonsHa ?? '', r.rec.actualYieldTonsHa ?? '', esc(TENURE_LABEL[r.tenure]),
+      esc(isCropUndetermined(r.rec.crop) ? '' : r.rec.crop), esc(r.rec.cropVariety), r.rec.targetYieldTonsHa ?? '', r.rec.actualYieldTonsHa ?? (r.rec.yieldFromLot ? esc('Selgub pärast kaalumist') : ''), esc(TENURE_LABEL[r.tenure]),
       Math.round(r.ownedHa * 100) / 100, Math.round(r.rentedHa * 100) / 100, esc(r.owners.join('; ')),
       esc(r.parcels.map((p) => p.cadastralCode).join('; ')), Math.round(r.landTaxEur), Math.round(r.rentFeeEur),
       esc(r.field.operatorName), ...restrictionCsvColumns(r.rec.restrictions)
@@ -392,7 +392,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                       </TableCell>
                       <TableCell>{rec.cropVariety || <span className={tableMutedClass}>–</span>}</TableCell>
                       <TableCell numeric>{rec.targetYieldTonsHa != null ? fmtYield(rec.targetYieldTonsHa) : <span className={tableMutedClass}>–</span>}</TableCell>
-                      <TableCell numeric>{rec.actualYieldTonsHa != null ? fmtYield(rec.actualYieldTonsHa) : <span className={tableMutedClass}>–</span>}</TableCell>
+                      <TableCell numeric>{rec.actualYieldTonsHa != null ? fmtYield(rec.actualYieldTonsHa) : <span className={tableMutedClass}>{rec.yieldFromLot ? 'Selgub pärast kaalumist' : '–'}</span>}</TableCell>
                       {weatherEnabled && <TableCell numeric>{fmt0(weatherBySeason.get(rec.fieldSeasonId ?? -1)?.gdd)}</TableCell>}
                       {weatherEnabled && <TableCell numeric>{fmt0(weatherBySeason.get(rec.fieldSeasonId ?? -1)?.precipMm)}</TableCell>}
                       <TableCell>

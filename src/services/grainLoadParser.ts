@@ -1,6 +1,6 @@
 // src/services/grainLoadParser.ts — Kevili koormate tabeli read → koormad (puhas funktsioon; faili loeb grainLoadWorkbook.ts).
 // Veerud leitakse päise nime järgi. Kaalud on tonnides.
-import type { GrainLoadRow } from '../types/grainLoad';
+import type { GrainLoadRow } from '../types/grainLoad.ts';
 
 export const GRAIN_LOAD_SHEET = 'Lõpetatud koormad';
 const REQUIRED = ['Kpv', 'Ladu', 'Saatelehe nr', 'Kaup', 'Märja kaal', 'Puhas kaal'];

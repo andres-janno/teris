@@ -448,12 +448,16 @@ describe('saagipartii kirjutamine', () => {
     expect(created).toMatchObject({ created: true, name: 'Talinisu 1', year: 2026, crop: 'Talinisu', warehouse: 'Kuivati', status: 'OPEN' });
     const dup = await call(H.financeKey, 'create_harvest_lot', { name: 'Talinisu 1', crop: 'Talinisu', warehouse: 'Kuivati', year: 2026 });
     expect(dup.isError).toBe(true);
-    const fieldWh = await call(H.financeKey, 'create_harvest_lot', { name: 'X', crop: 'Talinisu', warehouse: 'Põhi', year: 2026 });
-    expect(fieldWh.isError).toBe(false); // põhiladu sobib hoidlaks
+    const second = await call(H.financeKey, 'create_harvest_lot', { name: 'X', crop: 'Talinisu', warehouse: 'Põhi', year: 2026 });
+    expect(second.isError).toBe(true); // kultuuril on hooajas üks partii
 
     const w = (await call(H.financeKey, 'create_harvest_lot_weighing', { lot: 'Talinisu 1', tonnes: 12.5, date: '05.08.2026', notes: 'Kaalusedel 7' })).data;
     expect(w.weighing).toMatchObject({ date: '05.08.2026', tonnes: 12.5 });
     expect(w.lot.totalWeighedTonnes).toBe(12.5);
+
+    // Põllu märkimine: partiis pole selle põllu koristuskannet
+    const noField = await call(H.financeKey, 'set_harvest_lot_fields', { lot: 'Talinisu 1', field: 'Olematu', weighed: true });
+    expect(noField.isError).toBe(true);
 
     const cost = (await call(H.financeKey, 'create_harvest_lot_cost', { lot: 'Talinisu 1', article: 'Ammooniumnitraat', quantity: 10, date: '06.08.2026' })).data;
     expect(cost.cost).toMatchObject({ article: 'Ammooniumnitraat', isService: false, quantity: 10, unit: 'kg' });
@@ -475,7 +479,7 @@ describe('saagipartii kirjutamine', () => {
     expect(missing.isError).toBe(true);
     expect(missing.text).toContain('Kaalumist ei leitud');
     expect((await call(H.financeKey, 'delete_harvest_lot', { lot: 'Talinisu A' })).data).toEqual({ deleted: true, lot: 'Talinisu A (2026)' });
-    expect((await call(H.financeKey, 'list_harvest_lots', { year: 2026 })).data.rows.map((r: { name: string }) => r.name)).toEqual(['X']);
+    expect((await call(H.financeKey, 'list_harvest_lots', { year: 2026 })).data.rows).toEqual([]);
   });
 });
 

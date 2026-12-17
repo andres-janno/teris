@@ -219,14 +219,8 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
     return { ratePerHa: '', total: '', priaKind: '', priaSpec: '' };
   });
   const [editArticle, setEditArticle] = useState<Article | null>(null);
-  // Koristuskande partii ja tonnide käsitsi sisestus (imporditud kanne on alati käsitsi)
+  // Tonnide käsitsi sisestus (imporditud kanne on alati käsitsi); partii leiab server kultuuri ja hooaja järgi
   const [manual, setManual] = useState(imported || (entry?.harvestTonnesManual ?? false));
-  const [lotId, setLotId] = useState(entry?.harvestLotId ?? '');
-  const [openLots, setOpenLots] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => {
-    if (!isHarvest) return;
-    api.getOpenHarvestLots(work.fieldSeasonId).then(setOpenLots).catch(() => setOpenLots([]));
-  }, [isHarvest, work.fieldSeasonId]);
   // Uue koristuskande saagi tüübid hooaja vaikeväärtustest (tühja välja täidab, kasutaja muudab vabalt)
   useEffect(() => {
     if (!isHarvest || entry) return;
@@ -435,7 +429,6 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
     if (rows.some((r) => !r.articleId && r.label.trim())) return setError('Vali toode Kulumaterjalidest');
     // Valitud toode ilma koguseta jääks salvestamisel kõrvale (ka imporditud PRIA rida) — nõua kogust
     const noQuantity = rows.find((r) => r.articleId && !((parseNum(r.total) ?? 0) > 0));
-    if (isHarvest && !manual && !entry?.harvestLotId && openLots.length > 1 && !lotId) return setError('Vali saagipartii');
     if (isHarvest && !manual && parseNum(harvest.bunkers ?? '') == null) return setError('Sisesta punkrite arv');
     // Materjali kogus kokku arvutatakse pindalast — ilma pindalata oleks see 0
     if (noQuantity && !(areaNum > 0) && parseNum(noQuantity.ratePerHa) != null) return setError('Sisesta tehtud pindala');
@@ -476,8 +469,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                 priaSpec: harvest.priaSpec || null
               }
             : null,
-          // Muutmisel saadetakse partii ainult siis, kui kasutaja valis teise; muidu jääb senine (kultuur võis vahepeal muutuda)
-          harvestLotId: isHarvest && lotId && lotId !== (entry?.harvestLotId ?? '') ? lotId : null,
+          harvestLotId: null, // server leiab partii ise; muutmisel jääb senine
           harvestTonnesManual: isHarvest ? manual : false,
           harvestTonnes: null,
           harvestBunkers: isHarvest ? parseNum(harvest.bunkers ?? '') : null,
@@ -490,6 +482,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
       // Pildid: uue kande ootel failid laetakse nüüd üles; olemasoleva kande pooleli üleslaadimised ootame ära
       const { failed } = await attachments.flushTo({ type: 'workEntry', id: saved.id });
       if (failed > 0) await alertDialog(`Kanne on salvestatud, aga ${failed} faili jäi üles laadimata. Ava kanne uuesti ja lisa need käsitsi.`);
+      if (saved.harvestNotice) await alertDialog(saved.harvestNotice);
       if (saved.inventoryNotice) await alertDialog(saved.inventoryNotice);
       onSaved();
     } catch (err) {
@@ -840,18 +833,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
             {isHarvest && (
               <section className={workFormSectionClass}>
                 <h4>Saak</h4>
-                {(openLots.length > 1 || (openLots.length > 0 && !!entry?.harvestLotId && !openLots.some((l) => l.id === entry.harvestLotId))) && (
-                  <Field label="Saagipartii" htmlFor="we-lot">
-                    <FilterSelect fill id="we-lot" value={lotId} onChange={setLotId} options={[
-                      ...(!entry?.harvestLotId ? [{ value: '', label: '– vali partii –' }] : []),
-                      ...(entry?.harvestLotId && !openLots.some((l) => l.id === entry.harvestLotId) ? [{ value: entry.harvestLotId, label: entry.harvestLotName ?? '' }] : []),
-                      ...openLots.map((l) => ({ value: l.id, label: l.name }))
-                    ]} />
-                  </Field>
-                )}
-                {entry?.harvestLotName && !(openLots.length > 1 || (openLots.length > 0 && !!entry?.harvestLotId && !openLots.some((l) => l.id === entry.harvestLotId))) && (
-                  <p className="text-sm">Partii: {entry.harvestLotName}</p>
-                )}
+                {entry?.harvestLotName && <p className="text-sm">Partii: {entry.harvestLotName}</p>}
                 <CheckboxField checked={manual} disabled={imported} onCheckedChange={setManual} label="Sisesta tonnid käsitsi" />
                 <HarvestEditor
                   value={harvest}
