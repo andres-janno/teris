@@ -39,5 +39,12 @@ describe('Kevili koormate tabel', () => {
     expect(matchesGoods('01KAER', 'Kaer')).toBe(true);
     expect(matchesGoods('00NISU', 'Kaer')).toBe(false);
     expect(matchesGoods('00', 'Kaer')).toBe(false);
+    expect(matchesGoods('06SÖÖDAODER', 'Talioder')).toBe(true);
+    expect(matchesGoods('06SÖÖDAODER', 'Suvioder')).toBe(true);
+    expect(matchesGoods('ÕLLEODER', 'Suvioder')).toBe(true);
+    expect(matchesGoods('06SÖÖDAODER', 'Talinisu')).toBe(false);
+    expect(matchesGoods('07RAPS', 'Taliraps')).toBe(true);
+    expect(matchesGoods('11KAER', 'Kaer')).toBe(true);
+    expect(matchesGoods('14UBA', 'Põlduba')).toBe(true);
   });
 });

@@ -25,9 +25,9 @@ export function grainLoadDate(v: string): string | null {
   return new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000).toISOString().slice(0, 10);
 }
 
-/** Kas kaup („00NISU“) sobib kultuuriga („Talinisu“, „Suvinisu“). */
+/** Kas kaup („00NISU“, „06SÖÖDAODER“) sobib kultuuriga („Talinisu“, „Suvioder“); kasutusotstarve nimes ei loe. */
 export function matchesGoods(goods: string, cropName: string): boolean {
-  const g = goods.toLowerCase().replace(/^\d+\s*/, '').trim();
+  const g = goods.toLowerCase().replace(/^\d+\s*/, '').replace(/^(sööda|toidu|õlle|linnase|mahe)\s*/, '').trim();
   const c = cropName.toLowerCase().trim();
   return g.length > 1 && c.length > 1 && (c.includes(g) || g.includes(c));
 }
