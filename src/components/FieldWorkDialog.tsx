@@ -330,7 +330,7 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
               )}>
                 <div className={ENTRY_WHEN}>
                   <strong className="text-sm leading-natural text-foreground">{formatDate(e.date)}</strong>
-                  {e.startTime && e.endTime && <span className="text-xs leading-natural text-muted-foreground">{e.startTime}–{e.endTime}</span>}
+                  {(e.startTime || e.endTime) && <span className="text-xs leading-natural text-muted-foreground">{[e.startTime, e.endTime].filter(Boolean).join('–')}</span>}
                 </div>
                 <div className="flex min-w-0 flex-col gap-0.5 @max-[561px]:col-span-full @max-[561px]:row-start-2">
                   <div className="text-xs leading-natural text-foreground">

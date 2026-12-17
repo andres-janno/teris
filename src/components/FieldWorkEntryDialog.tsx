@@ -420,7 +420,6 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
     if (!date) return setError('Kuupäev on kohustuslik');
     if (activity === PRIA_ACTIVITY.PLANT_PROTECTION && !workerId) return setError('Taimekaitsetöö teostaja on kohustuslik');
     if (!workerId && !imported) return setError('Vali töötaja');
-    if ((!startTime || !endTime) && !imported) return setError('Vali algus- ja lõpukellaaeg');
     if (equipmentHours != null && !vehicleId && !implementId) return setError('Vali masin ja/või haakeriist, mille töötunnid sisestasid');
     if (startTime && endTime && timeToMinutes(endTime) <= timeToMinutes(startTime)) {
       return setError('Lõpukellaaeg peab olema alguse omast suurem');
@@ -631,11 +630,11 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                     options={[{ value: '', label: '– valimata –' }, ...workerOptions.map((w) => ({ value: w.id, label: w.name }))]} />
                 </FilterClear>
               </Field>
-              <Field label={`Algus${imported ? '' : ' *'}`} htmlFor="we-start-time">
+              <Field label="Algus" htmlFor="we-start-time">
                 <FilterSelect fill id="we-start-time" value={startTime} onChange={handleStartTimeChange}
                   options={timeOptions('– algus –', startOptions)} />
               </Field>
-              <Field label={`Lõpp${imported ? '' : ' *'}`} htmlFor="we-end-time">
+              <Field label="Lõpp" htmlFor="we-end-time">
                 <FilterSelect fill id="we-end-time" value={endTime} onChange={handleEndTimeChange}
                   options={timeOptions('– lõpp –', endOptions)} />
               </Field>
