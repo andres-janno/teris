@@ -137,7 +137,9 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   const [workerId, setWorkerId] = useState(entry?.workerId ?? (entry ? '' : work.plannedWorkerId ?? (workers.length === 1 ? workers[0].id : '')));
   const [startTime, setStartTime] = useState(entry?.startTime ?? '');
   const [endTime, setEndTime] = useState(entry?.endTime ?? '');
-  const [laborHours, setLaborHours] = useState(fmt(entry?.laborHours));
+  const [laborHours, setLaborHours] = useState<number | null>(rnd(entry?.laborHours));
+  // Mõlemad kellaajad olemas → tööaeg arvutatakse; muidu sisestatakse käsitsi
+  const laborFromTimes = !!startTime && !!endTime;
 
   const startOptions = useMemo(() => {
     if (startTime && !TIME_OPTIONS.includes(startTime)) {
@@ -155,36 +157,22 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
     return filtered;
   }, [startTime, endTime]);
 
-  const handleStartTimeChange = (val: string) => {
-    setStartTime(val);
-    let curEnd = endTime;
-    if (val && curEnd && timeToMinutes(curEnd) <= timeToMinutes(val)) {
-      curEnd = '';
-      setEndTime('');
-    }
-    if (val && curEnd && timeToMinutes(curEnd) > timeToMinutes(val)) {
-      const diff = timeToMinutes(curEnd) - timeToMinutes(val);
-      const h = Math.round((diff / 60) * 100) / 100;
-      setLaborHours(fmt(h));
-    } else {
-      setLaborHours('');
+  const applyTimes = (start: string, end: string) => {
+    setStartTime(start);
+    setEndTime(end);
+    if (start && end) {
+      const diff = timeToMinutes(end) - timeToMinutes(start);
+      setLaborHours(diff > 0 ? Math.round((diff / 60) * 100) / 100 : null);
+    } else if (laborFromTimes) {
+      // Arvutatud tööaeg kaob koos kellaajaga; käsitsi sisestatu jääb alles
+      setLaborHours(null);
     }
   };
 
-  const handleEndTimeChange = (val: string) => {
-    setEndTime(val);
-    if (startTime && val) {
-      if (timeToMinutes(val) <= timeToMinutes(startTime)) {
-        setLaborHours('');
-        return;
-      }
-      const diff = timeToMinutes(val) - timeToMinutes(startTime);
-      const h = Math.round((diff / 60) * 100) / 100;
-      setLaborHours(fmt(h));
-    } else {
-      setLaborHours('');
-    }
-  };
+  const handleStartTimeChange = (val: string) =>
+    applyTimes(val, val && endTime && timeToMinutes(endTime) <= timeToMinutes(val) ? '' : endTime);
+
+  const handleEndTimeChange = (val: string) => applyTimes(startTime, val);
   const [vehicleId, setVehicleId] = useState(entry?.vehicleId ?? '');
   const [implementId, setImplementId] = useState(entry?.implementId ?? '');
   const [equipmentHours, setEquipmentHours] = useState<number | null>(rnd(entry?.equipmentHours));
@@ -314,8 +302,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
     setStartTime(s.startTime);
     setEndTime(s.endTime);
     const tripMins = timeToMinutes(s.endTime) - timeToMinutes(s.startTime);
-    const hStr = tripMins > 0 ? fmt(Math.round((tripMins / 60) * 100) / 100) : '';
-    setLaborHours(hStr);
+    setLaborHours(tripMins > 0 ? Math.round((tripMins / 60) * 100) / 100 : null);
     setEquipmentHours(tripMins > 0 ? rnd(Math.round((tripMins / 60) * 100) / 100) : null);
     // Kütus: põllu kütus + osa teekütusest (sõitude registrist)
     // Tühja kütusega sõit ei jäta eelmise soovituse kütust; kasutaja sisestatut ei puututa
@@ -445,7 +432,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
           priaPhosphorusContent: activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus ? priaPhosphorusContent : null,
           priaSoilSampleYear: activity === PRIA_ACTIVITY.FERTILIZING && priaHighPhosphorus ? priaSoilSampleYear : null,
           workerId: workerId || null,
-          laborHours: parseNum(laborHours),
+          laborHours,
           startTime: startTime || null,
           endTime: endTime || null,
           vehicleId: vehicleId || null,
@@ -639,15 +626,20 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                   options={timeOptions('– lõpp –', endOptions)} />
               </Field>
               <Field label="Tööaeg, h" htmlFor="we-labor">
-                <Input
-                  id="we-labor"
-                  numeric
-                  readOnly
-                  tabIndex={-1}
-                  value={laborHours}
-                  placeholder="–"
-                  title="Arvutatakse alguse ja lõpu kellaajast"
-                />
+                {laborFromTimes ? (
+                  <Input
+                    id="we-labor"
+                    numeric
+                    readOnly
+                    tabIndex={-1}
+                    value={fmt(laborHours)}
+                    placeholder="–"
+                    title="Arvutatakse alguse ja lõpu kellaajast"
+                  />
+                ) : (
+                  <NumberInput id="we-labor" min={0} value={laborHours} onChange={setLaborHours}
+                    title="Sisesta käsitsi või vali algus ja lõpp" />
+                )}
               </Field>
             </div>
 
