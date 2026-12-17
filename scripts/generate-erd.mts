@@ -105,7 +105,7 @@ const DOMAINS: Domain[] = [
   {
     title: 'Laoarvestus',
     intro: 'Kulumaterjalide laod, laokanded ja laoseisu koond. Põllutöö kande materjalid kantakse maha kande lao (`WorkEntry.warehouseId`) järgi.',
-    models: ['Warehouse', 'StockDocument', 'StockDocumentLine', 'ArticleStock', 'HarvestLot', 'HarvestLotWeighing', 'HarvestLotCost'],
+    models: ['Warehouse', 'StockDocument', 'StockDocumentLine', 'ArticleStock', 'HarvestLot', 'HarvestLotWeighing', 'HarvestLotWeighingField', 'HarvestLotField', 'GrainLoad', 'HarvestLotCost'],
     notes: [
       '`warehouses` — laod; täpselt üks põhiladu (`isDefault`); valikuline seos huvipunktiga (`poiId`).',
       '`stock_documents` / `stock_document_lines` — laokanded: arvele võtmine (summa km-ta), mahakandmine (põhjus), ülekanne (lähte- ja sihtladu). `fifoCost` ja `shortageQty` arvutab süsteem.',
@@ -160,6 +160,9 @@ const DESCRIPTIONS: Record<string, string> = {
   HarvestLot: 'Saagipartii: hooaja ja kultuuri koristuse kaalumine ja kuivatus',
   HarvestLotWeighing: 'Partii kaalumine (tonnid, terade lao sissetulek)',
   HarvestLotCost: 'Partii kuivatuskulu (teenus või kaup)',
+  HarvestLotWeighingField: 'Kaalumisel olnud vilja põld (vabatahtlik; mitme põllu koorem punkrite järgi)',
+  HarvestLotField: 'Märge „Põld kaalutud“ partiis',
+  GrainLoad: 'Kevili koorem (import): kaalud, niiskus, kvaliteet; seotud kaalumise või ülekandega',
   RelatedParty: 'Seotud isik/ettevõte: töötaja, omanik, operaator, partner',
   User: 'Rakenduse kasutaja (ettevõtte), rollid',
   Session: 'Kasutaja sessioon',

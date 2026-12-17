@@ -10,7 +10,7 @@ describe('scopeTenantArgs', () => {
     expect(TENANT_MODELS.has('Session')).toBe(false);
     expect(TENANT_MODELS.has('Tenant')).toBe(false);
     expect(TENANT_MODELS.has('TenantLicense')).toBe(false);
-    expect(TENANT_MODELS.size).toBe(46);
+    expect(TENANT_MODELS.size).toBe(49);
   });
 
   it('hommikuse kokkuvõtte tabelid: pritsimisreeglid on ettevõtte oma, prognoosiruut platvormi oma', () => {

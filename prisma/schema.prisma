@@ -220,6 +220,8 @@ model FieldSeason {
   fieldWorks       FieldWork[]
   tripFields       VehicleTripField[]
   restrictions     FieldSeasonRestriction[]
+  harvestWeighingFields HarvestLotWeighingField[]
+  harvestLotFields      HarvestLotField[]
 
   @@unique([fieldId, year])
   @@index([fieldId])
@@ -1315,6 +1317,7 @@ model Warehouse {
   stock         ArticleStock[]
   defaultFor    Article[]        @relation("ArticleDefaultWarehouse")
   harvestLots   HarvestLot[]
+  weighings     HarvestLotWeighing[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -1343,6 +1346,7 @@ model StockDocument {
   supplier    RelatedParty?       @relation("StockDocSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
   lines       StockDocumentLine[]
   attachments Attachment[]
+  grainLoad   GrainLoad?
 
   @@index([date])
   @@index([warehouseId])
@@ -1428,6 +1432,7 @@ model HarvestLot {
   entries   WorkEntry[]
   weighings HarvestLotWeighing[]
   costs     HarvestLotCost[]
+  weighedFields HarvestLotField[]
 
   @@unique([tenantId, name])
   @@index([seasonId])
@@ -1444,18 +1449,92 @@ model HarvestLotWeighing {
   tenantId  String   @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id") // Ettevõte; täitub päringu kontekstist
   lotId     String
   date      DateTime
-  tonnes    Float
+  tonnes    Float // puhas kaal (pärast niiskuse mahaarvamist)
+  warehouseId String? // kus vili kaaluti ja kuhu tonnid arvele tulevad; tühi (vanad read) = partii ladu
   notes     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   createdBy String? // looja kasutajatunnus (täidetakse automaatselt)
   updatedBy String? // viimase muutja kasutajatunnus (täidetakse automaatselt)
 
-  lot HarvestLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  lot       HarvestLot                @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  warehouse Warehouse?                @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  fields    HarvestLotWeighingField[]
+  load      GrainLoad?
 
   @@index([lotId])
+  @@index([warehouseId])
   @@index([tenantId])
   @@map("harvest_lot_weighings")
+}
+
+// Millise põllu vili kaalumisel oli (vabatahtlik). Mitme põllu koorem jagatakse punkrite järgi.
+model HarvestLotWeighingField {
+  id            String @id @default(cuid())
+  tenantId      String @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id") // Ettevõte; täitub päringu kontekstist
+  weighingId    String
+  fieldSeasonId Int
+  bunkers       Float? // põllu punkrid selles koormas; kohustuslik, kui koormas on mitu põldu
+
+  weighing    HarvestLotWeighing @relation(fields: [weighingId], references: [id], onDelete: Cascade)
+  fieldSeason FieldSeason        @relation(fields: [fieldSeasonId], references: [id], onDelete: Cascade)
+
+  @@unique([weighingId, fieldSeasonId])
+  @@index([fieldSeasonId])
+  @@index([tenantId])
+  @@map("harvest_lot_weighing_fields")
+}
+
+// „Põld kaalutud“: kõik põllu koormad on kaalumistel märgitud, põllu tonnid tulevad tema enda koormatest
+model HarvestLotField {
+  id            String   @id @default(cuid())
+  tenantId      String   @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id") // Ettevõte; täitub päringu kontekstist
+  lotId         String
+  fieldSeasonId Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  createdBy     String? // looja kasutajatunnus (täidetakse automaatselt)
+  updatedBy     String? // viimase muutja kasutajatunnus (täidetakse automaatselt)
+
+  lot         HarvestLot  @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  fieldSeason FieldSeason @relation(fields: [fieldSeasonId], references: [id], onDelete: Cascade)
+
+  @@unique([lotId, fieldSeasonId])
+  @@index([fieldSeasonId])
+  @@index([tenantId])
+  @@map("harvest_lot_fields")
+}
+
+// Kevili koorem (imporditud „Lõpetatud koormad“ lehelt). Täpselt üks viide: kaalumine (põllult või ahjust)
+// või laokanne (ülekanne oma salvest). Selle kustutamisel kaob ka koorem ja selle saab uuesti importida.
+model GrainLoad {
+  id              String   @id @default(cuid())
+  tenantId        String   @default(dbgenerated("current_setting('app.tenant_id')")) @map("tenant_id") // Ettevõte; täitub päringu kontekstist
+  waybillNo       String // saatelehe nr; väldib topeltimporti
+  date            DateTime
+  terminal        String // faili „Ladu“, nt "Rõngu saakide terminal"
+  vehicleNo       String?
+  goods           String // faili „Kaup“, nt "00NISU"
+  goodsDetail     String? // faili „Täpsustatud kaup“, nt "03TOIDUNISU III"
+  grossTonnes     Float?
+  tareTonnes      Float?
+  wetTonnes       Float // märg kaal
+  netTonnes       Float // puhas kaal
+  moisturePct     Float?
+  quality         Json? // { "PROTEIIN (%)": 12.1, … } — ainult failis olevad väärtused
+  weighingId      String?  @unique
+  stockDocumentId String?  @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  createdBy       String? // looja kasutajatunnus (täidetakse automaatselt)
+  updatedBy       String? // viimase muutja kasutajatunnus (täidetakse automaatselt)
+
+  weighing      HarvestLotWeighing? @relation(fields: [weighingId], references: [id], onDelete: Cascade)
+  stockDocument StockDocument?      @relation(fields: [stockDocumentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, waybillNo])
+  @@index([tenantId])
+  @@map("grain_loads")
 }
 
 // Kuivatuskulu: teenus (tunnid, hind artiklist) või kaup (laost maha FIFO-ga)
