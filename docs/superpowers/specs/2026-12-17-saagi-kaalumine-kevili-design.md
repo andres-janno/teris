@@ -4,27 +4,35 @@ Kuupäev: 2026-12-17. Staatus: ootab kasutaja ülevaatust. Muudab otsuseid dokum
 
 ## Eesmärk
 
-Põllu tegelik saagikus (t/ha) arvutatakse koristatud punkritest ja kaalutud tonnidest. Kaal tuleb Kevili koormate failist või oma salve kaalumisest. Saagikus selgub alles siis, kui kogu kultuur on koristatud ja kaalutud.
+Põllu tegelik saagikus (t/ha) arvutatakse koristatud punkritest ja kaalutud tonnidest. Kaal tuleb Kevili koormate failist või oma salve kaalumisest. Saagikus selgub siis, kui kogu kultuur on koristatud ja kaalutud, või varem, kui põllu kõik koormad on põllule märgitud.
 
 ## Otsused (kasutaja, 2026-12-17)
 
 - Koristusel pannakse kirja ainult punkrid, ka poolikud (0,5).
-- Kaal tuleb Kevilist või oma salvest. Koormat põldudega ei seota.
-- Kultuuri kogu kaal jagatakse kõigile selle kultuuri punkritele võrdselt.
-- Enne kultuuri sulgemist saagikust ei näidata.
+- Kaal tuleb Kevilist või oma salvest.
+- Kaalumisele saab vabatahtlikult märkida põllu või mitu põldu. Mitme põllu koorem jagatakse punkrite järgi.
+- Põllul on märge „Põld kaalutud“: kõik selle põllu koormad on märgitud. Sellise põllu tonnid tulevad tema enda koormatest.
+- Ülejäänud kaal jagatakse ülejäänud punkritele võrdselt.
+- Saagikust näidatakse pärast kultuuri sulgemist või pärast märget „Põld kaalutud“.
+- Partii ise jääb kultuuripõhiseks, põllupõhiseid partiisid ei tehta.
 - Koorem põllult või ahjust = kaalumine. Koorem oma salvest = laoülekanne salv → Kevili, saaki ei suurenda.
 - Arvesse läheb puhas kaal, mitte märg kaal.
 
 ## Arvutus
 
-- Punkri kaal = (kaalumiste puhas kaal kokku − käsitsi tonnidega kannete tonnid) / ülejäänud kannete punkrid. Olemasolev `computeBunkerTonnes`, ei muutu.
-- Kande tonnid = punkrid × punkri kaal (`entryHarvestTonnes`, ei muutu).
+- **Kaalutud põld:** põllu tonnid = talle märgitud kaalumiste osade summa. Mitme põlluga kaalumise osa = puhas kaal × põllu punkrid koormas / koorma punkrid kokku.
+- **Ülejäänud põllud:** punkri kaal = (kaalumiste puhas kaal kokku − kaalutud põldude tonnid − ülejäänud põldude käsitsi tonnid) / ülejäänud põldude käsitsi tonnideta kannete punkrid. `computeBunkerTonnes` laieneb selle võrra; kui ühtki põldu pole kaalutuks märgitud, on tulemus sama mis praegu.
+- Põllule märgitud kaalumine ilma märketa „Põld kaalutud“ jääb ühisesse keskmisse.
+- Kaalutud põllu tonnidest lahutatakse tema käsitsi tonnidega kanded, ülejäänu jagatakse tema teistele kannetele punkrite järgi. Negatiivne tulemus on viga.
+- Keskmisest arvutatud kande tonnid = punkrid × punkri kaal (`entryHarvestTonnes`, ei muutu).
 - Põllu saagikus = põllu koristuskannete tonnid / koristatud pindala.
 - Koristatud pindala = kannete pindalade summa, kuid mitte üle põllu hooaja pindala. Kui mõnel kandel pindala puudub, kasutatakse põllu hooaja pindala.
 
 Näide: 536,6 t ja 80,5 punkrit → 6,67 t punkri kohta. Põld 12,5 punkri ja 20 ha-ga → 83,3 t → 4,17 t/ha.
 
-Teadlik lihtsustus: kõik punkrid loetakse võrdse kaaluga. Märjemalt koristatud või vajaka jäänud punkriga põllu saagikus on seetõttu nihkes.
+Näide kaalutud põlluga: samad kogused, põllule A (20 ha, 12,5 punkrit) on märgitud 88 t → 4,40 t/ha. Teised põllud: (536,6 − 88) / 68 = 6,60 t punkri kohta.
+
+Teadlik lihtsustus: keskmisest arvutatud põldudel loetakse kõik punkrid võrdse kaaluga. Märjemalt koristatud või vajaka jäänud punkriga põllu saagikus on seetõttu nihkes.
 
 ## Partii: üks kultuuri ja hooaja kohta
 
@@ -38,6 +46,23 @@ Teadlik lihtsustus: kõik punkrid loetakse võrdse kaaluga. Märjemalt koristatu
 `HarvestLotWeighing` saab välja `warehouseId` (kus vili kaaluti). Tühi väärtus vanadel ridadel = partii ladu. Tonnid tulevad arvele kaalumise lattu. Partii `warehouseId` jääb uue kaalumise vaikimisi laoks. Põllu ladu valida ei saa.
 
 Oma salve kaalumine sisestatakse käsitsi nagu praegu, lisaks ladu. Vormi juures on tekst: „Kaal pärast kuivatamist“.
+
+## Põld kaalumisel
+
+Andmed:
+
+- `HarvestLotWeighingField` (`harvest_lot_weighing_fields`): kaalumine, põllu hooaeg, punkrid. Punkrid on kohustuslikud, kui põlde on mitu. Sama põld kaalumisel üks kord.
+- `HarvestLotField` (`harvest_lot_fields`): partii, põllu hooaeg, märkimise aeg. Rea olemasolu = „Põld kaalutud“.
+
+Reeglid:
+
+- Valida saab ainult põlde, millel on selles partiis koristuskanne. Ülekandel salvest põldu ei ole. Kuivatis segunenud vilja puhul jääb põld tühjaks.
+- Põllu saab märkida importimise eelvaates (ka mitmele reale korraga), käsitsi kaalumisel ja hiljem partii vaates, kuni partii on lahtine.
+- Partii vaates on põldude tabel: põld, koristatud ha, punkrid, märgitud tonnid, punkri kaal, t/ha, märge „Põld kaalutud“.
+- Märkida saab põllu, millele on märgitud vähemalt üks kaalumine ja millel on punkritega kanne. Märkimisel täituvad kohe tema kannete tonnid ja põllu tegelik saak, ka lahtises partiis. Märke eemaldamine tühjendab need.
+- Kaalutud põllu kaalumise lisamine, muutmine või kustutamine arvutab põllu uuesti. Uus koristuskanne või punkrite muutus eemaldab märke ja kasutaja saab selle kohta teate. Viimase kaalumise kustutamine eemaldab samuti märke.
+- Hoiatus, kui kaalutud põllu punkri kaal erineb ülejäänud põldude keskmisest üle 25%. Lahtises partiis näidatakse seda alles sulgemise eelvaates, sest varem pole keskmine teada.
+- Kui kõik põllud on kaalutud ja üle 0,01 t on põlluta, ei saa partiid sulgeda: teade nimetab põlluta tonnid. Sel juhul on partii `bunkerTonnes` kogukaal / kõik punkrid (ainult kulude jaotuse jaoks).
 
 ## Kevili fail
 
@@ -64,7 +89,7 @@ Koht: Laoarvestus → Saagipartiid, nupp „Impordi Kevili koormad“. Õigus na
 
 1. Vali fail.
 2. Vali Kevili ladu. Terises on selleks praegu ladu „Rõngu“, failis „Rõngu saakide terminal“. Vaikimisi pakutakse ladu, kuhu sama terminali koormad viimati imporditi.
-3. Eelvaade: kuupäev, saateleht, kaup, märg kaal, niiskus, puhas kaal, kust tuli, partii. All koormate arv ja kogukaalud.
+3. Eelvaade: kuupäev, saateleht, kaup, märg kaal, niiskus, puhas kaal, kust tuli, partii, põld (vabatahtlik). All koormate arv ja kogukaalud.
 4. Salvesta. Kogu import on üks tehing: kas kõik valitud read või mitte ükski.
 
 Rea reeglid:
@@ -87,36 +112,37 @@ Sulgemise keelavad olemasolevad vead (punkreid pole, kaal väiksem kui käsitsi 
 
 Sulgemisel, ühes tehingus:
 
-1. Arvutatakse punkri kaal ja kannete tonnid (olemasolev).
+1. Arvutatakse ülejäänud põldude punkri kaal ja kannete tonnid. Kaalutud põldude tonnid ei muutu.
 2. Põllu hooaja `actualYieldTonsHa` täidetakse põldudel, millel on partiis punkritega kanne. Varasem käsitsi väärtus kirjutatakse üle.
 3. Punkrid kantakse maha sealt, kus nad laoseisu järgi on: esmalt kande põllu laost, siis ladudest, kuhu sealt üle kanti, lõpuks partii laost. Jaotuse teeb puhas funktsioon `allocateBunkerWriteOff`. Kuupäev on viimane partii kaalumisest, koristusest ja punkrite ülekandest. Praegu kantakse kõik maha partii laost, mis jätab vedudeta põllu lao lõputult plussi.
 
-Uuesti avamine tühjendab punkri kaalu ja samade põldude saagikuse ning võtab mahakandmise tagasi.
+Uuesti avamine tühjendab punkri kaalu ja keskmisest arvutatud põldude saagikuse (kaalutud põldude oma jääb) ning võtab mahakandmise tagasi.
 
 ## Kuvamine
 
-- Lahtise partiiga põllul on põldude tabelis ja põllu vormil tegeliku saagi asemel „Selgub pärast kaalumist“, mitte 0.
+- Lahtise partiiga põllul, mis pole kaalutuks märgitud, on põldude tabelis ja põllu vormil tegeliku saagi asemel „Selgub pärast kaalumist“, mitte 0.
 - Punkritega partii põllul ei saa tegelikku saaki käsitsi muuta. Teistel põldudel jääb väli nagu on. Reegel kehtib ka serveris.
 - PRIA põlluraamatu import ei kirjuta üle saagikust, mis tuleb partiist.
 - Partii vaates on kaalumistel koht, saateleht, märg kaal, niiskus ja puhas kaal. Kvaliteedinäitajad avanevad realt.
 - Laoseisus on lahtise partii punkritel märge „ootab kaalumist“, et neid tonnidele otsa ei liidetaks.
-- AI ühendus: kaalumise lisamisel saab anda lao, partii detailides on koormate andmed, põldude vastuses on märge, et saak ootab kaalumist. Faili import AI kaudu ei kuulu siia etappi.
+- AI ühendus: kaalumise lisamisel saab anda lao ja põllud, põldu saab märkida kaalutuks, partii detailides on koormate andmed, põldude vastuses on märge, et saak ootab kaalumist. Faili import AI kaudu ei kuulu siia etappi.
 
 ## PRIA
 
-Saatmise loogikat see töö ei muuda. Tagajärg: PRIA nõuab koristuskandel saagi kogust, seega punkritega koristuskannet ei saa PRIA-sse saata enne kultuuri sulgemist (`buildActivity.ts`: „Saagi kogus puudub“). Kui kultuur avatakse uuesti ja tonnid muutuvad, tuleb juba saadetud kanne uuesti saata.
+Saatmise loogikat see töö ei muuda. Tagajärg: PRIA nõuab koristuskandel saagi kogust, seega punkritega koristuskannet ei saa PRIA-sse saata enne, kui põld on kaalutuks märgitud või kultuur suletud (`buildActivity.ts`: „Saagi kogus puudub“). Kui tonnid hiljem muutuvad, tuleb juba saadetud kanne uuesti saata.
 
 ## Testid
 
 - Fail: päise järgi lugemine, kuupäeva ümardus, puuduv veerg, 20 koormat summadega 564,44 t märga ja 536,613 t puhast kaalu. Testifail on anonüümitud.
 - Import: topelt saateleht, mitu sobivat partiid, suletud partii, ülekanne salvest, miinusesse viiv ülekanne, kogu tehingu tagasivõtmine, õigused, teise ettevõtte andmed.
 - Arvutus: 0,5 punkrit, käsitsi tonnidega kanne, mitu kannet samal põllul, puuduv pindala, pindalade summa üle põllu pindala.
+- Kaalutud põld: näite arvud (4,40 t/ha ja 6,60 t), mitme põllu koorem punkrite järgi, märkimata osaline põld läheb keskmisse, käsitsi kanne samal põllul, märke eemaldumine uue koristuskande järel, kõik põllud kaalutud ja jääk põlluta, 25% hoiatus.
 - Sulgemine ja avamine: saagikus täitub ja tühjeneb, punkrite laoseis on pärast sulgemist null nii vedudega kui ilma, teise aasta sama kultuuri punkrid ei muutu.
 - Koristuskanne suletud partiiga kultuurile annab vea ega loo teist partiid.
 
 ## Kasutuselevõtt
 
-- Andmebaasi muudatused on ainult lisanduvad (uus tabel, üks tühi veerg).
+- Andmebaasi muudatused on ainult lisanduvad (kolm uut tabelit, üks tühi veerg).
 - Vana aasta 2025 saagikust selle failiga arvutada ei saa, kui koristuskannetel punkreid pole.
 - Kasutusjuhendi peatükk ja väljalasketeated (Laoarvestus, Põllud) uuendatakse samas töös.
 
