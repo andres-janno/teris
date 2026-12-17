@@ -1,6 +1,6 @@
 # Saagi kaalumine, Kevili koormate import ja põllu saagikus: disain
 
-Kuupäev: 2026-12-17. Staatus: ootab kasutaja ülevaatust. Muudab otsuseid dokumentides 2026-11-02-saagipartiid ja 2026-11-03-pollu-laod („punkri kaal marsruudi järgi = eraldi partii“ kaotab kehtivuse).
+Kuupäev: 2026-12-17. Staatus: kasutaja kinnitatud 2026-12-17. Muudab otsuseid dokumentides 2026-11-02-saagipartiid ja 2026-11-03-pollu-laod („punkri kaal marsruudi järgi = eraldi partii“ kaotab kehtivuse).
 
 ## Eesmärk
 
