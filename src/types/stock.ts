@@ -106,7 +106,8 @@ export interface StockMovement {
   areaHa?: number | null;
   lotId?: string;
   lotName?: string;
-  lotMovement?: 'WEIGHING' | 'COST'; // kaalumine (hinnata) või kuivatuskulu
+  lotMovement?: 'WEIGHING' | 'COST' | 'HARVEST' | 'CLOSE'; // kaalumine (hinnata), kuivatuskulu, koristatud punkrid põllu lattu, punkrite mahakandmine sulgemisel
+  awaitsWeighing?: boolean; // koristatud punkrid lahtises partiis: tonnid pole veel jagatud
 }
 
 /** Lõpetamata töö allesjäänud plaanitud kulu (laoseisu ei muuda). */

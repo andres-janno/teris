@@ -25,6 +25,7 @@ import { harvestTypeDefaults } from './harvestDefaults.ts';
 import { soilPhosphorusDefault } from './soilPhosphorus.ts';
 import { lotCostShares } from '../services/harvestLotRules.ts';
 import { applyEntryHarvest, assertEntryLotOpen, lotBunkerArticleIds, HarvestLotError } from './harvestLots.ts';
+import { afterEntryHarvest, lotYieldSeasonIds } from './harvestYield.ts';
 import { syncFieldWorkStatus } from './fieldWorkStatus.ts';
 import { changeArticleUnit, lotUnitBlocked, LOT_UNIT_ERROR } from './articleUnitChange.ts';
 import { articleFieldRules, sanitizeArticleFields, SERVICE_TIME_KINDS } from '../services/articleRules.ts';
@@ -823,6 +824,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       areaHa: fs.areaHa,
       targetYieldTonsHa: fs.targetYieldTonsHa,
       actualYieldTonsHa: fs.actualYieldTonsHa,
+      yieldFromLot: (await lotYieldSeasonIds(prisma, { id: fs.id })).size > 0, // saagikus tuleb saagipartiist; tühi = selgub pärast kaalumist
       works: works.map((w) => fieldWorkDto(w, finance))
     });
     return true;
@@ -1201,6 +1203,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       return true;
     }
     let saved;
+    let harvestNotice: string | null = null;
     try {
       saved = await tenantTransaction(async (tx) => {
         // Lukustus: antud väärtus, muidu käsitsi sisestatud tonnid
@@ -1220,6 +1223,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
             fieldWorkId: work.id, createdById: userId, lines: { create: drafts }
           }
         });
+        if (harvestLotId) harvestNotice = await afterEntryHarvest(tx, { lotIds: [harvestLotId], fieldSeasonId: work.fieldSeasonId, changed: true, hadBunkers: false });
         await recomputeArticleStock(tx, [...articleIdsOf(drafts), ...await lotBunkerArticleIds(tx, [harvestLotId])]);
         return tx.workEntry.findUniqueOrThrow({ where: { id: created.id }, include: ENTRY_INCLUDE });
       });
@@ -1237,7 +1241,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       ? await tenantTransaction(async (tx) => inventoryNotice(tx, await entryStockTouches(tx, saved.lines, saved.warehouseId!), saved.date, null))
           .catch((err) => { console.error('Inventuuri hoiatuse arvutus ebaõnnestus', err); return null; })
       : null;
-    json(res, { ...entryDto(saved, finance), ...(finance ? { inventoryNotice: notice } : {}) });
+    json(res, { ...entryDto(saved, finance), harvestNotice, ...(finance ? { inventoryNotice: notice } : {}) });
     return true;
   }
   if (pathname.startsWith('/api/work-entries/') && method === 'PUT') {
@@ -1265,6 +1269,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       return true;
     }
     let saved;
+    let harvestNotice: string | null = null;
     try {
       saved = await tenantTransaction(async (tx) => {
         const entryWarehouseId = await resolveEntryWarehouseId(tx, warehouseId, old.warehouseId);
@@ -1303,6 +1308,15 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
             lines: { create: merged.lines.map((l) => ({ ...l, unitPrice: l.unitPrice })) }
           }
         });
+        if (harvestLotId || old.harvestLotId) {
+          const newTonnes = merged.lines.find((l) => l.kind === 'HARVEST')?.quantity ?? 0;
+          harvestNotice = await afterEntryHarvest(tx, {
+            lotIds: [old.harvestLotId, harvestLotId], fieldSeasonId: old.fieldWork.fieldSeasonId,
+            changed: old.harvestLotId !== harvestLotId || old.harvestBunkers !== data.harvestBunkers || old.harvestTonnesManual !== harvestTonnesManual
+              || (harvestTonnesManual && (oldHarvest?.quantity ?? 0) !== newTonnes),
+            hadBunkers: !!old.harvestLotId && !old.harvestTonnesManual && (old.harvestBunkers ?? 0) > 0
+          });
+        }
         await recomputeArticleStock(tx, [...articleIdsOf(old.lines), ...articleIdsOf(merged.lines), ...await lotBunkerArticleIds(tx, [old.harvestLotId, harvestLotId])]);
         return tx.workEntry.findUniqueOrThrow({ where: { id: updated.id }, include: ENTRY_INCLUDE });
       });
@@ -1322,12 +1336,12 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
         ], old.date < saved.date ? old.date : saved.date, null))
           .catch((err) => { console.error('Inventuuri hoiatuse arvutus ebaõnnestus', err); return null; })
       : null;
-    json(res, { ...entryDto(saved, finance), ...(finance ? { inventoryNotice: notice } : {}) });
+    json(res, { ...entryDto(saved, finance), harvestNotice, ...(finance ? { inventoryNotice: notice } : {}) });
     return true;
   }
   if (pathname.startsWith('/api/work-entries/') && method === 'DELETE') {
     const id = idOf('/api/work-entries/');
-    const e = await prisma.workEntry.findUnique({ where: { id }, include: { lines: { select: { kind: true, articleId: true } }, fieldWork: { select: { status: true } } } });
+    const e = await prisma.workEntry.findUnique({ where: { id }, include: { lines: { select: { kind: true, articleId: true } }, fieldWork: { select: { status: true, fieldSeasonId: true } } } });
     if (!e) {
       json(res, { error: 'Kannet ei leitud' }, 404);
       return true;
@@ -1346,6 +1360,11 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
         await assertEntryLotOpen(tx, e.harvestLotId);
         const bunkerArticles = await lotBunkerArticleIds(tx, [e.harvestLotId]);
         await tx.workEntry.delete({ where: { id } });
+        if (e.harvestLotId) {
+          await afterEntryHarvest(tx, {
+            lotIds: [e.harvestLotId], fieldSeasonId: e.fieldWork.fieldSeasonId, changed: true, hadBunkers: !e.harvestTonnesManual && (e.harvestBunkers ?? 0) > 0
+          });
+        }
         await recomputeArticleStock(tx, [...articleIdsOf(e.lines), ...bunkerArticles]);
       });
     } catch (err) {

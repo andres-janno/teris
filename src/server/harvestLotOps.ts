@@ -6,6 +6,7 @@ import { ensureSeasons, isSeasonYear } from './seasons.ts';
 import { recomputeArticleStock } from './stock.ts';
 import { ensureDefaultServices } from './entryArticles.ts';
 import { closeLot, reopenLot, ensureGrainArticle, lotBunkerArticleIds, lockLots, HarvestLotError, closedLotError } from './harvestLots.ts';
+import { recomputeWeighedFields } from './harvestYield.ts';
 import { lotServicePrice } from '../services/harvestLotRules.ts';
 
 type Tx = TxClient;
@@ -35,6 +36,10 @@ export async function saveLot(tx: Tx, editId: string | null, input: LotInput): P
   const crop = input.cropId ? await tx.crop.findUnique({ where: { id: input.cropId }, select: { id: true, name: true } }) : null;
   if (!crop) throw new HarvestLotError('Kultuuri ei leitud');
   const seasonId = (await ensureSeasons([year], tx)).get(year)!;
+  // Kultuuril on hooajal üks partii: kogu kaal jagatakse kõigile selle kultuuri punkritele
+  await lockLots(tx);
+  const same = await tx.harvestLot.findFirst({ where: { seasonId, cropId: crop.id }, select: { name: true } });
+  if (same) throw Object.assign(new HarvestLotError(`Kultuuril „${crop.name}“ on hooajal ${year} juba partii „${same.name}“`), { http: 409 });
   const articleId = await ensureGrainArticle(tx, crop);
   return (await tx.harvestLot.create({ data: { name: input.name, seasonId, cropId: crop.id, articleId, warehouseId: warehouse.id, notes: input.notes } })).id;
 }
@@ -56,25 +61,79 @@ export async function setLotStatus(tx: Tx, id: string, action: 'close' | 'reopen
   await recomputeArticleStock(tx, await lotBunkerArticleIds(tx, [id]));
 }
 
-export async function addWeighing(tx: Tx, lotId: string, w: { date: Date; tonnes: number; notes: string | null }) {
-  if (!(w.tonnes > 0)) throw new HarvestLotError('Kaal peab olema suurem kui 0');
-  // Lukk enne staatuse lugemist: paralleelne sulgemine ei lase kaalumist läbi
+export interface WeighingInput {
+  date: Date;
+  tonnes: number;
+  notes: string | null;
+  warehouseId?: string | null; // kus kaaluti; puudumisel partii ladu
+  fields?: WeighingFieldInput[]; // mis põldude vili see oli (vabatahtlik)
+}
+export interface WeighingFieldInput { fieldSeasonId: number; bunkers: number | null }
+
+/** Lahtine partii kaalumise muutmiseks (lukk enne staatuse lugemist: paralleelne sulgemine ei lase muudatust läbi). */
+export async function openLotForWeighing(tx: Tx, lotId: string) {
   await lockLots(tx);
-  const lot = await tx.harvestLot.findUnique({ where: { id: lotId }, select: { name: true, status: true, articleId: true } });
-  if (!lot) throw new HarvestLotError('Saagipartiid ei leitud');
+  const lot = await tx.harvestLot.findUnique({ where: { id: lotId }, select: { id: true, name: true, status: true, articleId: true, warehouseId: true } });
+  if (!lot) throw notFound();
   if (lot.status === 'CLOSED') throw Object.assign(new HarvestLotError(closedLotError(lot.name)), { http: 409 });
-  const created = await tx.harvestLotWeighing.create({ data: { lotId, date: w.date, tonnes: w.tonnes, notes: w.notes } });
+  return lot;
+}
+
+/** Kaalumise ladu: olemas, aktiivne ja mitte põllu ladu. */
+export async function assertWeighingWarehouse(tx: Tx, warehouseId: string): Promise<void> {
+  const w = await tx.warehouse.findUnique({ where: { id: warehouseId }, select: { name: true, isActive: true, fieldId: true } });
+  if (!w) throw new HarvestLotError('Ladu ei leitud');
+  if (!w.isActive) throw new HarvestLotError(`Ladu „${w.name}“ on mitteaktiivne`);
+  if (w.fieldId) throw new HarvestLotError('Kaalumise ladu ei saa olla põllu ladu — vali Kevili või oma salv');
+}
+
+/** Kaalumise põllud: igaüks selle partii koristuskandega, üks kord, mitme põllu korral punkritega. */
+async function assertWeighingFields(tx: Tx, lotId: string, fields: WeighingFieldInput[]): Promise<void> {
+  if (!fields.length) return;
+  const ids = fields.map((f) => f.fieldSeasonId);
+  if (new Set(ids).size !== ids.length) throw new HarvestLotError('Sama põld on koormal mitu korda');
+  if (fields.length > 1 && fields.some((f) => !(f.bunkers && f.bunkers > 0))) throw new HarvestLotError('Mitme põllu koormal sisesta iga põllu punkrid');
+  const known = await tx.fieldSeason.count({ where: { id: { in: ids }, fieldWorks: { some: { entries: { some: { harvestLotId: lotId } } } } } });
+  if (known !== ids.length) throw new HarvestLotError('Põllul pole selles partiis koristuskannet');
+}
+
+/** Kaalumise rida ilma ümberarvutuseta (import lisab mitu korraga); kutsuja kontrollib partii ja lao. */
+export async function insertWeighing(tx: Tx, lot: { id: string; warehouseId: string }, w: WeighingInput) {
+  if (!(w.tonnes > 0)) throw new HarvestLotError('Kaal peab olema suurem kui 0');
+  const fields = w.fields ?? [];
+  await assertWeighingFields(tx, lot.id, fields);
+  return tx.harvestLotWeighing.create({
+    data: {
+      lotId: lot.id, date: w.date, tonnes: w.tonnes, notes: w.notes, warehouseId: w.warehouseId ?? lot.warehouseId,
+      fields: { create: fields.map((f) => ({ fieldSeasonId: f.fieldSeasonId, bunkers: f.bunkers })) }
+    }
+  });
+}
+
+export async function addWeighing(tx: Tx, lotId: string, w: WeighingInput) {
+  const lot = await openLotForWeighing(tx, lotId);
+  if (w.warehouseId) await assertWeighingWarehouse(tx, w.warehouseId);
+  const created = await insertWeighing(tx, lot, w);
+  await recomputeWeighedFields(tx, lotId);
   await recomputeArticleStock(tx, [lot.articleId]);
   return created;
 }
 
+/** Kaalumise põldude muutmine (asendab kõik põllud; tühi = põld teadmata). */
+export async function setWeighingFields(tx: Tx, lotId: string, weighingId: string, fields: WeighingFieldInput[]): Promise<void> {
+  await openLotForWeighing(tx, lotId);
+  if (!(await tx.harvestLotWeighing.count({ where: { id: weighingId, lotId } }))) throw notFound('Kaalumist ei leitud');
+  await assertWeighingFields(tx, lotId, fields);
+  await tx.harvestLotWeighingField.deleteMany({ where: { weighingId } });
+  if (fields.length) await tx.harvestLotWeighingField.createMany({ data: fields.map((f) => ({ weighingId, fieldSeasonId: f.fieldSeasonId, bunkers: f.bunkers })) });
+  await recomputeWeighedFields(tx, lotId);
+}
+
 export async function deleteWeighing(tx: Tx, lotId: string, weighingId: string): Promise<void> {
-  await lockLots(tx);
-  const lot = await tx.harvestLot.findUnique({ where: { id: lotId }, select: { name: true, status: true, articleId: true } });
-  if (!lot) throw notFound();
-  if (lot.status === 'CLOSED') throw Object.assign(new HarvestLotError(closedLotError(lot.name)), { http: 409 });
+  const lot = await openLotForWeighing(tx, lotId);
   const del = await tx.harvestLotWeighing.deleteMany({ where: { id: weighingId, lotId } });
   if (!del.count) throw notFound('Kaalumist ei leitud');
+  await recomputeWeighedFields(tx, lotId);
   await recomputeArticleStock(tx, [lot.articleId]);
 }
 

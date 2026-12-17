@@ -6,6 +6,7 @@ import type { TxClient } from './db.ts';
 import { fifoReplay, movementCost, type Movement } from './stockFifo.ts';
 import { convertQty } from '../services/units.ts';
 import { entryLineWarehouseId } from '../services/articleRules.ts';
+import { allocateBunkerWriteOff } from '../services/harvestLotRules.ts';
 import { inventoryNoticeText, type StockDocumentInput } from './stockRules.ts';
 
 export class StockValidationError extends Error {}
@@ -120,7 +121,7 @@ export async function loadMovements(tx: TxClient, articleIds: string[]): Promise
     }),
     tx.harvestLotWeighing.findMany({
       where: { lot: { articleId: { in: articleIds } } },
-      select: { id: true, date: true, tonnes: true, createdAt: true, lot: { select: { articleId: true, warehouseId: true } } }
+      select: { id: true, date: true, tonnes: true, warehouseId: true, createdAt: true, lot: { select: { articleId: true, warehouseId: true } } }
     }),
     tx.harvestLotCost.findMany({
       where: { articleId: { in: articleIds }, article: { category: { group: { not: 'SERVICE' } } } },
@@ -158,13 +159,13 @@ export async function loadMovements(tx: TxClient, articleIds: string[]): Promise
         kind: 'OUT', warehouseId: entryLineWarehouseId(l.kind as 'MATERIAL' | 'FUEL', m.defaultWarehouseId, l.entry.warehouseId ?? defaultWh, l.warehouseId), quantity: qty
       });
     }
-    // Saagi kaalumine: hinnata sissetulek partii laos (tonnid artikli ühikus)
+    // Saagi kaalumine: hinnata sissetulek kaalumise laos (vanal real partii laos; tonnid artikli ühikus)
     for (const w of weighings.filter((x) => x.lot.articleId === m.id)) {
       const qty = convertQty(w.tonnes, 't', m.unit);
       if (qty === null || qty <= 0) continue;
-      out.movements.push({ ref: `weigh:${w.id}`, date: isoDay(w.date), seq: w.createdAt.getTime() * 1000, kind: 'IN', warehouseId: w.lot.warehouseId, quantity: qty });
+      out.movements.push({ ref: `weigh:${w.id}`, date: isoDay(w.date), seq: w.createdAt.getTime() * 1000, kind: 'IN', warehouseId: w.warehouseId ?? w.lot.warehouseId, quantity: qty });
     }
-    // Punkrid: koristus põllu lattu, suletud partii punkrid teisendatakse partii laos tonnideks
+    // Punkrid: koristus põllu lattu; suletud partii punkrid kantakse maha sealt, kuhu need jõudsid
     out.movements.push(...(bunkers.get(m.id) ?? []));
     // Partii kuivatuskulu (kaup): väljaminek artikli vaikimisi laost, puudumisel partii laost
     for (const c of lotCosts.filter((x) => x.articleId === m.id)) {
@@ -197,20 +198,32 @@ async function loadBunkerMovements(tx: TxClient, articles: { id: string; cropId:
       }
     }
   });
+  // Punkrite veod (põllu ladu → kuivati / Kevili): nende järgi leitakse, kust sulgemisel maha kanda
+  const transfers = await tx.stockDocumentLine.findMany({
+    where: { articleId: { in: articles.map((a) => a.id) }, document: { kind: 'TRANSFER' } },
+    orderBy: [{ document: { date: 'asc' } }, { document: { createdAt: 'asc' } }, { sortOrder: 'asc' }],
+    select: { articleId: true, quantity: true, document: { select: { date: true, warehouseId: true, toWarehouseId: true } } }
+  });
   const fieldWh = new Map<number, string>();
   for (const a of articles) {
     const list: Movement[] = [];
     for (const lot of lots.filter((l) => l.cropId === a.cropId)) {
-      let total = 0;
+      const own: { warehouseId: string; qty: number }[] = [];
       for (const e of lot.entries) {
         const fieldId = e.fieldWork.fieldSeason.fieldId;
         if (!fieldWh.has(fieldId)) fieldWh.set(fieldId, await ensureFieldWarehouse(tx, fieldId));
-        total += e.harvestBunkers!;
+        own.push({ warehouseId: fieldWh.get(fieldId)!, qty: e.harvestBunkers! });
         list.push({ ref: `harvest:${e.id}`, date: isoDay(e.date), seq: e.createdAt.getTime() * 1000, kind: 'IN', warehouseId: fieldWh.get(fieldId)!, quantity: e.harvestBunkers! });
       }
-      if (lot.status === 'CLOSED' && total > 0) {
-        const last = lot.weighings.reduce<Date | null>((d, w) => (!d || w.date > d ? w.date : d), null) ?? lot.closedAt ?? lot.createdAt;
-        list.push({ ref: `lotclose:${lot.id}`, date: isoDay(last), seq: (lot.closedAt ?? lot.createdAt).getTime() * 1000, kind: 'OUT', warehouseId: lot.warehouseId, quantity: total });
+      if (lot.status === 'CLOSED' && own.length) {
+        const closedAt = lot.closedAt ?? lot.createdAt;
+        const harvested = lot.entries.map((e) => isoDay(e.date)).sort();
+        // Ainult selle partii ajal tehtud veod: eelmise ega järgmise aasta punkrid siia ei kuulu
+        const moved = transfers.filter((t) => t.articleId === a.id && isoDay(t.document.date) >= harvested[0] && isoDay(t.document.date) <= isoDay(closedAt));
+        const date = [...harvested, ...lot.weighings.map((w) => isoDay(w.date)), ...moved.map((t) => isoDay(t.document.date))].sort().at(-1)!;
+        for (const o of allocateBunkerWriteOff(own, moved.map((t) => ({ fromId: t.document.warehouseId, toId: t.document.toWarehouseId!, qty: t.quantity })))) {
+          list.push({ ref: `lotclose:${lot.id}:${o.warehouseId}`, date, seq: closedAt.getTime() * 1000, kind: 'OUT', warehouseId: o.warehouseId, quantity: o.qty });
+        }
       }
     }
     out.set(a.id, list);

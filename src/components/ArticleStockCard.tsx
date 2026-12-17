@@ -20,9 +20,10 @@ const fmtQty = formatQty;
 const fmtRate = (n: number) => n.toLocaleString('et-EE', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const fmtEur = (n: number) => n.toLocaleString('et-EE', { style: 'currency', currency: 'EUR' });
 
+const LOT_MOVEMENT_LABEL = { WEIGHING: 'Kaalumine', COST: 'Kuivatuskulu', HARVEST: 'Koristus', CLOSE: 'Partii suletud, punkrid tonnideks' } as const;
 const describe = (m: StockMovement) => {
   if (m.source === 'FIELD_WORK') return `${m.workTypeName} · ${m.fieldName}`;
-  if (m.source === 'HARVEST_LOT') return `${m.lotMovement === 'WEIGHING' ? 'Kaalumine' : 'Kuivatuskulu'} · ${m.lotName}`;
+  if (m.source === 'HARVEST_LOT') return [LOT_MOVEMENT_LABEL[m.lotMovement!], m.fieldName, m.lotName].filter(Boolean).join(' · ');
   const kind = STOCK_DOC_KIND_LABEL[m.documentKind!];
   if (m.documentKind === 'RECEIPT') return [kind, m.supplierName, m.documentNo].filter(Boolean).join(' · ');
   if (m.documentKind === 'WRITE_OFF') return [kind, m.writeOffReason ? WRITE_OFF_REASON_LABEL[m.writeOffReason] : null, m.documentNo].filter(Boolean).join(' · ');
@@ -157,6 +158,7 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                 <TableRow key={m.ref} onClick={onRowClick}>
                   <TableCell>{formatDate(m.date)}</TableCell>
                   <TableCell wrap>
+                    {m.awaitsWeighing && <Badge tone="warning" className={cellBadgeLeadClass} title="Sama vili on kaalutud tonnidena juba laos või alles kaalumata: ära liida punkreid tonnidele">ootab kaalumist</Badge>}
                     {describe(m)}
                     {!!m.shortageQty && <span className={overuseClass}> · puudu {fmtQty(m.shortageQty)}</span>}
                   </TableCell>

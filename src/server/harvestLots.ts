@@ -5,19 +5,14 @@ import { ensureSeasons } from './seasons.ts';
 import { getDefaultWarehouseId } from './stock.ts';
 import { systemCategoryId } from './articleCategories.ts';
 import { matchCrop, type LineDraft } from './fieldWorkRules.ts';
-import { computeBunkerTonnes, defaultLotName, entryHarvestTonnes } from '../services/harvestLotRules.ts';
+import { defaultLotName, entryHarvestTonnes } from '../services/harvestLotRules.ts';
+import { HarvestLotError, closedLotError, lockLots } from './harvestLotBase.ts';
+import { applyLotSplit, refreshFieldYields } from './harvestYield.ts';
 
-export class HarvestLotError extends Error { http?: number }
-export const closedLotError = (name: string) => `Partii „${name}“ on suletud — ava partii uuesti`;
-export const CHOOSE_LOT_ERROR = 'Kultuuril on mitu lahtist saagipartiid — vali, millisesse partiisse punkrid lähevad';
+export { HarvestLotError, closedLotError, lockLots };
 export const NO_CROP_ERROR = 'Põllu kultuur on määramata — sisesta tonnid käsitsi';
 
 const rate3 = (qty: number, area: number) => (qty > 0 && area > 0 ? Math.round((qty / area) * 1000) / 1000 : null);
-
-// Automaatse partii loomine serialiseeritakse ettevõtte piires (sama hooaja ja kultuuri topeltpartii vältimiseks)
-export async function lockLots(tx: TxClient): Promise<void> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('harvest-lot:' || current_setting('app.tenant_id')))`;
-}
 
 /** Kultuuri teraartikkel (liik GRAIN); puudumisel luuakse „‹kultuur› terad“ (ühik t, vaikimisi ladu = põhiladu). */
 export async function ensureGrainArticle(tx: TxClient, crop: { id: string; name: string }): Promise<string> {
@@ -70,19 +65,12 @@ async function lotKeyOf(tx: TxClient, fieldSeasonId: number) {
   return seasonId === null ? null : { seasonId, year: fs.year, crop };
 }
 
-/** Põllu hooaja ja kultuuri lahtised partiid, uuemad eespool (kande vormi valik). */
-export async function openLotsFor(tx: TxClient, fieldSeasonId: number): Promise<{ id: string; name: string }[]> {
-  const key = await lotKeyOf(tx, fieldSeasonId);
-  if (!key) return [];
-  return tx.harvestLot.findMany({ where: { seasonId: key.seasonId, cropId: key.crop.id, status: 'OPEN' }, orderBy: { createdAt: 'desc' }, select: { id: true, name: true } });
-}
-
-async function findOrCreateOpenLot(tx: TxClient, key: NonNullable<Awaited<ReturnType<typeof lotKeyOf>>>): Promise<string> {
+// Kultuuril on hooajal üks partii; suletud partii juurde uut ei looda (kande salvestus annab vea „ava partii uuesti“)
+async function findOrCreateLot(tx: TxClient, key: NonNullable<Awaited<ReturnType<typeof lotKeyOf>>>): Promise<string> {
   await lockLots(tx);
-  const open = await tx.harvestLot.findMany({ where: { seasonId: key.seasonId, cropId: key.crop.id, status: 'OPEN' }, orderBy: { createdAt: 'desc' }, select: { id: true } });
-  // Mitu lahtist partiid (nt kuivati ja otse): partii valib kasutaja, mitte süsteem
-  if (open.length > 1) throw new HarvestLotError(CHOOSE_LOT_ERROR);
-  if (open.length) return open[0].id;
+  // Varasemast ajast võib olla mitu partiid: lahtine enne suletut, uuem enne vanemat
+  const existing = await tx.harvestLot.findFirst({ where: { seasonId: key.seasonId, cropId: key.crop.id }, orderBy: [{ status: 'asc' }, { createdAt: 'desc' }], select: { id: true } });
+  if (existing) return existing.id;
   const taken = (await tx.harvestLot.findMany({ select: { name: true } })).map((l) => l.name);
   return (await tx.harvestLot.create({
     data: {
@@ -98,7 +86,7 @@ export interface EntryHarvestInput {
   fieldAreaHa: number;
   bunkers: number | null;
   manual: boolean; // tonnid käsitsi lukustatud
-  requestedLotId: string | null; // vormil valitud partii
+  requestedLotId: string | null; // AI ühenduses antud partii (vorm partiid ei küsi)
   old: { harvestLotId: string | null; harvestBunkers: number | null; harvestTonnesManual: boolean; harvestTonnes: number } | null; // muudetav kanne
 }
 
@@ -124,7 +112,7 @@ export async function applyEntryHarvest(tx: TxClient, drafts: LineDraft[], input
     else if (!input.old || !input.manual) {
       // Automaatne partii: uuele kandele või muudetavale kandele, mille tonnid on lukust lahti; lukustatud partiita kanne (PRIA, ajalugu) jääb partiita
       const key = await lotKeyOf(tx, input.fieldSeasonId);
-      if (key) lotId = await findOrCreateOpenLot(tx, key);
+      if (key) lotId = await findOrCreateLot(tx, key);
     }
     if (!lotId && !input.manual) throw new HarvestLotError(NO_CROP_ERROR);
   }
@@ -159,44 +147,22 @@ export async function assertEntryLotOpen(tx: TxClient, harvestLotId: string | nu
   if (lot?.status === 'CLOSED') throw new HarvestLotError(closedLotError(lot.name));
 }
 
-/** Sulgemine: punkri kaal ja lukustamata kannete saagi tonnid; kinnitatud kanne, mille kogus muutub → CHANGED. */
+/** Sulgemine: punkri kaal, kannete tonnid ja põldude saagikus; kinnitatud kanne, mille kogus muutub → CHANGED. */
 export async function closeLot(tx: TxClient, id: string): Promise<void> {
   await lockLots(tx);
-  const lot = await tx.harvestLot.findUnique({
-    where: { id },
-    select: {
-      status: true,
-      weighings: { select: { tonnes: true } },
-      entries: {
-        select: {
-          id: true, harvestBunkers: true, harvestTonnesManual: true, financeStatus: true, areaHa: true,
-          fieldWork: { select: { fieldSeason: { select: { areaHa: true } } } },
-          lines: { where: { kind: 'HARVEST' }, select: { id: true, quantity: true, confirmedQuantity: true } }
-        }
-      }
-    }
-  });
+  const lot = await tx.harvestLot.findUnique({ where: { id }, select: { status: true } });
   if (!lot) throw new HarvestLotError('Saagipartiid ei leitud');
   if (lot.status === 'CLOSED') throw new HarvestLotError('Partii on juba suletud');
-  const r = computeBunkerTonnes(
-    lot.weighings.reduce((s, w) => s + w.tonnes, 0),
-    lot.entries.map((e) => ({ key: e.id, bunkers: e.harvestBunkers, manual: e.harvestTonnesManual, tonnes: e.lines[0]?.quantity ?? 0 }))
-  );
-  if (!r.ok) throw new HarvestLotError(r.error);
-  for (const e of lot.entries) {
-    const line = e.lines[0];
-    if (e.harvestTonnesManual || !line) continue;
-    const qty = entryHarvestTonnes(e.harvestBunkers, r.bunkerTonnes);
-    await tx.workEntryLine.update({ where: { id: line.id }, data: { quantity: qty, ratePerHa: rate3(qty, e.areaHa ?? e.fieldWork.fieldSeason.areaHa) } });
-    if (e.financeStatus === 'CONFIRMED' && line.confirmedQuantity !== qty) await tx.workEntry.update({ where: { id: e.id }, data: { financeStatus: 'CHANGED' } });
-  }
-  await tx.harvestLot.update({ where: { id }, data: { status: 'CLOSED', bunkerTonnes: r.bunkerTonnes, closedAt: new Date() } });
+  const bunkerTonnes = await applyLotSplit(tx, id);
+  await tx.harvestLot.update({ where: { id }, data: { status: 'CLOSED', bunkerTonnes, closedAt: new Date() } });
+  await refreshFieldYields(tx, id);
 }
 
-/** Uuesti avamine: punkri kaal tühjaks; kannete tonnid jäävad kuni järgmise sulgemiseni. */
+/** Uuesti avamine: punkri kaal ja keskmisest arvutatud saagikus tühjaks; kannete tonnid jäävad kuni järgmise sulgemiseni. */
 export async function reopenLot(tx: TxClient, id: string): Promise<void> {
   const lot = await tx.harvestLot.findUnique({ where: { id }, select: { status: true } });
   if (!lot) throw new HarvestLotError('Saagipartiid ei leitud');
   if (lot.status === 'OPEN') throw new HarvestLotError('Partii on juba lahtine');
   await tx.harvestLot.update({ where: { id }, data: { status: 'OPEN', bunkerTonnes: null, closedAt: null } });
+  await refreshFieldYields(tx, id);
 }

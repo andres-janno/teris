@@ -1,9 +1,8 @@
 // Põllu ladu ja punkrid: koristus → põllu ladu → ülekanne hoidlasse → partii sulgemisel punkrid tonnideks (ajutine ettevõte, live-andmebaas).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { prisma, authDb, runAsTenant, tenantTransaction } from './db';
-import { applyEntryHarvest, closeLot, reopenLot, ensureBunkerArticle, ensureGrainArticle, lotBunkerArticleIds, CHOOSE_LOT_ERROR } from './harvestLots';
+import { closeLot, reopenLot, ensureBunkerArticle, ensureGrainArticle, lotBunkerArticleIds } from './harvestLots';
 import { ensureFieldWarehouse, recomputeArticleStock, saveStockDocument, getDefaultWarehouseId } from './stock';
-import { buildEntryLines } from './fieldWorkRules';
 
 const T = `test-tenant-fieldwh-${process.pid}`;
 const run = <R>(fn: () => Promise<R>): Promise<R> => runAsTenant(T, async () => await fn());
@@ -113,11 +112,32 @@ describe('põllu ladu ja punkrid', () => {
     expect((await run(() => prisma.warehouse.findUniqueOrThrow({ where: { id } }))).name).toBe('Rõngu (põld 8)');
   });
 
-  it('mitu lahtist partiid: uus kanne nõuab partii valikut', async () => {
+  it('sulgemine kannab punkrid maha sealt, kus need on: osa põllu laost, osa hoidlast', async () => {
+    await entry(4, false, '2026-08-02');
+    await recompute();
+    expect(await qtyIn(bunkerId, fieldWh)).toBe(4);
+    await tx((t) => closeLot(t, lotId));
+    await recompute();
+    expect(await qtyIn(bunkerId, fieldWh)).toBe(0);
+    expect(await qtyIn(bunkerId, storeWh)).toBe(0);
+  });
+
+  it('järgmise aasta punkrid jäävad eelmise aasta partii sulgemisel puutumata', async () => {
     const lot = await run(() => prisma.harvestLot.findUniqueOrThrow({ where: { id: lotId } }));
-    await run(() => prisma.harvestLot.create({ data: { name: 'Kaer 2026 kuivati', seasonId: lot.seasonId, cropId: crop.id, articleId: lot.articleId, warehouseId: storeWh } }));
-    const drafts = buildEntryLines({ harvest: { tonnes: null, ratePerHa: null, priaKind: null, priaSpec: null, withBunkers: true } });
-    await expect(tx((t) => applyEntryHarvest(t, drafts, { fieldSeasonId: fsId, areaHa: null, fieldAreaHa: 10, bunkers: 2, manual: false, requestedLotId: null, old: null })))
-      .rejects.toThrow(CHOOSE_LOT_ERROR);
+    const s27 = await run(() => prisma.season.create({ data: { year: 2027, name: 'Hooaeg 2027' } }));
+    const next = await run(() => prisma.harvestLot.create({ data: { name: 'Kaer 2027', seasonId: s27.id, cropId: crop.id, articleId: lot.articleId, warehouseId: storeWh } }));
+    await run(() => prisma.workEntry.create({ data: { fieldWorkId: fwId, date: d('2027-08-01'), harvestLotId: next.id, harvestBunkers: 0.5, lines: { create: [{ kind: 'HARVEST', label: 'Saak', quantity: 0, unit: 't' }] } } }));
+    await recompute();
+    expect(await qtyIn(bunkerId, fieldWh)).toBe(0.5);
+    expect(await qtyIn(bunkerId, storeWh)).toBe(0);
+  });
+
+  it('kaalumise tonnid tulevad arvele kaalumise lattu, vanal real partii lattu', async () => {
+    const lot = await run(() => prisma.harvestLot.findUniqueOrThrow({ where: { id: lotId } }));
+    const silo = await run(() => prisma.warehouse.create({ data: { name: 'Salv' } }));
+    await run(() => prisma.harvestLotWeighing.create({ data: { lotId, date: d('2026-08-05'), tonnes: 3, warehouseId: silo.id } }));
+    await tx((t) => recomputeArticleStock(t, [lot.articleId]));
+    expect(await qtyIn(lot.articleId, silo.id)).toBe(3);
+    expect(await qtyIn(lot.articleId, storeWh)).toBe(8);
   });
 });

@@ -136,7 +136,7 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
     const [docs, entries, lots] = await Promise.all([
       prisma.stockDocument.count({ where: { OR: [{ warehouseId: id }, { toWarehouseId: id }] } }),
       prisma.workEntry.count({ where: { OR: [{ warehouseId: id }, { lines: { some: { warehouseId: id } } }] } }),
-      prisma.harvestLot.count({ where: { warehouseId: id } })
+      prisma.harvestLot.count({ where: { OR: [{ warehouseId: id }, { weighings: { some: { warehouseId: id } } }] } })
     ]);
     if (w.fieldId) {
       json(res, { error: 'Põllu ladu tekib koristusest ja seda ei kustutata. Märgi see vajadusel mitteaktiivseks.' }, 409);
@@ -208,6 +208,17 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
       const entryIds = [...mm.entryLines.map((l) => l.id), ...mm.issueEntryLineIds];
       const weighIds = mm.movements.filter((m) => m.ref.startsWith('weigh:')).map((m) => m.ref.slice(6));
       const lotCostIds = mm.lotCostLines.map((l) => l.id);
+      const refIds = (type: string) => mm.movements.filter((m) => m.ref.startsWith(`${type}:`)).map((m) => m.ref.split(':')[1]);
+      // Punkrid: koristus põllu lattu ja partii sulgemine
+      const [harvestRows, closedLots] = await Promise.all([
+        tx.workEntry.findMany({
+          where: { id: { in: refIds('harvest') } },
+          select: { id: true, areaHa: true, harvestLot: { select: { id: true, name: true, status: true } }, fieldWork: { select: { fieldSeason: { select: { field: { select: { num: true, name: true } } } } } } }
+        }),
+        tx.harvestLot.findMany({ where: { id: { in: refIds('lotclose') } }, select: { id: true, name: true } })
+      ]);
+      const harvestById = new Map(harvestRows.map((e) => [e.id, e]));
+      const closedLotById = new Map(closedLots.map((l) => [l.id, l]));
       const [docLines, entryLines, whs, weighRows, lotCostRows] = await Promise.all([
         tx.stockDocumentLine.findMany({ where: { id: { in: docIds } }, include: { document: { include: { supplier: { select: { name: true } } } } } }),
         tx.workEntryLine.findMany({
@@ -251,6 +262,13 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
         } else if (type === 'weigh' || type === 'lotcost') {
           const l = type === 'weigh' ? weighById.get(lineId)! : lotCostById.get(lineId)!;
           rows.push({ ...base, ...stockCardFinanceFields(finance, { cost }), source: 'HARVEST_LOT', lotId: l.lot.id, lotName: l.lot.name, lotMovement: type === 'weigh' ? 'WEIGHING' : 'COST' });
+        } else if (type === 'harvest') {
+          const e = harvestById.get(lineId)!;
+          rows.push({ ...base, ...stockCardFinanceFields(finance, { cost }), source: 'HARVEST_LOT', lotId: e.harvestLot!.id, lotName: e.harvestLot!.name, lotMovement: 'HARVEST',
+            fieldName: `${e.fieldWork.fieldSeason.field.num} ${e.fieldWork.fieldSeason.field.name}`.trim(), areaHa: e.areaHa, awaitsWeighing: e.harvestLot!.status === 'OPEN' });
+        } else if (type === 'lotclose') {
+          const l = closedLotById.get(lineId)!;
+          rows.push({ ...base, ...stockCardFinanceFields(finance, { cost }), source: 'HARVEST_LOT', lotId: l.id, lotName: l.name, lotMovement: 'CLOSE' });
         } else {
           const l = entryById.get(lineId)!;
           const areaHa = l.entry.areaHa ?? null;

@@ -99,12 +99,9 @@ describe('saagipartiide API', () => {
   let lotId = '';
   let articleId = '';
 
-  it('mitte-finantsõigusega kasutaja: loend 403, lahtiste valik 200', async () => {
+  it('mitte-finantsõigusega kasutaja: loend 403', async () => {
     expect((await call('GET', '/api/harvest-lots?year=2026', undefined, WORKER)).status).toBe(403);
     expect((await call('POST', '/api/harvest-lots', { name: 'x' }, WORKER)).status).toBe(403);
-    const open = await call('GET', `/api/harvest-lots/open?fieldSeasonId=${s.fieldSeasonId}`, undefined, WORKER);
-    expect(open.status).toBe(200);
-    expect(open.json).toEqual([]);
   });
 
   it('loomine: teraartikkel leitakse, nimi ja ladu kohustuslikud', async () => {
@@ -115,8 +112,9 @@ describe('saagipartiide API', () => {
     lotId = r.json.id;
     articleId = r.json.articleId;
     expect((await call('POST', '/api/harvest-lots', { name: 'Nisu A', year: 2026, cropId: s.crop, warehouseId: s.main })).status).toBe(409);
-    const open = await call('GET', `/api/harvest-lots/open?fieldSeasonId=${s.fieldSeasonId}`, undefined, WORKER);
-    expect(open.json).toEqual([{ id: lotId, name: 'Nisu A' }]);
+    const second = await call('POST', '/api/harvest-lots', { name: 'Nisu B', year: 2026, cropId: s.crop, warehouseId: s.main });
+    expect(second.status).toBe(409);
+    expect(second.json.error).toContain('juba partii „Nisu A“');
   });
 
   it('kaalumine muudab terade laoseisu; suletud partiile blokeeritud', async () => {
@@ -185,7 +183,7 @@ describe('saagipartiide API', () => {
 
   it('kandetega partii kustutamine annab 409; kandeta partii kustub koos kuludega', async () => {
     expect((await call('DELETE', `/api/harvest-lots/${lotId}`)).status).toBe(409);
-    const tmp = await call('POST', '/api/harvest-lots', { name: 'Tühi', year: 2026, cropId: s.crop, warehouseId: s.main });
+    const tmp = await call('POST', '/api/harvest-lots', { name: 'Tühi', year: 2025, cropId: s.crop, warehouseId: s.main });
     await call('POST', `/api/harvest-lots/${tmp.json.id}/weighings`, { date: '2026-08-01', tonnes: 5 });
     await call('POST', `/api/harvest-lots/${tmp.json.id}/costs`, { date: '2026-08-02', articleId: s.gas, quantity: 10 });
     expect((await call('DELETE', `/api/harvest-lots/${tmp.json.id}`)).status).toBe(200);
@@ -193,13 +191,11 @@ describe('saagipartiide API', () => {
     expect(await run(async () => (await prisma.articleStock.findMany({ where: { articleId: s.gas } })).reduce((a, r) => a + r.qty, 0))).toBeCloseTo(100, 6);
   });
   it('sisendi kontroll: võimatu kuupäev, hooaeg, puuduv põld ja puuduv partii', async () => {
-    const lot = await call('POST', '/api/harvest-lots', { name: 'Kontroll', year: 2026, cropId: s.crop, warehouseId: s.main });
+    const lot = await call('POST', '/api/harvest-lots', { name: 'Kontroll', year: 2024, cropId: s.crop, warehouseId: s.main });
     expect(lot.status).toBe(200);
     const bad = await call('POST', `/api/harvest-lots/${lot.json.id}/weighings`, { date: '2026-02-31', tonnes: 1 });
     expect(bad.status).toBe(400);
     expect(bad.json.error).toBe('Kuupäev on kohustuslik');
-    expect((await call('GET', '/api/harvest-lots/open')).status).toBe(400);
-    expect((await call('GET', '/api/harvest-lots/open?fieldSeasonId=0')).status).toBe(400);
     expect((await call('GET', '/api/harvest-lots?year=abc')).status).toBe(400);
     const missing = await call('POST', '/api/harvest-lots', { id: 'olematu', name: 'X', warehouseId: s.main });
     expect(missing.status).toBe(404);

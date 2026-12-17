@@ -1,12 +1,13 @@
 // src/server/harvestLotApi.ts — saagipartiid (HTTP): loend, detail, partii loomine/muutmine/kustutamine, sulgemine,
 // kaalumised ja kuivatuskulud. Reeglid: harvestLots.ts, src/services/harvestLotRules.ts.
-// Lahtiste partiide valik (/open) on kõigile; kõik muu (sh raha) ainult finantsjuhile ja adminile.
+// Ainult finantsjuhile ja adminile (sh raha).
 import type { IncomingMessage, ServerResponse } from 'http';
 import { prisma, tenantTransaction } from './db.ts';
 import { json, parseBody } from './http.ts';
 import { sessionUserOf } from './authGate.ts';
-import { openLotsFor, HarvestLotError } from './harvestLots.ts';
-import { saveLot, deleteLot, setLotStatus, addWeighing, deleteWeighing, addCost, deleteCost } from './harvestLotOps.ts';
+import { HarvestLotError } from './harvestLots.ts';
+import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost, type WeighingFieldInput } from './harvestLotOps.ts';
+import { lotOverview, setFieldWeighed } from './harvestYield.ts';
 
 const FINANCE_FORBIDDEN = 'Saagipartiid on nähtavad ainult finantsjuhile ja adminile';
 const canSeeFinance = (req: IncomingMessage) => {
@@ -33,6 +34,35 @@ const num = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 };
+
+/** Kaalumise põllud päringust; vigane rida → null. */
+export function parseWeighingFields(v: unknown): WeighingFieldInput[] | null {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) return null;
+  const out: WeighingFieldInput[] = [];
+  for (const f of v) {
+    const fieldSeasonId = Number(f?.fieldSeasonId);
+    if (!Number.isInteger(fieldSeasonId) || fieldSeasonId <= 0) return null;
+    const bunkers = num(f?.bunkers);
+    out.push({ fieldSeasonId, bunkers: bunkers && bunkers > 0 ? bunkers : null });
+  }
+  return out;
+}
+
+const WEIGHING_INCLUDE = {
+  warehouse: { select: { name: true } },
+  load: true,
+  fields: { select: { fieldSeasonId: true, bunkers: true, fieldSeason: { select: { num: true, field: { select: { num: true, name: true } } } } } }
+};
+const weighingDto = (w: any, lot: { warehouseId: string; warehouseName: string }) => ({
+  id: w.id, date: isoDate(w.date), tonnes: w.tonnes, notes: w.notes,
+  warehouseId: w.warehouseId ?? lot.warehouseId, warehouseName: w.warehouse?.name ?? lot.warehouseName,
+  fields: w.fields.map((f: any) => ({ fieldSeasonId: f.fieldSeasonId, fieldName: `${f.fieldSeason.num ?? f.fieldSeason.field.num} ${f.fieldSeason.field.name}`.trim(), bunkers: f.bunkers })),
+  load: w.load ? {
+    waybillNo: w.load.waybillNo, vehicleNo: w.load.vehicleNo, goodsDetail: w.load.goodsDetail ?? w.load.goods,
+    wetTonnes: w.load.wetTonnes, moisturePct: w.load.moisturePct, quality: w.load.quality ?? {}
+  } : null
+});
 
 const SUMMARY_INCLUDE = {
   season: { select: { year: true } },
@@ -63,17 +93,6 @@ async function loadSummary(tx: any, id: string) {
 
 export async function handleHarvestLots(req: IncomingMessage, res: ServerResponse, pathname: string, method: string, url: URL): Promise<boolean> {
   if (pathname !== '/api/harvest-lots' && !pathname.startsWith('/api/harvest-lots/')) return false;
-
-  // Lahtiste partiide valik kande vormile: kõigile sisselogitutele
-  if (pathname === '/api/harvest-lots/open' && method === 'GET') {
-    const fsId = Number(url.searchParams.get('fieldSeasonId'));
-    if (!Number.isInteger(fsId) || fsId <= 0) {
-      json(res, { error: 'Vali põld' }, 400);
-      return true;
-    }
-    json(res, await tenantTransaction((tx) => openLotsFor(tx, fsId)));
-    return true;
-  }
 
   const finance = canSeeFinance(req);
   if (!finance) {
@@ -133,11 +152,12 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
               lines: { where: { kind: 'HARVEST' }, select: { quantity: true } }
             }
           },
-          weighings: { orderBy: { date: 'asc' } },
+          weighings: { orderBy: [{ date: 'asc' }, { createdAt: 'asc' }], include: WEIGHING_INCLUDE },
           costs: { orderBy: { date: 'asc' }, include: { article: { select: { name: true, unit: true, category: { select: { group: true } } } } } }
         }
       });
       if (!l) return fail('Saagipartiid ei leitud', 404);
+      const overview = await tenantTransaction((tx) => lotOverview(tx, id));
       json(res, {
         ...summaryDto({ ...l, entries: l.entries.map((e) => ({ harvestBunkers: e.harvestBunkers, harvestTonnesManual: e.harvestTonnesManual })) }),
         notes: l.notes,
@@ -145,7 +165,8 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
           id: e.id, date: isoDate(e.date), fieldName: e.fieldWork.fieldSeason.field.name, bunkers: e.harvestBunkers,
           manual: e.harvestTonnesManual, tonnes: e.lines[0]?.quantity ?? 0, financeStatus: e.financeStatus
         })),
-        weighings: l.weighings.map((w) => ({ id: w.id, date: isoDate(w.date), tonnes: w.tonnes, notes: w.notes })),
+        ...overview,
+        weighings: l.weighings.map((w) => weighingDto(w, { warehouseId: l.warehouseId, warehouseName: l.warehouse.name })),
         costs: l.costs.map((c) => {
           const unitPrice = money(c.unitPrice);
           return {
@@ -182,11 +203,29 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
       if (tonnes === null || !(tonnes > 0)) return fail('Kaal peab olema suurem kui 0');
       const date = dateOnly(b?.date);
       if (!date) return fail('Kuupäev on kohustuslik');
-      const w = await tenantTransaction((tx) => addWeighing(tx, id, { date, tonnes, notes: text(b?.notes, 1000) }));
+      const fields = parseWeighingFields(b?.fields);
+      if (!fields) return fail('Vigane põld');
+      const w = await tenantTransaction((tx) => addWeighing(tx, id, { date, tonnes, notes: text(b?.notes, 1000), warehouseId: text(b?.warehouseId, 64), fields }));
       json(res, { id: w.id, date: isoDate(w.date), tonnes: w.tonnes, notes: w.notes });
       return true;
     }
-    if (id && sub === 'weighings' && subId && method === 'DELETE') {
+    if (id && sub === 'weighings' && subId && parts[3] === 'fields' && method === 'PUT') {
+      const fields = parseWeighingFields((await parseBody(req))?.fields);
+      if (!fields) return fail('Vigane põld');
+      await tenantTransaction((tx) => setWeighingFields(tx, id, subId, fields));
+      json(res, { success: true, id: subId });
+      return true;
+    }
+
+    // --- „Põld kaalutud“ ---
+    if (id && sub === 'fields' && subId && parts[3] === 'weighed' && (method === 'POST' || method === 'DELETE')) {
+      const fieldSeasonId = Number(subId);
+      if (!Number.isInteger(fieldSeasonId) || fieldSeasonId <= 0) return fail('Vigane põld');
+      await tenantTransaction((tx) => setFieldWeighed(tx, id, fieldSeasonId, method === 'POST'));
+      json(res, { success: true });
+      return true;
+    }
+    if (id && sub === 'weighings' && subId && !parts[3] && method === 'DELETE') {
       await tenantTransaction((tx) => deleteWeighing(tx, id, subId));
       json(res, { success: true, id: subId });
       return true;

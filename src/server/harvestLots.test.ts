@@ -112,11 +112,10 @@ describe('saagipartii', () => {
     await run(() => prisma.harvestLot.delete({ where: { id: empty.id } })); // muidu oleks see järgmises testis viimane lahtine partii
   });
 
-  it('suletud ainsa partii korral saab uus partiita kanne uue partii', async () => {
+  it('suletud partii korral uus koristus annab vea ja teist partiid ei teki', async () => {
     await tx((t) => closeLot(t, lotId)); // kanded a, b, c ja kaalumised on alles
-    const next = await tx((t) => applyEntryHarvest(t, draft(), input()));
-    expect(next).not.toBe(lotId);
-    expect((await run(() => prisma.harvestLot.findUniqueOrThrow({ where: { id: next! } }))).name).toBe('Talinisu 2026 2');
+    await expect(tx((t) => applyEntryHarvest(t, draft(), input()))).rejects.toThrow('Partii „Talinisu 2026“ on suletud — ava partii uuesti');
+    expect(await run(() => prisma.harvestLot.count())).toBe(1);
   });
   it('käsitsi lukustatud kanne partiita: tonnid jäävad ja partiid ei looda', async () => {
     const lotsBefore = await run(() => prisma.harvestLot.count());

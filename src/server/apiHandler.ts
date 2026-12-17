@@ -15,6 +15,7 @@ import { handleFieldWorks } from './fieldWorks.ts';
 import { handleArticleCategories } from './articleCategories.ts';
 import { handleStock } from './stockApi.ts';
 import { handleHarvestLots } from './harvestLotApi.ts';
+import { lotYieldSeasonIds } from './harvestYield.ts';
 import { handleTrips } from './tripsApi.ts';
 import { handleWeather } from './weather/weatherApi.ts';
 import { handleRestrictions, seasonRestrictionsSummary, RESTRICTIONS_SELECT } from './restrictions/restrictionsApi.ts';
@@ -360,7 +361,7 @@ async function saveMasterFieldItem(item: any, db: TxClient) {
         const seasonId = (await ensureSeasons([h.year], db)).get(Number(h.year)) ?? null;
         const existingSeason = await db.fieldSeason.findUnique({
           where: { fieldId_year: { fieldId: upsertedField.id, year: Number(h.year) } },
-          select: { cropId: true, cropVariety: true, undersowing: true, priaCropName: true, num: true, operatorId: true }
+          select: { id: true, cropId: true, cropVariety: true, undersowing: true, priaCropName: true, num: true, operatorId: true }
         });
         // Aasta number ja operaator: saadetud väärtus, muidu hooaja senine, muidu põllu oma
         const seasonNum: string = h.num !== undefined ? (String(h.num || '').trim() || num) : (existingSeason?.num ?? num);
@@ -368,6 +369,8 @@ async function saveMasterFieldItem(item: any, db: TxClient) {
         const cropFields = resolveSeasonCrop(
           { crop: h.crop, cropId: h.cropId, cropVariety: h.cropVariety, undersowing: h.undersowing }, crops, existingSeason
         );
+        // Saagipartiist tulevat saagikust põllu salvestus ei muuda
+        const yieldFromLot = existingSeason ? (await lotYieldSeasonIds(db, { id: existingSeason.id })).size > 0 : false;
         const savedSeason = await db.fieldSeason.upsert({
           where: {
             fieldId_year: {
@@ -386,7 +389,7 @@ async function saveMasterFieldItem(item: any, db: TxClient) {
             cropVariety: h.cropVariety ?? null,
             cropColor: h.cropColor || DEFAULT_CROP_COLOR,
             targetYieldTonsHa: h.targetYieldTonsHa != null ? Number(h.targetYieldTonsHa) : null,
-            actualYieldTonsHa: h.actualYieldTonsHa != null ? Number(h.actualYieldTonsHa) : null,
+            actualYieldTonsHa: yieldFromLot ? undefined : h.actualYieldTonsHa != null ? Number(h.actualYieldTonsHa) : null,
             workedAreaHa: Number(h.workedAreaHa) || 0,
             workProgress: Number(h.workProgress) || 0,
             status: statusUpper as any,
@@ -614,6 +617,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
         orderBy: { id: 'asc' }
       });
 
+      const lotYield = await lotYieldSeasonIds(prisma);
       const mapped = dbFields.map((f) => ({
         id: f.id,
         num: f.num,
@@ -655,6 +659,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
           })),
           targetYieldTonsHa: fs.targetYieldTonsHa,
           actualYieldTonsHa: fs.actualYieldTonsHa,
+          yieldFromLot: lotYield.has(fs.id),
           workedAreaHa: fs.workedAreaHa,
           workProgress: fs.workProgress,
           status: fs.status.toLowerCase(),
@@ -1885,7 +1890,8 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
             // Tühi väärtus failis ei kustuta olemasolevat.
             const seasonUpdate: Record<string, unknown> = {};
             if (f.targetYieldTonsHa != null) seasonUpdate.targetYieldTonsHa = Number(f.targetYieldTonsHa);
-            if (f.actualYieldTonsHa != null) seasonUpdate.actualYieldTonsHa = Number(f.actualYieldTonsHa);
+            // Saagipartiist tulevat saagikust import üle ei kirjuta
+            if (f.actualYieldTonsHa != null && !(await lotYieldSeasonIds(tx, { id: fieldSeason.id })).size) seasonUpdate.actualYieldTonsHa = Number(f.actualYieldTonsHa);
             if (f.seedingDate) seasonUpdate.seedingDate = new Date(f.seedingDate);
             if (f.harvestDate) seasonUpdate.harvestDate = new Date(f.harvestDate);
             if (Object.keys(seasonUpdate).length > 0) await tx.fieldSeason.update({ where: { id: fieldSeason.id }, data: seasonUpdate });

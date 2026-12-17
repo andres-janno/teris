@@ -9,6 +9,7 @@ import { buildEntryLines } from '../../fieldWorkRules.ts';
 import { loadEntryArticles } from '../../entryArticles.ts';
 import { recomputeArticleStock, resolveEntryWarehouseId, validateLineWarehouses, StockValidationError } from '../../stock.ts';
 import { applyEntryHarvest, lotBunkerArticleIds, HarvestLotError } from '../../harvestLots.ts';
+import { afterEntryHarvest } from '../../harvestYield.ts';
 import { syncFieldWorkStatus } from '../../fieldWorkStatus.ts';
 import { PLAN_ARTICLE_SELECT, materialPlanLine } from '../../fieldWorkPlan.ts';
 import { harvestTypeDefaults } from '../../harvestDefaults.ts';
@@ -426,6 +427,7 @@ export const workTools = [
       }));
 
       let savedId: string;
+      let harvestNotice: string | null = null;
       try {
         savedId = await tenantTransaction(async (tx) => {
           const entryArticles = await loadEntryArticles(tx, {
@@ -484,6 +486,7 @@ export const workTools = [
               lines: { create: drafts }
             }
           });
+          if (harvestLotId) harvestNotice = await afterEntryHarvest(tx, { lotIds: [harvestLotId], fieldSeasonId: work!.fieldSeasonId, changed: true, hadBunkers: false });
           await recomputeArticleStock(tx, [...stockArticleIdsOf(drafts), ...await lotBunkerArticleIds(tx, [harvestLotId])]);
           return created.id;
         }, { timeout: 60000 });
@@ -530,6 +533,7 @@ export const workTools = [
         fuelLiters: round2(saved.fuelLiters),
         harvestBunkers: round2(saved.harvestBunkers),
         harvestLot: saved.harvestLot?.name ?? null,
+        ...(harvestNotice ? { harvestNotice } : {}),
         warehouse: saved.warehouse?.name ?? null,
         method: saved.method ? cls.label(saved.method) : null,
         notes: saved.notes,
