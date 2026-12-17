@@ -34,8 +34,41 @@ export interface HarvestLotEntry {
 export interface HarvestLotWeighing {
   id: string;
   date: string;
-  tonnes: number;
+  tonnes: number; // puhas kaal
   notes: string | null;
+  warehouseId: string;
+  warehouseName: string;
+  fields: HarvestLotWeighingField[]; // tühi = põld teadmata
+  load: {
+    waybillNo: string; vehicleNo: string | null; goodsDetail: string; wetTonnes: number; moisturePct: number | null; quality: Record<string, number>;
+  } | null; // Kevili importist
+}
+
+export interface HarvestLotWeighingField { fieldSeasonId: number; fieldName: string; bunkers: number | null }
+
+export interface HarvestLotWeighingInput {
+  date: string;
+  tonnes: string | number;
+  notes: string | null;
+  warehouseId: string;
+  fields: { fieldSeasonId: number; bunkers: number | null }[];
+}
+
+/** Põld partiis. Lahtises partiis on märketa põllu kaal ja saagikus sulgemise eelvaade (known = false). */
+export interface HarvestLotFieldRow {
+  fieldSeasonId: number;
+  fieldNum: string;
+  fieldName: string;
+  areaHa: number;
+  bunkers: number;
+  manualTonnes: number;
+  taggedTonnes: number; // põllule märgitud kaalumised
+  weighed: boolean; // „Põld kaalutud“
+  known: boolean; // saagikus on selgunud
+  bunkerTonnes: number | null;
+  tonnes: number | null;
+  yieldTHa: number | null;
+  deviates: boolean; // punkri kaal erineb teistest üle 25%
 }
 
 export interface HarvestLotCost {
@@ -55,6 +88,11 @@ export interface HarvestLotDetail extends HarvestLotSummary {
   notes: string | null;
   entries: HarvestLotEntry[];
   weighings: HarvestLotWeighing[];
+  fields: HarvestLotFieldRow[];
+  missingFields: string[]; // sama kultuuri põllud koristuskandeta
+  lateHarvest: boolean; // pärast viimast koristust pole kaalutud
+  closeError: string | null; // miks partiid veel sulgeda ei saa
+  averageBunkerTonnes: number | null;
   costs: HarvestLotCost[];
 }
 

@@ -16,7 +16,8 @@ import type { PriaAccess, PriaOverview, PriaFetchSummary, PriaSendResult, PriaFi
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
 import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntryInput, FinanceEntry, FieldResult, FinanceStatus, TelemetrySuggestion, FieldWorkPlanInput, FieldSeasonWorks } from '../types/fieldWork';
 import type { ApiKeyRow, CreatedApiKey } from '../types/apiKey';
-import type { HarvestLotSummary, HarvestLotDetail, HarvestLotInput, HarvestLotWeighing, HarvestLotCost } from '../types/harvestLot';
+import type { HarvestLotSummary, HarvestLotDetail, HarvestLotInput, HarvestLotWeighingInput, HarvestLotWeighingField, HarvestLotCost } from '../types/harvestLot';
+import type { GrainLoadRow, GrainLoadPreview, GrainLoadImportRow, GrainLoadImportResult } from '../types/grainLoad';
 import type { WeatherCredentialStatus, WeatherPointRef, WeatherPointInfo, WeatherYears, WeatherMap, WeatherPeriod, WeatherMonth, WeatherCumulative, WeatherSeasonReport, WeatherSeasonHistoryRow } from '../types/weather';
 import type { MorningSettings, MorningSettingsUpdate, MorningSummary, SprayRules } from '../types/morning';
 import type { PppCheckRequest, PppCheckResult, PppBatchChecks, PppProductUsesDto, PppCropLabelsDto } from '../types/ppp';
@@ -989,9 +990,6 @@ export const api = {
   async getSoilPhosphorus(fieldSeasonId: number | string): Promise<{ phosphorus: number | null; year: number | null }> {
     return jsonOrThrow(await apiFetch(`/api/field-seasons/${encodeURIComponent(String(fieldSeasonId))}/soil-phosphorus`), 'Mullaproovi fosfori laadimine ebaõnnestus');
   },
-  async getOpenHarvestLots(fieldSeasonId: number | string): Promise<{ id: string; name: string }[]> {
-    return jsonOrThrow(await apiFetch(`/api/harvest-lots/open?fieldSeasonId=${encodeURIComponent(String(fieldSeasonId))}`), 'Lahtiste partiide laadimine ebaõnnestus');
-  },
   async saveHarvestLot(input: HarvestLotInput): Promise<HarvestLotSummary> {
     // Server loob ja muudab samal POST-teel (muutmisel tuleb body's id)
     return jsonOrThrow(await apiFetch('/api/harvest-lots', jsonInit('POST', input)), 'Saagipartii salvestamine ebaõnnestus');
@@ -1005,8 +1003,20 @@ export const api = {
   async reopenHarvestLot(id: string): Promise<HarvestLotSummary> {
     return jsonOrThrow(await apiFetch(`/api/harvest-lots/${encodeURIComponent(id)}/reopen`, { method: 'POST' }), 'Partii taasavamine ebaõnnestus');
   },
-  async addHarvestLotWeighing(id: string, w: { date: string; tonnes: string | number; notes: string | null }): Promise<HarvestLotWeighing> {
-    return jsonOrThrow(await apiFetch(`/api/harvest-lots/${encodeURIComponent(id)}/weighings`, jsonInit('POST', w)), 'Kaalumise lisamine ebaõnnestus');
+  async addHarvestLotWeighing(id: string, w: HarvestLotWeighingInput): Promise<void> {
+    await jsonOrThrow(await apiFetch(`/api/harvest-lots/${encodeURIComponent(id)}/weighings`, jsonInit('POST', w)), 'Kaalumise lisamine ebaõnnestus');
+  },
+  async setHarvestLotWeighingFields(id: string, wid: string, fields: Pick<HarvestLotWeighingField, 'fieldSeasonId' | 'bunkers'>[]): Promise<void> {
+    await jsonOrThrow(await apiFetch(`/api/harvest-lots/${encodeURIComponent(id)}/weighings/${encodeURIComponent(wid)}/fields`, jsonInit('PUT', { fields })), 'Koorma põldude salvestamine ebaõnnestus');
+  },
+  async setHarvestLotFieldWeighed(id: string, fieldSeasonId: number, on: boolean): Promise<void> {
+    await jsonOrThrow(await apiFetch(`/api/harvest-lots/${encodeURIComponent(id)}/fields/${fieldSeasonId}/weighed`, { method: on ? 'POST' : 'DELETE' }), 'Põllu märkimine ebaõnnestus');
+  },
+  async previewGrainLoads(rows: GrainLoadRow[]): Promise<GrainLoadPreview> {
+    return jsonOrThrow(await apiFetch('/api/harvest-lots/loads/preview', jsonInit('POST', { rows })), 'Koormate kontroll ebaõnnestus');
+  },
+  async importGrainLoads(warehouseId: string, rows: GrainLoadImportRow[]): Promise<GrainLoadImportResult> {
+    return jsonOrThrow(await apiFetch('/api/harvest-lots/loads', jsonInit('POST', { warehouseId, rows })), 'Koormate import ebaõnnestus');
   },
   async deleteHarvestLotWeighing(id: string, wid: string): Promise<void> {
     await jsonOrThrow(await apiFetch(`/api/harvest-lots/${encodeURIComponent(id)}/weighings/${encodeURIComponent(wid)}`, { method: 'DELETE' }), 'Kaalumise kustutamine ebaõnnestus');

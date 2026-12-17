@@ -8,6 +8,7 @@ import { sessionUserOf } from './authGate.ts';
 import { HarvestLotError } from './harvestLots.ts';
 import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost, type WeighingFieldInput } from './harvestLotOps.ts';
 import { lotOverview, setFieldWeighed } from './harvestYield.ts';
+import { importGrainLoads, parseLoad, previewGrainLoads, MAX_LOADS } from './grainLoads.ts';
 
 const FINANCE_FORBIDDEN = 'Saagipartiid on nähtavad ainult finantsjuhile ja adminile';
 const canSeeFinance = (req: IncomingMessage) => {
@@ -64,6 +65,8 @@ const weighingDto = (w: any, lot: { warehouseId: string; warehouseName: string }
   } : null
 });
 
+const LOADS_BODY_BYTES = 4 * 1024 * 1024; // 2000 koormat kvaliteedinäitajatega
+
 const SUMMARY_INCLUDE = {
   season: { select: { year: true } },
   crop: { select: { name: true } },
@@ -110,6 +113,27 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
   const fail = (error: string, status = 400) => { json(res, { error }, status); return true; };
 
   try {
+    // --- Kevili koormate import ---
+    if (id === 'loads' && (!sub || sub === 'preview') && !subId && method === 'POST') {
+      const b = await parseBody(req, LOADS_BODY_BYTES);
+      if (!Array.isArray(b?.rows) || !b.rows.length) return fail('Koormaid pole');
+      if (b.rows.length > MAX_LOADS) return fail(`Korraga saab importida kuni ${MAX_LOADS} koormat`);
+      const loads = b.rows.map(parseLoad);
+      if (sub === 'preview') {
+        json(res, await tenantTransaction((tx) => previewGrainLoads(tx, loads)));
+        return true;
+      }
+      const warehouseId = text(b?.warehouseId, 64);
+      if (!warehouseId) return fail('Vali Kevili ladu');
+      const rows = b.rows.map((r: any, i: number) => {
+        const fields = r?.source === 'STORE' ? [] : parseWeighingFields(r?.fields);
+        if (!fields || (r?.source !== 'FIELD' && r?.source !== 'STORE')) throw new HarvestLotError(`Saateleht ${loads[i].waybillNo}: vigane põld või päritolu`);
+        return { ...loads[i], source: r.source, lotId: text(r.lotId, 64) ?? '', fromWarehouseId: text(r.fromWarehouseId, 64), fields };
+      });
+      json(res, await tenantTransaction((tx) => importGrainLoads(tx, warehouseId, rows), { timeout: 120000 }));
+      return true;
+    }
+
     // --- Loend ---
     if (!id && method === 'GET') {
       const yearRaw = url.searchParams.get('year');
@@ -253,6 +277,7 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
     }
   } catch (err: any) {
     if (err instanceof HarvestLotError) return fail(err.message, err.http ?? 400);
+    if (err?.code === 'P2002' && id === 'loads') return fail('Mõni saateleht imporditi vahepeal juba ära — vali fail uuesti', 409);
     if (err?.code === 'P2002') return fail('Sama nimega partii on juba olemas', 409);
     throw err;
   }
