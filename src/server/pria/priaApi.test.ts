@@ -172,6 +172,9 @@ describe('/api/pria', () => {
     expect(ov.json.rows.map((r: any) => [r.entryId, r.status])).toEqual([[entryId, 'READY']]);
     expect((await call('POST', '/api/pria/send', { year: 2026, entryIds: [entryId] })).json).toMatchObject({ added: 1, aborted: null });
     expect((await call('GET', `/api/pria/entry/${entryId}`)).json.status).toBe('SENT');
+    // Kandekaartide päring: mitu kannet korraga, tundmatu id jääb vastusest välja
+    expect((await call('GET', `/api/pria/entry-states?ids=${entryId},olematu-kanne`)).json).toEqual({ [entryId]: 'SENT' });
+    expect((await call('GET', '/api/pria/entry-states?ids=')).json).toEqual({});
   });
 
   it('kande salvestus ilma PRIA väljadeta ei kustuta välja jätmise märget ega külvirea välju', async () => {

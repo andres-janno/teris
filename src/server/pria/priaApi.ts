@@ -8,7 +8,7 @@ import { getTransport, type PriaTransport } from './transport.ts';
 import { getPriaAccess, clearPriaAccess } from './access.ts';
 import { fetchPriaData } from './fetchPria.ts';
 import { sendToPria } from './sync.ts';
-import { buildOverview, entryPriaState } from './overview.ts';
+import { buildOverview, entriesPriaStatus, entryPriaState } from './overview.ts';
 import { matchFields } from './fieldMatch.ts';
 import { loadClassifierIndex } from './classifiers.ts';
 import { suggestRegistryMatches } from './registryMatch.ts';
@@ -143,6 +143,12 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       await tx.fieldSeason.update({ where: { id: season.id }, data: { priaFieldId, priaLinkMode: priaFieldId ? mode : null } });
     });
     return json(res, { success: true }), true;
+  }
+
+  // Mitme kande olek (kandekaardid): ?ids=a,b
+  if (pathname === '/api/pria/entry-states' && method === 'GET') {
+    const ids = String(url.searchParams.get('ids') ?? '').split(',').map((s) => s.trim()).filter((s) => /^[\w-]{1,64}$/.test(s)).slice(0, 500);
+    return json(res, await entriesPriaStatus(ids)), true;
   }
 
   const es = ENTRY_STATE.exec(pathname);

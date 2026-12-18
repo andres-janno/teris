@@ -57,6 +57,22 @@ export async function buildOverview(year: number) {
   return { rows, fetchedAt: state?.fetchedAt.toISOString() ?? null, fetchedBy: state?.fetchedBy ?? null, needsLink, priaOnly: (state?.priaOnly ?? []) as unknown as PriaOnlyActivity[] };
 }
 
+/** Mitme kande PRIA olek korraga (töö kandekaardid). PRIA tegevuseta töötüübi kanded jäävad välja. */
+export async function entriesPriaStatus(entryIds: string[]): Promise<Record<string, EntryStatus>> {
+  if (!entryIds.length) return {};
+  const entries = await prisma.workEntry.findMany({ where: { id: { in: entryIds } }, select: { fieldWork: { select: { fieldSeason: { select: { year: true } } } } } });
+  const years = [...new Set(entries.map((e) => e.fieldWork.fieldSeason.year))];
+  if (!years.length) return {};
+  const [cls, syncs] = await Promise.all([loadClassifierIndex(), prisma.priaActivitySync.findMany({ where: { workEntryId: { in: entryIds } } })]);
+  const out: Record<string, EntryStatus> = {};
+  for (const year of years) {
+    for (const c of await loadEntryContexts(year, entryIds)) {
+      out[c.entryId] = entryStatus(buildActivity(c.input, cls), c.priaExcluded, syncs.filter((s) => s.workEntryId === c.entryId) as SyncRow[]);
+    }
+  }
+  return out;
+}
+
 export async function entryPriaState(entryId: string) {
   const e = await prisma.workEntry.findUnique({ where: { id: entryId }, select: { fieldWork: { select: { fieldSeason: { select: { year: true } } } } } });
   if (!e) return null;

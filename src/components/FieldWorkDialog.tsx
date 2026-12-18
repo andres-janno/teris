@@ -18,6 +18,8 @@ import { FinanceModal } from './FinanceModal';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { AttachmentCount } from './attachments/AttachmentCount';
 import { PRIA_ACTIVITY } from '../services/pria';
+import { PRIA_STATUS_META } from './pria/priaStatus';
+import type { PriaEntryStatus } from '../types/pria';
 import { Alert, Badge, Button, Card, Dialog, DialogContent, DialogHeader, DialogBody, ProgressBar, cn, emptyBoxClass, subheadingClass, type BadgeTone, type BadgeVariant } from './ui';
 import { phaseLabelClass, cornerActionClass } from './ui/variants';
 
@@ -146,6 +148,15 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
       .then(([t, a]) => { setWorkTypes(t); setArticles(a); })
       .catch((err) => alertDialog(errorText(err)));
   }, []);
+
+  // Kannete PRIA olek kaartidele (PRIA tegevuseta töö kanded jäävad märgita; viga → märke ei näidata)
+  const [priaStatus, setPriaStatus] = useState<Record<string, PriaEntryStatus>>({});
+  useEffect(() => {
+    const ids = (works ?? []).find((x) => x.id === workId)?.entries.map((e) => e.id) ?? [];
+    let alive = true;
+    api.priaEntryStatuses(ids).then((s) => { if (alive) setPriaStatus(s); }).catch(() => { if (alive) setPriaStatus({}); });
+    return () => { alive = false; };
+  }, [works, workId]);
 
   const changed = async () => {
     try { await load(); } catch (err) { void alertDialog(errorText(err)); }
@@ -351,7 +362,7 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                   <strong className="text-sm leading-natural tabular-nums text-foreground">{e.areaHa ? `${fmtHa(e.areaHa)} ha` : '–'}</strong>
                   {e.telemetryAreaHa ? <span className="text-xs leading-natural tabular-nums text-muted-foreground">{fmtHa(e.telemetryAreaHa)} ha GPS</span> : null}
                 </div>
-                <div className="@max-[561px]:col-span-full @max-[561px]:col-start-1 @max-[561px]:row-start-3">
+                <div className="flex flex-wrap items-center gap-1.5 @max-[561px]:col-span-full @max-[561px]:col-start-1 @max-[561px]:row-start-3">
                   {canManageFinance ? (
                     <Button
                       variant="plain"
@@ -367,6 +378,13 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                     </Button>
                   ) : (
                     <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>{FINANCE_STATUS_LABEL[e.financeStatus]}</Badge>
+                  )}
+                  {priaStatus[e.id] && (
+                    priaStatus[e.id] === 'EXCLUDED'
+                      ? <Badge tone="warning" title="Kandel on „Ära saada PRIA-sse“">Ei lähe PRIA-sse</Badge>
+                      : <Badge tone={PRIA_STATUS_META[priaStatus[e.id]].tone} title={priaStatus[e.id] === 'BLOCKED' ? 'Läheb PRIA-sse, kui puudused on täidetud (ava kanne)' : 'Kanne läheb PRIA-sse'}>
+                          PRIA: {PRIA_STATUS_META[priaStatus[e.id]].label.toLowerCase()}
+                        </Badge>
                   )}
                 </div>
               </EntryRow>

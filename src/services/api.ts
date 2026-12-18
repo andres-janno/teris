@@ -12,7 +12,7 @@ import type { AttachmentDto, AttachmentOwnerRef, LinkedAttachmentDto, MapPhotoDt
 import type { PreparedUpload } from './attachmentFiles';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
 import { errorDetailsOf } from './apiErrorDetails';
-import type { PriaAccess, PriaOverview, PriaFetchSummary, PriaSendResult, PriaFieldLinks, PriaEntryState, PriaClassifierOption, PriaRegistryKind, PriaRegistryItem, PriaRegistryMatch } from '../types/pria';
+import type { PriaAccess, PriaOverview, PriaFetchSummary, PriaSendResult, PriaFieldLinks, PriaEntryState, PriaEntryStatus, PriaClassifierOption, PriaRegistryKind, PriaRegistryItem, PriaRegistryMatch } from '../types/pria';
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
 import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntryInput, FinanceEntry, FieldResult, FinanceStatus, TelemetrySuggestion, FieldWorkPlanInput, FieldSeasonWorks } from '../types/fieldWork';
 import type { ApiKeyRow, CreatedApiKey } from '../types/apiKey';
@@ -1128,6 +1128,11 @@ export const api = {
     await jsonOrThrow(await apiFetch(`/api/pria/field-links/${seasonId}`, jsonInit('PUT', { priaFieldId, mode })), 'Põllu sidumine ebaõnnestus');
   },
   /** 404 = kandel pole PRIA tegevust (või kannet pole): vastuseks null, mitte viga. */
+  /** Kannete PRIA olek kandekaartidele; PRIA tegevuseta kanne puudub vastusest. */
+  async priaEntryStatuses(entryIds: string[]): Promise<Record<string, PriaEntryStatus>> {
+    if (!entryIds.length) return {};
+    return jsonOrThrow(await apiFetch(`/api/pria/entry-states?ids=${entryIds.map(encodeURIComponent).join(',')}`), 'PRIA olek pole saadaval');
+  },
   async priaEntryState(entryId: string): Promise<PriaEntryState> {
     const res = await apiFetch(`/api/pria/entry/${encodeURIComponent(entryId)}`);
     if (res.status === 404) return null;
