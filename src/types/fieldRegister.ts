@@ -27,6 +27,8 @@ export interface FieldYearlyRecord {
   targetYieldTonsHa?: number | null; // Plaaniline saagikus (t/ha)
   actualYieldTonsHa?: number | null; // Tegelik koristatud saagikus (t/ha)
   yieldFromLot?: boolean;       // Tegelik saak tuleb saagipartii kaalumisest (tühi saak = kaalumata; ainult lugemiseks)
+  yieldFromEntries?: boolean;   // Tegelik saak tuleb koristuskannete tonnidest (ainult lugemiseks)
+  harvestDuplicate?: boolean;   // Koristus kaks korda kirjas: punkrid partiis ja partiiväline kanne tonnidega
   workedAreaHa?: number;        // Haritud pindala sellel aastal
   workProgress?: number;        // Töö edenemine (0 - 100%)
   status?: 'not_started' | 'in_progress' | 'completed';

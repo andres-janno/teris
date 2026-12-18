@@ -9,7 +9,7 @@ import { buildEntryLines } from '../../fieldWorkRules.ts';
 import { loadEntryArticles } from '../../entryArticles.ts';
 import { recomputeArticleStock, resolveEntryWarehouseId, validateLineWarehouses, StockValidationError } from '../../stock.ts';
 import { applyEntryHarvest, lotBunkerArticleIds, HarvestLotError } from '../../harvestLots.ts';
-import { afterEntryHarvest } from '../../harvestYield.ts';
+import { afterEntryHarvest, refreshEntryYields } from '../../harvestYield.ts';
 import { syncFieldWorkStatus } from '../../fieldWorkStatus.ts';
 import { PLAN_ARTICLE_SELECT, materialPlanLine } from '../../fieldWorkPlan.ts';
 import { harvestTypeDefaults } from '../../harvestDefaults.ts';
@@ -487,6 +487,7 @@ export const workTools = [
             }
           });
           if (harvestLotId) harvestNotice = await afterEntryHarvest(tx, { lotIds: [harvestLotId], fieldSeasonId: work!.fieldSeasonId, changed: true, hadBunkers: false });
+          if (drafts.some((l) => l.kind === 'HARVEST')) await refreshEntryYields(tx, [work!.fieldSeasonId], true);
           await recomputeArticleStock(tx, [...stockArticleIdsOf(drafts), ...await lotBunkerArticleIds(tx, [harvestLotId])]);
           return created.id;
         }, { timeout: 60000 });

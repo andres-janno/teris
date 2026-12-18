@@ -92,6 +92,7 @@ export interface HarvestLotDetail extends HarvestLotSummary {
   weighings: HarvestLotWeighing[];
   fields: HarvestLotFieldRow[];
   missingFields: string[]; // sama kultuuri põllud koristuskandeta
+  duplicateFields: string[]; // põllud, mille koristus on kaks korda kirjas (partiiväline kanne tonnidega)
   lateHarvest: boolean; // pärast viimast koristust pole kaalutud
   closeError: string | null; // miks partiid veel sulgeda ei saa
   averageBunkerTonnes: number | null;

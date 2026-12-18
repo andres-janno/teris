@@ -8,7 +8,7 @@ import { handleHarvestLots } from './harvestLotApi';
 import { handleFieldWorks } from './fieldWorks';
 import { handleStock } from './stockApi';
 import { getDefaultWarehouseId } from './stock';
-import { WEIGHED_REMOVED_NOTICE } from './harvestYield';
+import { WEIGHED_REMOVED_NOTICE, duplicateHarvestSeasonIds, entryYieldSeasonIds, lockedYieldSeasonIds, refreshEntryYields } from './harvestYield';
 
 const T = `test-tenant-harvestyield-${process.pid}`;
 const run = <R>(fn: () => Promise<R>): Promise<R> => runAsTenant(T, async () => await fn());
@@ -174,5 +174,83 @@ describe('põllu saagikus partiist', () => {
     expect(field(await call('GET', `/api/harvest-lots/${s.lot}`), 'A').weighed).toBe(false);
     expect((await call('DELETE', `/api/work-entries/${s.entries.A}`)).status).toBe(200);
     expect(await yieldOf('A')).toBeNull();
+  });
+});
+
+describe('põllu saagikus koristuskannetest', () => {
+  const k = { fs: {} as Record<string, number>, fw: {} as Record<string, string> };
+  const yieldK = async (f: string) => (await run(() => prisma.fieldSeason.findUniqueOrThrow({ where: { id: k.fs[f] } }))).actualYieldTonsHa;
+  // 10 ha koristatud → töö lõpetatakse; muutmiseks avatakse uuesti
+  const reopenE = () => run(() => prisma.fieldWork.update({ where: { id: k.fw.E }, data: { status: 'IN_PROGRESS' } }));
+  const manual = (f: string, tonnes: number, areaHa: number) =>
+    call('POST', '/api/work-entries', { fieldWorkId: k.fw[f], date: '2026-08-05', areaHa, harvest: { tonnes, priaKind: 'Terad', priaSpec: 'Põhikultuur' } });
+
+  beforeAll(async () => {
+    await run(async () => {
+      const crop = await prisma.crop.create({ data: { id: `crop-k-${T}`, name: 'Kaer' } });
+      const wt = await prisma.workType.findFirstOrThrow({ where: { name: 'Testkoristus' } });
+      for (const [i, [name, area, y]] of ([['E', 10, null], ['F', 8, 3.3], ['G', 12, null]] as [string, number, number | null][]).entries()) {
+        const f = await prisma.field.create({ data: { num: String(i + 10), name, fieldCode: `HY-${name}` } });
+        const fs = await prisma.fieldSeason.create({ data: { fieldId: f.id, year: 2026, areaHa: area, crop: 'Kaer', cropId: crop.id, geometry: {}, actualYieldTonsHa: y } });
+        k.fs[name] = fs.id;
+        k.fw[name] = (await prisma.fieldWork.create({ data: { fieldSeasonId: fs.id, workTypeId: wt.id, phase: 'HARVEST' } })).id;
+      }
+    });
+  });
+
+  it('käsitsi tonnid: saagikus = kannete tonnid / koristatud pindala, muutub ja tühjeneb koos kannetega', async () => {
+    const a = await manual('E', 20, 5);
+    const b = await manual('E', 22, 5);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(await yieldK('E')).toBe(4.2);
+    expect((await run(() => entryYieldSeasonIds(prisma, { id: k.fs.E }))).has(k.fs.E)).toBe(true);
+    expect((await run(() => lockedYieldSeasonIds(prisma, { id: k.fs.E }))).has(k.fs.E)).toBe(true);
+    await reopenE();
+    const u = await call('PUT', `/api/work-entries/${b.json.id}`, { date: '2026-08-05', areaHa: 5, harvest: { tonnes: 30, priaKind: 'Terad', priaSpec: 'Põhikultuur' } });
+    expect(u.status).toBe(200);
+    expect(await yieldK('E')).toBe(5);
+    await reopenE();
+    expect((await call('DELETE', `/api/work-entries/${a.json.id}`)).status).toBe(200);
+    expect(await yieldK('E')).toBe(6); // alles 30 t, koristatud 5 ha
+    await reopenE();
+    expect((await call('DELETE', `/api/work-entries/${b.json.id}`)).status).toBe(200);
+    expect(await yieldK('E')).toBeNull(); // viimane koristuskanne kustutati
+    expect((await run(() => lockedYieldSeasonIds(prisma, { id: k.fs.E }))).size).toBe(0);
+  });
+
+  it('lukus hooaja saagikust kannetest ei arvutata', async () => {
+    const id = await run(async () => {
+      const season = await prisma.season.create({ data: { year: 2025, name: 'Hooaeg 2025', isLocked: true } });
+      const f = await prisma.field.create({ data: { num: '20', name: 'H', fieldCode: 'HY-H' } });
+      const fs = await prisma.fieldSeason.create({ data: { fieldId: f.id, year: 2025, seasonId: season.id, areaHa: 10, crop: 'Kaer', geometry: {}, actualYieldTonsHa: 1.47 } });
+      const wt = await prisma.workType.findFirstOrThrow({ where: { name: 'Testkoristus' } });
+      const fw = await prisma.fieldWork.create({ data: { fieldSeasonId: fs.id, workTypeId: wt.id, phase: 'HARVEST' } });
+      await prisma.workEntry.create({ data: { fieldWorkId: fw.id, date: new Date('2025-08-01T00:00:00Z'), areaHa: 10, harvestTonnesManual: true, lines: { create: [{ kind: 'HARVEST', label: 'Kaer', quantity: 15, unit: 't' }] } } });
+      return fs.id;
+    });
+    await run(() => tenantTransaction((tx) => refreshEntryYields(tx, [id])));
+    expect((await run(() => prisma.fieldSeason.findUniqueOrThrow({ where: { id } }))).actualYieldTonsHa).toBe(1.47);
+    expect((await run(() => lockedYieldSeasonIds(prisma, { id }))).size).toBe(0);
+  });
+
+  it('koristuskandeta põllu käsitsi saagikust ei muudeta', async () => {
+    await run(() => tenantTransaction((tx) => refreshEntryYields(tx, [k.fs.F])));
+    expect(await yieldK('F')).toBe(3.3);
+    expect((await run(() => lockedYieldSeasonIds(prisma, { id: k.fs.F }))).size).toBe(0);
+  });
+
+  it('punkrid partiis + partiiväline koristuskanne tonnidega: saagikus partiist, koristus kaks korda kirjas', async () => {
+    const p = await call('POST', '/api/work-entries', { fieldWorkId: k.fw.G, date: '2026-08-06', harvestBunkers: 3, harvest: { priaKind: 'Terad', priaSpec: 'Põhikultuur' } });
+    expect(p.status).toBe(200);
+    await run(() => prisma.workEntry.create({
+      data: { fieldWorkId: k.fw.G, date: new Date('2026-08-06T00:00:00Z'), areaHa: 12, harvestTonnesManual: true, source: 'PRIA_IMPORT',
+        lines: { create: [{ kind: 'HARVEST', label: 'Kaer', quantity: 50, unit: 't' }] } }
+    }));
+    await run(() => tenantTransaction((tx) => refreshEntryYields(tx, [k.fs.G])));
+    expect(await yieldK('G')).toBeNull(); // partiist, kaalumata
+    expect((await run(() => entryYieldSeasonIds(prisma, { id: k.fs.G }))).size).toBe(0);
+    expect((await run(() => duplicateHarvestSeasonIds(prisma, { id: k.fs.G }))).has(k.fs.G)).toBe(true);
+    const d = await call('GET', `/api/harvest-lots/${p.json.harvestLotId}`);
+    expect(d.json.duplicateFields).toEqual(['12 G']);
   });
 });

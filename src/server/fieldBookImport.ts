@@ -11,6 +11,7 @@ import { findMatchingWork, operationLines, type ExistingWork, type OperationLine
 import { syncFieldWorkStatus, type PrismaClientLike } from './fieldWorkStatus.ts';
 import { categoryIdForPriaKind } from './articleCategories.ts';
 import type { TxClient } from './db.ts';
+import { refreshEntryYields } from './harvestYield.ts';
 import { loadClassifierIndex } from './pria/classifiers.ts';
 import { normalizeLinePria, priaMethodCode } from './pria/normalize.ts';
 
@@ -205,5 +206,6 @@ export async function importFieldSeasonOperations(
     taken.add(work.id);
     res.created++;
   }
+  await refreshEntryYields(tx as unknown as TxClient, [fieldSeasonId]); // koristuskannetega põllu tegelik saak kannetest
   return res;
 }

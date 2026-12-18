@@ -25,7 +25,7 @@ import { harvestTypeDefaults } from './harvestDefaults.ts';
 import { soilPhosphorusDefault } from './soilPhosphorus.ts';
 import { lotCostShares } from '../services/harvestLotRules.ts';
 import { applyEntryHarvest, assertEntryLotOpen, lotBunkerArticleIds, HarvestLotError } from './harvestLots.ts';
-import { afterEntryHarvest, lotYieldSeasonIds } from './harvestYield.ts';
+import { afterEntryHarvest, duplicateHarvestSeasonIds, entryYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
 import { syncFieldWorkStatus } from './fieldWorkStatus.ts';
 import { changeArticleUnit, lotUnitBlocked, LOT_UNIT_ERROR } from './articleUnitChange.ts';
 import { articleFieldRules, sanitizeArticleFields, SERVICE_TIME_KINDS } from '../services/articleRules.ts';
@@ -825,6 +825,8 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       targetYieldTonsHa: fs.targetYieldTonsHa,
       actualYieldTonsHa: fs.actualYieldTonsHa,
       yieldFromLot: (await lotYieldSeasonIds(prisma, { id: fs.id })).size > 0, // saagikus tuleb saagipartiist; tühi = selgub pärast kaalumist
+      yieldFromEntries: (await entryYieldSeasonIds(prisma, { id: fs.id })).size > 0, // saagikus tuleb koristuskannete tonnidest
+      harvestDuplicate: (await duplicateHarvestSeasonIds(prisma, { id: fs.id })).size > 0, // koristus kaks korda kirjas
       works: works.map((w) => fieldWorkDto(w, finance))
     });
     return true;
@@ -1224,6 +1226,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
           }
         });
         if (harvestLotId) harvestNotice = await afterEntryHarvest(tx, { lotIds: [harvestLotId], fieldSeasonId: work.fieldSeasonId, changed: true, hadBunkers: false });
+        if (drafts.some((l) => l.kind === 'HARVEST')) await refreshEntryYields(tx, [work.fieldSeasonId], true);
         await recomputeArticleStock(tx, [...articleIdsOf(drafts), ...await lotBunkerArticleIds(tx, [harvestLotId])]);
         return tx.workEntry.findUniqueOrThrow({ where: { id: created.id }, include: ENTRY_INCLUDE });
       });
@@ -1317,6 +1320,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
             hadBunkers: !!old.harvestLotId && !old.harvestTonnesManual && (old.harvestBunkers ?? 0) > 0
           });
         }
+        if ([...old.lines, ...merged.lines].some((l) => l.kind === 'HARVEST')) await refreshEntryYields(tx, [old.fieldWork.fieldSeasonId], true);
         await recomputeArticleStock(tx, [...articleIdsOf(old.lines), ...articleIdsOf(merged.lines), ...await lotBunkerArticleIds(tx, [old.harvestLotId, harvestLotId])]);
         return tx.workEntry.findUniqueOrThrow({ where: { id: updated.id }, include: ENTRY_INCLUDE });
       });
@@ -1365,6 +1369,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
             lotIds: [e.harvestLotId], fieldSeasonId: e.fieldWork.fieldSeasonId, changed: true, hadBunkers: !e.harvestTonnesManual && (e.harvestBunkers ?? 0) > 0
           });
         }
+        if (e.lines.some((l) => l.kind === 'HARVEST')) await refreshEntryYields(tx, [e.fieldWork.fieldSeasonId], true);
         await recomputeArticleStock(tx, [...articleIdsOf(e.lines), ...bunkerArticles]);
       });
     } catch (err) {

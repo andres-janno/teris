@@ -73,6 +73,10 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
 }) => {
   const seasonRec = field.history.find((h) => h.year === selectedYear);
   const currentYieldFromLot = !!seasonRec?.yieldFromLot; // saagikus tuleb saagipartiist, käsitsi ei muudeta
+  const currentYieldFromEntries = !!seasonRec?.yieldFromEntries; // saagikus tuleb koristuskannete tonnidest
+  const yieldHint = currentYieldFromLot
+    ? `Koristatud saak tuleb saagipartii kaalumisest${seasonRec?.harvestDuplicate ? '. Koristus on kaks korda kirjas: lisaks punkritele on partiiväline koristuskanne tonnidega (nt PRIA import), kustuta või paranda see.' : ''}`
+    : currentYieldFromEntries ? 'Koristatud saak tuleb koristuskannetest' : undefined;
   // Drenaažimärge tuleb viimase hooaja arvutusest; enne arvutust pole „Ei“ tõene
   const latestRec = field.history.reduce<(typeof field.history)[number] | null>((a, h) => (!a || h.year > a.year ? h : a), null);
   const drainageComputed = !!latestRec?.restrictions?.computedAt;
@@ -599,7 +603,7 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
           />
         </Field>
 
-        <Field label="Saagiootus (t/ha) & Koristatud saak (t/ha)" hint={currentYieldFromLot ? 'Koristatud saak tuleb saagipartii kaalumisest' : undefined}>
+        <Field label="Saagiootus (t/ha) & Koristatud saak (t/ha)" hint={yieldHint}>
           <FieldRow>
             <NumberInput
               disabled={isEditSeasonLocked}
@@ -609,8 +613,8 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
               onChange={(v) => setEditTargetYield(v ?? undefined)}
             />
             <NumberInput
-              disabled={isEditSeasonLocked || currentYieldFromLot}
-              placeholder={currentYieldFromLot ? 'Selgub pärast kaalumist' : 'Tegelik t/ha'}
+              disabled={isEditSeasonLocked || currentYieldFromLot || currentYieldFromEntries}
+              placeholder={currentYieldFromLot ? 'Selgub pärast kaalumist' : currentYieldFromEntries ? 'Kannetes tonne pole' : 'Tegelik t/ha'}
               aria-label="Koristatud saak (t/ha)"
               value={editActualYield || null}
               onChange={(v) => setEditActualYield(v ?? undefined)}

@@ -1,0 +1,1 @@
+{"commit":"802d561","date":"2026-12-18","type":"IMPROVEMENT","area":"Põllud","text":"Põllu tegelik saak arvutatakse koristuskannete tonnidest, kui saagikus ei tule saagipartii kaalumisest; väli on siis lukus. Lukus hooaegu ei muudeta. Kui koristus on kirjas nii punkritena partiis kui ka eraldi kandena (nt PRIA import), näitavad saagipartii ja põllu vorm hoiatust."}

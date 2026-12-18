@@ -16,7 +16,7 @@ import { handleArticleCategories } from './articleCategories.ts';
 import { handleStock } from './stockApi.ts';
 import { handleHarvestLots } from './harvestLotApi.ts';
 import { previewGrainMerge, applyGrainMerge } from './harvestGrainMerge.ts';
-import { lotYieldSeasonIds } from './harvestYield.ts';
+import { duplicateHarvestSeasonIds, entryYieldSeasonIds, lockedYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
 import { handleTrips } from './tripsApi.ts';
 import { handleWeather } from './weather/weatherApi.ts';
 import { handleRestrictions, seasonRestrictionsSummary, RESTRICTIONS_SELECT } from './restrictions/restrictionsApi.ts';
@@ -370,8 +370,8 @@ async function saveMasterFieldItem(item: any, db: TxClient) {
         const cropFields = resolveSeasonCrop(
           { crop: h.crop, cropId: h.cropId, cropVariety: h.cropVariety, undersowing: h.undersowing }, crops, existingSeason
         );
-        // Saagipartiist tulevat saagikust põllu salvestus ei muuda
-        const yieldFromLot = existingSeason ? (await lotYieldSeasonIds(db, { id: existingSeason.id })).size > 0 : false;
+        // Saagipartiist või koristuskannetest tulevat saagikust põllu salvestus ei muuda
+        const yieldFromLot = existingSeason ? (await lockedYieldSeasonIds(db, { id: existingSeason.id })).size > 0 : false;
         const savedSeason = await db.fieldSeason.upsert({
           where: {
             fieldId_year: {
@@ -422,6 +422,7 @@ async function saveMasterFieldItem(item: any, db: TxClient) {
             geometry: h.geometry || item.geometry || null
           }
         });
+        await refreshEntryYields(db, [savedSeason.id]); // pindala muutus muudab kannetest saagikust
         // Hooaja katastriüksused: ainult kui klient need saatis (PRIA import ei saada → jäävad puutumata).
         if (Array.isArray(h.cadastralParcels)) {
           await syncSeasonCadastralParcels(savedSeason.id, h.cadastralParcels, db);
@@ -619,6 +620,8 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
       });
 
       const lotYield = await lotYieldSeasonIds(prisma);
+      const entryYield = await entryYieldSeasonIds(prisma);
+      const harvestDup = await duplicateHarvestSeasonIds(prisma);
       const mapped = dbFields.map((f) => ({
         id: f.id,
         num: f.num,
@@ -661,6 +664,8 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
           targetYieldTonsHa: fs.targetYieldTonsHa,
           actualYieldTonsHa: fs.actualYieldTonsHa,
           yieldFromLot: lotYield.has(fs.id),
+          yieldFromEntries: entryYield.has(fs.id),
+          harvestDuplicate: harvestDup.has(fs.id),
           workedAreaHa: fs.workedAreaHa,
           workProgress: fs.workProgress,
           status: fs.status.toLowerCase(),
@@ -1911,7 +1916,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
             const seasonUpdate: Record<string, unknown> = {};
             if (f.targetYieldTonsHa != null) seasonUpdate.targetYieldTonsHa = Number(f.targetYieldTonsHa);
             // Saagipartiist tulevat saagikust import üle ei kirjuta
-            if (f.actualYieldTonsHa != null && !(await lotYieldSeasonIds(tx, { id: fieldSeason.id })).size) seasonUpdate.actualYieldTonsHa = Number(f.actualYieldTonsHa);
+            if (f.actualYieldTonsHa != null && !(await lockedYieldSeasonIds(tx, { id: fieldSeason.id })).size) seasonUpdate.actualYieldTonsHa = Number(f.actualYieldTonsHa);
             if (f.seedingDate) seasonUpdate.seedingDate = new Date(f.seedingDate);
             if (f.harvestDate) seasonUpdate.harvestDate = new Date(f.harvestDate);
             if (Object.keys(seasonUpdate).length > 0) await tx.fieldSeason.update({ where: { id: fieldSeason.id }, data: seasonUpdate });
