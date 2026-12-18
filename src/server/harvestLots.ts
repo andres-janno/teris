@@ -6,6 +6,7 @@ import { getDefaultWarehouseId } from './stock.ts';
 import { systemCategoryId } from './articleCategories.ts';
 import { matchCrop, type LineDraft } from './fieldWorkRules.ts';
 import { defaultLotName, entryHarvestTonnes } from '../services/harvestLotRules.ts';
+import { grainOf, sameGrain, grainArticleName } from '../services/harvestGrain.ts';
 import { HarvestLotError, closedLotError, lockLots } from './harvestLotBase.ts';
 import { applyLotSplit, refreshFieldYields } from './harvestYield.ts';
 
@@ -14,68 +15,74 @@ export const NO_CROP_ERROR = 'Põllu kultuur on määramata — sisesta tonnid k
 
 const rate3 = (qty: number, area: number) => (qty > 0 && area > 0 ? Math.round((qty / area) * 1000) / 1000 : null);
 
-/** Kultuuri teraartikkel (liik GRAIN); puudumisel luuakse „‹kultuur› terad“ (ühik t, vaikimisi ladu = põhiladu). */
-export async function ensureGrainArticle(tx: TxClient, crop: { id: string; name: string }): Promise<string> {
-  const found = await tx.article.findFirst({
-    where: { cropId: crop.id, category: { systemKind: 'GRAIN' } },
-    orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
-    select: { id: true }
-  });
-  if (found) return found.id;
-  const categoryId = await systemCategoryId(tx, 'GRAIN');
-  const name = `${crop.name} terad`;
-  const byName = await tx.article.findFirst({ where: { categoryId, name }, select: { id: true } });
-  if (byName) return byName.id;
-  return (await tx.article.create({ data: { name, categoryId, unit: 't', cropId: crop.id, defaultWarehouseId: await getDefaultWarehouseId(tx) } })).id;
-}
+/** Partii vili; vanadel partiidel (tühi) kultuuri nimi */
+export const lotGrain = (lot: { grainName: string | null; crop: { name: string } }): string => lot.grainName || lot.crop.name;
 
-/** Kultuuri punkriartikkel (liik BUNKERS, ühik punker); puudumisel luuakse „‹kultuur› punkrid“. */
-export async function ensureBunkerArticle(tx: TxClient, crop: { id: string; name: string }): Promise<string> {
-  const found = await tx.article.findFirst({
-    where: { cropId: crop.id, category: { systemKind: 'BUNKERS' } },
-    orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
-    select: { id: true }
-  });
-  if (found) return found.id;
-  const categoryId = await systemCategoryId(tx, 'BUNKERS');
-  const name = `${crop.name} punkrid`;
-  const byName = await tx.article.findFirst({ where: { categoryId, name }, select: { id: true } });
+/**
+ * Partii tera- (GRAIN, ühik t) või punkriartikkel (BUNKERS, ühik punker). Kultuuri enda vilja korral kultuuri artikkel
+ * (cropId järgi), muidu „‹vili› terad/punkrid“ nime järgi; puudumisel luuakse (cropId = juhtkultuur).
+ */
+async function ensureLotArticle(tx: TxClient, kind: 'GRAIN' | 'BUNKERS', grain: string, crop: { id: string; name: string }): Promise<string> {
+  const own = sameGrain(grain, crop.name);
+  if (own) {
+    const found = await tx.article.findFirst({ where: { cropId: crop.id, category: { systemKind: kind } }, orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }], select: { id: true } });
+    if (found) return found.id;
+  }
+  const categoryId = await systemCategoryId(tx, kind);
+  const name = grainArticleName(own ? crop.name : grain, kind);
+  const byName = await tx.article.findFirst({ where: { categoryId, name: { equals: name, mode: 'insensitive' } }, orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }], select: { id: true } });
   if (byName) return byName.id;
-  return (await tx.article.create({ data: { name, categoryId, unit: 'punker', cropId: crop.id } })).id;
+  const data = kind === 'GRAIN'
+    ? { name, categoryId, unit: 't', cropId: crop.id, defaultWarehouseId: await getDefaultWarehouseId(tx) }
+    : { name, categoryId, unit: 'punker', cropId: crop.id };
+  return (await tx.article.create({ data })).id;
 }
+/** Vilja teraartikkel (nt „Talinisu terad“, „Oder terad“) */
+export const ensureGrainArticle = (tx: TxClient, grain: string, crop: { id: string; name: string }) => ensureLotArticle(tx, 'GRAIN', grain, crop);
+/** Vilja punkriartikkel (nt „Talinisu punkrid“, „Oder punkrid“) */
+export const ensureBunkerArticle = (tx: TxClient, grain: string, crop: { id: string; name: string }) => ensureLotArticle(tx, 'BUNKERS', grain, crop);
 
-/** Partiide kultuuride punkriartiklid (laoseisu ümberarvutuseks pärast koristuskande või partii muutust). */
+/** Partiide punkriartiklid (laoseisu ümberarvutuseks); puuduv punkriartikkel luuakse ja salvestatakse partiile. */
 export async function lotBunkerArticleIds(tx: TxClient, lotIds: (string | null | undefined)[]): Promise<string[]> {
   const ids = [...new Set(lotIds.filter((x): x is string => !!x))];
   if (!ids.length) return [];
-  const lots = await tx.harvestLot.findMany({ where: { id: { in: ids } }, select: { crop: { select: { id: true, name: true } } } });
+  const lots = await tx.harvestLot.findMany({ where: { id: { in: ids } }, select: { id: true, grainName: true, bunkerArticleId: true, crop: { select: { id: true, name: true } } } });
   const out = new Set<string>();
-  for (const l of lots) out.add(await ensureBunkerArticle(tx, l.crop));
+  for (const l of lots) {
+    let id = l.bunkerArticleId;
+    if (!id) {
+      id = await ensureBunkerArticle(tx, lotGrain(l), l.crop);
+      await tx.harvestLot.update({ where: { id: l.id }, data: { bunkerArticleId: id } });
+    }
+    out.add(id);
+  }
   return [...out];
 }
 
-/** Põlluhooaja hooaeg ja kultuur; kultuurita või tundmatu kultuuriga põllul partiid pole (null). */
+/** Põlluhooaja hooaeg, kultuur ja vili; kultuurita või tundmatu kultuuriga põllul partiid pole (null). */
 async function lotKeyOf(tx: TxClient, fieldSeasonId: number) {
   const fs = await tx.fieldSeason.findUnique({ where: { id: fieldSeasonId }, select: { year: true, seasonId: true, crop: true, cropId: true } });
   if (!fs) return null;
-  const crops = await tx.crop.findMany({ select: { id: true, name: true } });
-  const crop = (fs.cropId ? crops.find((c) => c.id === fs.cropId) : undefined) ?? matchCrop(fs.crop, crops);
-  if (!crop) return null;
+  const crops = await tx.crop.findMany({ select: { id: true, name: true, harvestGrain: true } });
+  const found = (fs.cropId ? crops.find((c) => c.id === fs.cropId) : undefined) ?? matchCrop(fs.crop, crops);
+  if (!found) return null;
   const seasonId = fs.seasonId ?? (await ensureSeasons([fs.year], tx)).get(fs.year) ?? null;
-  return seasonId === null ? null : { seasonId, year: fs.year, crop };
+  return seasonId === null ? null : { seasonId, year: fs.year, crop: { id: found.id, name: found.name }, grain: grainOf(found) };
 }
 
-// Kultuuril on hooajal üks partii; suletud partii juurde uut ei looda (kande salvestus annab vea „ava partii uuesti“)
+// Viljal (nt talioder + suvioder = oder) on hooajal üks partii; suletud partii juurde uut ei looda (kande salvestus annab vea „ava partii uuesti“)
 async function findOrCreateLot(tx: TxClient, key: NonNullable<Awaited<ReturnType<typeof lotKeyOf>>>): Promise<string> {
   await lockLots(tx);
   // Varasemast ajast võib olla mitu partiid: lahtine enne suletut, uuem enne vanemat
-  const existing = await tx.harvestLot.findFirst({ where: { seasonId: key.seasonId, cropId: key.crop.id }, orderBy: [{ status: 'asc' }, { createdAt: 'desc' }], select: { id: true } });
+  const lots = await tx.harvestLot.findMany({ where: { seasonId: key.seasonId }, orderBy: [{ status: 'asc' }, { createdAt: 'desc' }], select: { id: true, grainName: true, crop: { select: { name: true } } } });
+  const existing = lots.find((l) => sameGrain(lotGrain(l), key.grain));
   if (existing) return existing.id;
   const taken = (await tx.harvestLot.findMany({ select: { name: true } })).map((l) => l.name);
   return (await tx.harvestLot.create({
     data: {
-      name: defaultLotName(key.crop.name, key.year, taken), seasonId: key.seasonId, cropId: key.crop.id,
-      articleId: await ensureGrainArticle(tx, key.crop), warehouseId: await getDefaultWarehouseId(tx)
+      name: defaultLotName(key.grain, key.year, taken), seasonId: key.seasonId, cropId: key.crop.id, grainName: key.grain,
+      articleId: await ensureGrainArticle(tx, key.grain, key.crop), bunkerArticleId: await ensureBunkerArticle(tx, key.grain, key.crop),
+      warehouseId: await getDefaultWarehouseId(tx)
     }
   })).id;
 }
@@ -102,11 +109,11 @@ export async function applyEntryHarvest(tx: TxClient, drafts: LineDraft[], input
   let lotId: string | null = null;
   if (line) {
     if (input.requestedLotId) {
-      const req = await tx.harvestLot.findUnique({ where: { id: input.requestedLotId }, select: { id: true, seasonId: true, cropId: true } });
+      const req = await tx.harvestLot.findUnique({ where: { id: input.requestedLotId }, select: { id: true, seasonId: true, grainName: true, crop: { select: { name: true } } } });
       if (!req) throw new HarvestLotError('Saagipartiid ei leitud');
-      // Valitud partii peab olema selle põllu hooaja ja kultuuri oma
+      // Valitud partii peab olema selle põllu hooaja ja vilja oma
       const key = await lotKeyOf(tx, input.fieldSeasonId);
-      if (!key || key.seasonId !== req.seasonId || key.crop.id !== req.cropId) throw new HarvestLotError('Valitud partii ei ole selle põllu hooaja ja kultuuri partii');
+      if (!key || key.seasonId !== req.seasonId || !sameGrain(key.grain, lotGrain(req))) throw new HarvestLotError('Valitud partii ei ole selle põllu hooaja ja vilja partii');
       lotId = req.id;
     } else if (oldLotId) lotId = oldLotId;
     else if (!input.old || !input.manual) {

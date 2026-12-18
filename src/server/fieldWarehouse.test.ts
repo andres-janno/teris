@@ -37,7 +37,7 @@ beforeAll(async () => {
     await tenantTransaction((t) => getDefaultWarehouseId(t));
     storeWh = (await prisma.warehouse.create({ data: { name: 'Rõngu' } })).id;
     const season = await prisma.season.create({ data: { year: 2026, name: 'Hooaeg 2026' } });
-    const articleId = await tenantTransaction((t) => ensureGrainArticle(t, crop));
+    const articleId = await tenantTransaction((t) => ensureGrainArticle(t, crop.name, crop));
     lotId = (await prisma.harvestLot.create({ data: { name: 'Kaer 2026 otse', seasonId: season.id, cropId: crop.id, articleId, warehouseId: storeWh } })).id;
   });
 });
@@ -71,7 +71,7 @@ describe('põllu ladu ja punkrid', () => {
     expect(a.name).toBe('Kaer punkrid');
     expect(a.unit).toBe('punker');
     expect(a.category.systemKind).toBe('BUNKERS');
-    expect(await tx((t) => ensureBunkerArticle(t, crop))).toBe(bunkerId);
+    expect(await tx((t) => ensureBunkerArticle(t, crop.name, crop))).toBe(bunkerId);
   });
 
   it('koristuskanne võtab punkrid põllu lattu; käsitsi kanne mitte', async () => {

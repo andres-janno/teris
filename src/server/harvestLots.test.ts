@@ -11,6 +11,8 @@ const d = (s: string) => new Date(`${s}T00:00:00Z`);
 let fsId = 0;
 let fsNoCrop = 0;
 let fwId = '';
+let fsGrainA = 0;
+let fsGrainB = 0;
 const draft = () => buildEntryLines({ harvest: { tonnes: null, ratePerHa: null, priaKind: null, priaSpec: null, withBunkers: true } });
 const input = (p: Partial<Parameters<typeof applyEntryHarvest>[2]> = {}) => ({ fieldSeasonId: fsId, areaHa: null, fieldAreaHa: 10, bunkers: 4, manual: false, requestedLotId: null, old: null, ...p });
 // Kanne partiis: punkrid või käsitsi tonnid
@@ -30,6 +32,13 @@ beforeAll(async () => {
     fsNoCrop = (await prisma.fieldSeason.create({ data: { fieldId: field2.id, year: 2026, areaHa: 5, crop: 'Määramata', geometry: {} } })).id;
     const wt = await prisma.workType.create({ data: { name: 'Testkoristus', phase: 'HARVEST' } });
     fwId = (await prisma.fieldWork.create({ data: { fieldSeasonId: fsId, workTypeId: wt.id, phase: 'HARVEST' } })).id;
+    // Kaks kultuuri sama viljaga („Segavili“): üks partii
+    for (const [k, name] of [['A', 'Talisegu'], ['B', 'Suvisegu']] as const) {
+      const c = await prisma.crop.create({ data: { id: `crop-${k}-${T}`, name, harvestGrain: 'Segavili' } });
+      const f = await prisma.field.create({ data: { num: `G${k}`, name: `Vili ${k}`, fieldCode: `H-G${k}` } });
+      const id = (await prisma.fieldSeason.create({ data: { fieldId: f.id, year: 2026, areaHa: 10, crop: name, cropId: c.id, geometry: {} } })).id;
+      if (k === 'A') fsGrainA = id; else fsGrainB = id;
+    }
   });
 });
 
@@ -143,7 +152,7 @@ describe('saagipartii', () => {
     const base = await run(() => prisma.harvestLot.findUniqueOrThrow({ where: { id: lotId } }));
     const crop2 = await run(() => prisma.crop.create({ data: { id: `crop2-${T}`, name: 'Oder' } }));
     const other = await run(() => prisma.harvestLot.create({ data: { name: 'Oder 2026', seasonId: base.seasonId, cropId: crop2.id, articleId: base.articleId, warehouseId: base.warehouseId } }));
-    await expect(tx((t) => applyEntryHarvest(t, draft(), input({ requestedLotId: other.id })))).rejects.toThrow('Valitud partii ei ole selle põllu hooaja ja kultuuri partii');
+    await expect(tx((t) => applyEntryHarvest(t, draft(), input({ requestedLotId: other.id })))).rejects.toThrow('Valitud partii ei ole selle põllu hooaja ja vilja partii');
   });
   it('lukustatud partiita kanne jääb muutmisel partiita ka tuntud kultuuriga põllul', async () => {
     const lotsBefore = await run(() => prisma.harvestLot.count());
@@ -152,5 +161,24 @@ describe('saagipartii', () => {
     expect(await tx((t) => applyEntryHarvest(t, drafts, input({ bunkers: null, manual: true, old })))).toBeNull();
     expect(drafts[0].quantity).toBe(48);
     expect(await run(() => prisma.harvestLot.count())).toBe(lotsBefore);
+  });
+});
+
+describe('saagipartii vili', () => {
+  let grainLot = '';
+  it('kaks kultuuri sama viljaga → üks partii, artiklid vilja nimega', async () => {
+    grainLot = (await tx((t) => applyEntryHarvest(t, draft(), input({ fieldSeasonId: fsGrainA }))))!;
+    expect(await tx((t) => applyEntryHarvest(t, draft(), input({ fieldSeasonId: fsGrainB })))).toBe(grainLot);
+    const lot = await run(() => prisma.harvestLot.findUniqueOrThrow({ where: { id: grainLot }, include: { article: true, bunkerArticle: true } }));
+    expect(lot).toMatchObject({ name: 'Segavili 2026', grainName: 'Segavili' });
+    expect(lot.article.name).toBe('Segavili terad');
+    expect(lot.bunkerArticle!.name).toBe('Segavili punkrid');
+  });
+  it('AI valitud partii: vilja partii sobib teise kultuuri põllule', async () => {
+    expect(await tx((t) => applyEntryHarvest(t, draft(), input({ fieldSeasonId: fsGrainB, requestedLotId: grainLot })))).toBe(grainLot);
+  });
+  it('vilja muutmata kultuuri partii on kultuuri nimega', async () => {
+    const lot = await run(() => prisma.harvestLot.findFirstOrThrow({ where: { name: 'Talinisu 2026' }, include: { bunkerArticle: true } }));
+    expect(lot.grainName).toBe('Talinisu');
   });
 });

@@ -5,7 +5,8 @@ import type { TxClient } from './db.ts';
 import { ensureSeasons, isSeasonYear } from './seasons.ts';
 import { recomputeArticleStock } from './stock.ts';
 import { ensureDefaultServices } from './entryArticles.ts';
-import { closeLot, reopenLot, ensureGrainArticle, lotBunkerArticleIds, lockLots, HarvestLotError, closedLotError } from './harvestLots.ts';
+import { closeLot, reopenLot, ensureGrainArticle, ensureBunkerArticle, lotBunkerArticleIds, lotGrain, lockLots, HarvestLotError, closedLotError } from './harvestLots.ts';
+import { grainOf, sameGrain } from '../services/harvestGrain.ts';
 import { recomputeWeighedFields } from './harvestYield.ts';
 import { lotServicePrice } from '../services/harvestLotRules.ts';
 
@@ -33,15 +34,21 @@ export async function saveLot(tx: Tx, editId: string | null, input: LotInput): P
   if (warehouse.fieldId) throw new HarvestLotError('Partii ladu ei saa olla põllu ladu — vali hoidla (nt Rõngu)');
   const year = input.year ?? null;
   if (!isSeasonYear(year)) throw new HarvestLotError('Hooaeg on kohustuslik');
-  const crop = input.cropId ? await tx.crop.findUnique({ where: { id: input.cropId }, select: { id: true, name: true } }) : null;
-  if (!crop) throw new HarvestLotError('Kultuuri ei leitud');
+  const found = input.cropId ? await tx.crop.findUnique({ where: { id: input.cropId }, select: { id: true, name: true, harvestGrain: true } }) : null;
+  if (!found) throw new HarvestLotError('Kultuuri ei leitud');
+  const crop = { id: found.id, name: found.name };
+  const grain = grainOf(found);
   const seasonId = (await ensureSeasons([year], tx)).get(year)!;
-  // Kultuuril on hooajal üks partii: kogu kaal jagatakse kõigile selle kultuuri punkritele
+  // Viljal on hooajal üks partii: kogu kaal jagatakse kõigile selle vilja punkritele
   await lockLots(tx);
-  const same = await tx.harvestLot.findFirst({ where: { seasonId, cropId: crop.id }, select: { name: true } });
-  if (same) throw Object.assign(new HarvestLotError(`Kultuuril „${crop.name}“ on hooajal ${year} juba partii „${same.name}“`), { http: 409 });
-  const articleId = await ensureGrainArticle(tx, crop);
-  return (await tx.harvestLot.create({ data: { name: input.name, seasonId, cropId: crop.id, articleId, warehouseId: warehouse.id, notes: input.notes } })).id;
+  const same = (await tx.harvestLot.findMany({ where: { seasonId }, select: { name: true, grainName: true, crop: { select: { name: true } } } })).find((l) => sameGrain(lotGrain(l), grain));
+  if (same) throw Object.assign(new HarvestLotError(`Viljal „${grain}“ on hooajal ${year} juba partii „${same.name}“`), { http: 409 });
+  return (await tx.harvestLot.create({
+    data: {
+      name: input.name, seasonId, cropId: crop.id, grainName: grain, articleId: await ensureGrainArticle(tx, grain, crop),
+      bunkerArticleId: await ensureBunkerArticle(tx, grain, crop), warehouseId: warehouse.id, notes: input.notes
+    }
+  })).id;
 }
 
 /** Kustutab kandeta partii. */
