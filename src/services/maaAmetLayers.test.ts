@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { drainagePlanLayersFor, wmsLayersFor } from './maaAmetLayers';
+import { drainagePlanLayersFor, drainagePlansUrlFromConfig, wmsLayersFor } from './maaAmetLayers';
 
 const base = { restrictions: true, restrictionsWater: true, restrictionsGroundwater: false, restrictionsKarst: true, drainage: true, drainageAreas: false, drainageDitches: true } as any;
 
@@ -21,5 +21,16 @@ describe('drainagePlanLayersFor', () => {
   });
   it('Maaparandus väljas → tühi', () => {
     expect(drainagePlanLayersFor({ ...base, drainage: false, drainagePlans2004: true })).toBe('');
+  });
+});
+
+describe('drainagePlansUrlFromConfig', () => {
+  it('võtab X-GIS-i seadistusest teostusjooniste teenuse aadressi', () => {
+    const config = { _fatLayer: { msr_teostusjoonis: { map: { WMS: { href: '/xgis2/service/1kb0p0d?', layers: ['x'] } } } } };
+    expect(drainagePlansUrlFromConfig(config)).toBe('https://xgis.maaamet.ee/xgis2/service/1kb0p0d');
+  });
+  it('tundmatu kuju korral null', () => {
+    expect(drainagePlansUrlFromConfig(null)).toBeNull();
+    expect(drainagePlansUrlFromConfig({ _fatLayer: { msr_teostusjoonis: { map: { WMS: { href: 'https://evil.example/x' } } } } })).toBeNull();
   });
 });

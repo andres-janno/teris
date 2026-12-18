@@ -68,11 +68,12 @@ export function wmsLayersFor(v: LayerVisibility, group: 'restrictions' | 'draina
 
 /**
  * Maaparanduse teostusjoonised (torustik) pildina: läbipaistva taustaga mustad jooned, sinine värv tuleb CSS-ist (map.css).
- * X-GIS maaparanduse rakenduse WMS; aadress on selle seadistusest (xgis2/config/app/maaparandus, kiht msr_teostusjoonis) —
- * kui kiht kaob, vaata uus aadress sealt. X-GIS-i menüü kasutab ainult raamide kihte (…_info).
+ * X-GIS maaparanduse rakenduse WMS. Teenuse lühiaadress (service/<id>) vahetub X-GIS-i uuendustega, seepärast loeb
+ * resolveDrainagePlansUrl kehtiva aadressi X-GIS-i seadistusest (kiht msr_teostusjoonis); siinne url on varuvariant.
+ * X-GIS-i menüü kasutab ainult raamide kihte (…_info), sama teenus annab ka joonised.
  */
 export const DRAINAGE_PLANS_WMS = {
-  url: 'https://xgis.maaamet.ee/xgis2/service/22dtdtu',
+  url: 'https://xgis.maaamet.ee/xgis2/service/1kb0p0d',
   format: 'image/png',
   transparent: true,
   version: '1.1.1',
@@ -81,6 +82,28 @@ export const DRAINAGE_PLANS_WMS = {
   className: 'drainage-plans-layer',
   attribution: '&copy; <a href="https://geoportaal.maaruum.ee" target="_blank" rel="noreferrer">Maa- ja Ruumiamet</a>'
 };
+
+const XGIS_ORIGIN = 'https://xgis.maaamet.ee';
+const XGIS_DRAINAGE_CONFIG_URL = `${XGIS_ORIGIN}/xgis2/config/app/maaparandus`;
+
+/** Leiab X-GIS-i rakenduse seadistusest teostusjooniste WMS-i aadressi; null, kui seadistus on teistsugune. */
+export function drainagePlansUrlFromConfig(config: unknown): string | null {
+  const href = (config as { _fatLayer?: Record<string, { map?: { WMS?: { href?: unknown } } }> } | null)
+    ?._fatLayer?.msr_teostusjoonis?.map?.WMS?.href;
+  if (typeof href !== 'string' || !/^\/xgis2\/service\/[a-z0-9]+/i.test(href)) return null;
+  return XGIS_ORIGIN + href.replace(/\?.*$/, '');
+}
+
+let drainagePlansUrlPromise: Promise<string> | null = null;
+
+/** Kehtiv teostusjooniste WMS-i aadress (üks päring lehe kohta); vea korral varuaadress. */
+export function resolveDrainagePlansUrl(): Promise<string> {
+  drainagePlansUrlPromise ??= fetch(XGIS_DRAINAGE_CONFIG_URL)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((c) => drainagePlansUrlFromConfig(c) ?? DRAINAGE_PLANS_WMS.url)
+    .catch(() => DRAINAGE_PLANS_WMS.url);
+  return drainagePlansUrlPromise;
+}
 
 /** Teostusjooniste WMS `layers` parameeter; tühi string = kiht kaardilt maha. */
 export function drainagePlanLayersFor(v: LayerVisibility): string {

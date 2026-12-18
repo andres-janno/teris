@@ -10,7 +10,7 @@ import type { CultivationPass } from '../types/telemetry';
 import type { PointOfInterest } from '../types/poi';
 import type { SoilSample, SoilSampleMetricKey } from '../types/soilSample';
 import { getSoilMetricColor, getSoilMetricValue, SOIL_METRIC_CONFIG } from '../types/soilSample';
-import { BASE_MAPS, DRAINAGE_PLANS_WMS, drainagePlanLayersFor, MAAAMET_CADASTRE_WMS, RESTRICTION_WMS, wmsLayersFor } from '../services/maaAmetLayers';
+import { BASE_MAPS, DRAINAGE_PLANS_WMS, drainagePlanLayersFor, MAAAMET_CADASTRE_WMS, resolveDrainagePlansUrl, RESTRICTION_WMS, wmsLayersFor } from '../services/maaAmetLayers';
 import { COPYRIGHT_TEXT } from '../copyright';
 import { createVehicleIcon, createPoiIcon, isVehicleRecentlyActive } from './MapMarkers';
 import { getVisibleElementsBounds, getBoundingBox, getGeometryLabelPoint, getGeometriesLabelPoint } from '../services/geometryEngine';
@@ -428,7 +428,10 @@ export const MapView: React.FC<MapViewProps> = ({
       const pane = map.getPane('drainagePlansPane') ?? map.createPane('drainagePlansPane');
       pane.style.zIndex = '405';
       pane.style.pointerEvents = 'none';
-      drainagePlansRef.current = L.tileLayer.wms(DRAINAGE_PLANS_WMS.url, { ...DRAINAGE_PLANS_WMS, layers: drainagePlanLayers, pane: 'drainagePlansPane' }).addTo(map);
+      const layer = L.tileLayer.wms(DRAINAGE_PLANS_WMS.url, { ...DRAINAGE_PLANS_WMS, layers: drainagePlanLayers, pane: 'drainagePlansPane' }).addTo(map);
+      drainagePlansRef.current = layer;
+      // X-GIS vahetab teenuse aadressi; kehtiv aadress tuleb nende seadistusest
+      void resolveDrainagePlansUrl().then((url) => { if (url !== DRAINAGE_PLANS_WMS.url) layer.setUrl(url); });
     } else {
       cur.setParams({ layers: drainagePlanLayers });
       if (!map.hasLayer(cur)) cur.addTo(map);
