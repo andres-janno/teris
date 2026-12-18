@@ -416,6 +416,8 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
     // Valitud toode ilma koguseta jääks salvestamisel kõrvale (ka imporditud PRIA rida) — nõua kogust
     const noQuantity = rows.find((r) => r.articleId && !((parseNum(r.total) ?? 0) > 0));
     if (isHarvest && !manual && parseNum(harvest.bunkers ?? '') == null) return setError('Sisesta punkrite arv');
+    // Käsitsi tonnideta kanne jääks vaikselt 0 tonniga kaalu jaotusest välja (ka punktid ei läheks partii summasse)
+    if (isHarvest && manual && !imported && parseNum(harvest.total ?? '') == null) return setError('Sisesta tonnid või võta linnuke „Sisesta tonnid käsitsi“ ära');
     // Materjali kogus kokku arvutatakse pindalast — ilma pindalata oleks see 0
     if (noQuantity && !(areaNum > 0) && parseNum(noQuantity.ratePerHa) != null) return setError('Sisesta tehtud pindala');
     if (noQuantity) return setError(`Sisesta kogus: ${noQuantity.label || articles.find((m) => m.id === noQuantity.articleId)?.name || 'toode'}`);
@@ -825,7 +827,10 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
               <section className={workFormSectionClass}>
                 <h4>Saak</h4>
                 {entry?.harvestLotName && <p className="text-sm">Partii: {entry.harvestLotName}</p>}
-                <CheckboxField checked={manual} disabled={imported} onCheckedChange={setManual} label="Sisesta tonnid käsitsi" />
+                {/* Linnuke paremal punkrite ja tonnide kohal, sest see mõjutab just neid välju */}
+                <div className="flex justify-end">
+                  <CheckboxField checked={manual} disabled={imported} onCheckedChange={setManual} label="Sisesta tonnid käsitsi" />
+                </div>
                 <HarvestEditor
                   value={harvest}
                   onChange={setHarvest}
