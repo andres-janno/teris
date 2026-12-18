@@ -32,6 +32,8 @@ export interface CropVariety {
 export interface Crop {
   id: string;
   name: string;                         // Kultuuri nimi (nt 'Talinisu', 'Suvioder', 'Taliraps')
+  harvestGrain?: string | null;         // saagipartii vili (nt 'Oder'); tühi = kultuur ise
+  confirmGrainMerge?: boolean;          // salvestusel: kinnitab saagipartiide liitmise
   scientificName?: string;              // Ladinakeelne nimetus (nt 'Triticum aestivum')
   group: CropGroup;                     // Kultuurigrupp
   color: string;                        // Värvikood kaardil (nt '#eab308')
