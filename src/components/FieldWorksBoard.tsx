@@ -77,6 +77,9 @@ interface Row {
 const NO_CROP = '__none__'; // kultuuri filtri väärtus valimata kultuuriga põldudele
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
 const fmtHa = (n: number) => n.toLocaleString('et-EE', { maximumFractionDigits: 2 });
+/** Koristuse lühikokkuvõte kaardil: punkrid ja tonnid, kui on (nt „3 punkrit · 17,3 t“) */
+const harvestBrief = (bunkers: number, tonnes: number) =>
+  [bunkers ? `${fmtHa(bunkers)} ${bunkers === 1 ? 'punker' : 'punkrit'}` : null, tonnes ? `${fmtHa(tonnes)} t` : null].filter(Boolean).join(' · ');
 function compareFieldNumbers(a: { num?: string | null; name: string }, b: { num?: string | null; name: string }): number {
   const numA = (a.num ?? '').trim();
   const numB = (b.num ?? '').trim();
@@ -278,6 +281,9 @@ const WorkCard: React.FC<{ work: FieldWork; ppp: PppBatchChecks; fieldAreaHa: nu
                     <span>{dateStr}{timeStr ? ` · ${timeStr}` : ''}</span>
                     <PppMark messages={ppp.entries[String(e.id)]} />
                   </span>
+                  {harvestBrief(e.harvestBunkers ?? 0, e.harvestTonnes ?? 0) && (
+                    <span className="text-2xs leading-tight tabular-nums text-muted-foreground">{harvestBrief(e.harvestBunkers ?? 0, e.harvestTonnes ?? 0)}</span>
+                  )}
                   {(haStr || workerFirstName) && (
                     <span className="text-2xs leading-tight tabular-nums text-muted-foreground">
                       {[haStr, workerFirstName].filter(Boolean).join(' · ')}
@@ -293,6 +299,13 @@ const WorkCard: React.FC<{ work: FieldWork; ppp: PppBatchChecks; fieldAreaHa: nu
               <span className="mt-0.5 border-t border-border pt-0.5 text-2xs font-semibold leading-natural text-foreground">
                 Kokku {fmtHa(doneHa)} / {fmtHa(fieldAreaHa)} ha
                 {donePct !== null && <span className={cn(PCT, 'ml-1.5 leading-natural')}>{donePct}%</span>}
+                {(() => {
+                  const brief = harvestBrief(
+                    work.entries.reduce((s, e) => s + (e.harvestBunkers ?? 0), 0),
+                    work.entries.reduce((s, e) => s + (e.harvestTonnes ?? 0), 0)
+                  );
+                  return brief ? <span className="block tabular-nums">{brief}</span> : null;
+                })()}
               </span>
             )}
           </span>
