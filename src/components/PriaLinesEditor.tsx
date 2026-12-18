@@ -262,8 +262,8 @@ export const PriaLinesEditor: React.FC<PriaLinesEditorProps> = ({ activity, rows
   );
 };
 
-// showBunkers: kandel punkrite arv (PRIA-s pole; hiljem tonnide arvutamiseks)
-export const HarvestEditor: React.FC<{ value: HarvestRow; onChange: (v: HarvestRow) => void; areaHa: number; showTotals: boolean; showBunkers?: boolean; tonnesText?: string | null }> = ({ value, onChange, areaHa, showTotals, showBunkers, tonnesText }) => {
+// showBunkers: kandel punkrite arv (PRIA-s pole; hiljem tonnide arvutamiseks); bunkersRequired: käsitsi tonnidega pole punkrid kohustuslikud
+export const HarvestEditor: React.FC<{ value: HarvestRow; onChange: (v: HarvestRow) => void; areaHa: number; showTotals: boolean; showBunkers?: boolean; bunkersRequired?: boolean; tonnesText?: string | null }> = ({ value, onChange, areaHa, showTotals, showBunkers, bunkersRequired = true, tonnesText }) => {
   const cropTypes = usePriaClassifier('KULTUURI_TYYP');
   const yieldTypes = usePriaClassifier('SAAGI_TYYP');
   // Sama veerupäisega ruudustik nagu materjaliridadel
@@ -273,7 +273,7 @@ export const HarvestEditor: React.FC<{ value: HarvestRow; onChange: (v: HarvestR
       <div className={cn(PRIA_GRID, PRIA_HEAD)} style={grid} aria-hidden="true">
         <span>Kultuuri tüüp *</span>
         <span>Saagi tüüp *</span>
-        {showBunkers && <span className="num">Punkreid *</span>}
+        {showBunkers && <span className="num">{bunkersRequired ? 'Punkreid *' : 'Punkreid'}</span>}
         {tonnesText != null
           ? <span className="num" style={{ gridColumn: `span ${showTotals ? 2 : 1}` }}>Saak, t</span>
           : <>
@@ -287,7 +287,7 @@ export const HarvestEditor: React.FC<{ value: HarvestRow; onChange: (v: HarvestR
         <FilterSelect fill size="sm" ariaLabel="Saagi tüüp" value={value.priaKind} onChange={(v) => onChange({ ...value, priaKind: v })}
           options={priaOptions(yieldTypes, value.priaKind)} />
         {showBunkers && (
-          <NumberInput size="sm" aria-label="Punkreid" required placeholder="tk" value={numValue(value.bunkers)}
+          <NumberInput size="sm" aria-label="Punkreid" required={bunkersRequired} placeholder="tk" value={numValue(value.bunkers)}
             onChange={(n) => onChange({ ...value, bunkers: numText(n) })} />
         )}
         {tonnesText != null ? (
