@@ -399,7 +399,8 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                     ))}
                   </TableBody>
                 </Table>
-                {!closed && (
+                {/* Kaalumise muutmise ajal lisamise vormi ei näidata (muidu pole selge, mida täidetakse) */}
+                {!closed && !editW && !editFields && (
                   <form className={cn(lotAddClass, lotAddWeighingClass)} onSubmit={addWeighing}>
                     <Field label="Kuupäev" htmlFor="hl-w-date">
                       <DateInput id="hl-w-date" value={wDate} onChange={setWDate} required />
