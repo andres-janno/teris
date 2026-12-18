@@ -372,7 +372,7 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                                   <Input id="hl-ew-notes" value={editW.notes} onChange={(e) => setEditW({ ...editW, notes: e.target.value })} />
                                 </Field>
                                 <div className="flex gap-2">
-                                  <Button type="submit" size="sm" disabled={busy}>Salvesta</Button>
+                                  <Button type="submit" variant="primary" size="sm" disabled={busy}>Salvesta</Button>
                                   <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setEditW(null)}>Loobu</Button>
                                 </div>
                               </form>
