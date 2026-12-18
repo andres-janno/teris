@@ -1,3 +1,0 @@
-{"commit":"a20a8e6","date":"2026-12-18","type":"FEATURE","area":"Kultuurid","text":"Kultuurile saab määrata saagipartii vilja: nt talioder ja suvioder lähevad ühte partiisse „Oder“; lahtised partiid liidetakse kinnituse järel."}
-{"commit":"b88c03b","date":"2026-12-18","type":"IMPROVEMENT","area":"Laoarvestus","text":"Saagipartii näitab oma kultuure, sulgemise hoiatus arvestab kõiki vilja kultuure ja Kevili import leiab koormale vilja partii."}
-{"commit":"96cffce","date":"2026-12-18","type":"IMPROVEMENT","area":"AI ühendus","text":"AI saab kultuurile saagipartii vilja määrata (enne eelvaade) ja näeb partii vilja ning kultuure."}
