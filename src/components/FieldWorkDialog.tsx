@@ -173,14 +173,8 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
   const fieldWorks = works ?? [];
   const fieldHasEntries = fieldWorks.some((w) => w.entries.length > 0);
 
-  // Uut kannet ei saa lisada tööle, mis on põllu pindalast juba 100% tehtud
-  const openNewEntry = () => {
-    if (ctx.areaHa > 0 && doneHa >= ctx.areaHa - 0.01) {
-      void alertDialog(`Töö „${work.workTypeName}" on juba 100% tehtud (${fmtHa(doneHa)} / ${fmtHa(ctx.areaHa)} ha). Uut kannet ei saa lisada — muuda vajadusel olemasolevat kannet.`);
-      return;
-    }
-    setEntryDialog({ entry: null });
-  };
+  // Uue kande võib lisada ka 100% tehtud tööle; kande aken hoiatab üle põllu pindala
+  const openNewEntry = () => setEntryDialog({ entry: null });
   const deleteEntry = async (e: WorkEntry) => {
     if (!await confirmDialog(`Kas soovid kindlasti kustutada kande ${formatDate(e.date)}?`)) return;
     void run(() => api.deleteWorkEntry(e.id));

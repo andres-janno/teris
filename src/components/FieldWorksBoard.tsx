@@ -635,18 +635,8 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
     ? allRows.find((r) => r.fieldSeasonId === entryDialog.work.fieldSeasonId || r.nextRec?.fieldSeasonId === entryDialog.work.fieldSeasonId) ?? null
     : null;
 
-  // Uut kannet ei saa lisada tööle, mis on põllu pindalast juba 100% tehtud
-  const openNewEntry = (work: FieldWork) => {
-    const row = allRows.find((r) => r.fieldSeasonId === work.fieldSeasonId || r.nextRec?.fieldSeasonId === work.fieldSeasonId);
-    const isNext = work.isNextSeasonWinterSowing || row?.nextRec?.fieldSeasonId === work.fieldSeasonId;
-    const fieldAreaHa = row ? (isNext ? (row.nextRec?.areaHa ?? row.rec.areaHa) : row.rec.areaHa) : 0;
-    const doneHa = work.entries.reduce((sum, e) => sum + (e.areaHa ?? 0), 0);
-    if (fieldAreaHa > 0 && doneHa >= fieldAreaHa - 0.01) {
-      void alertDialog(`Töö „${work.workTypeName}" on juba 100% tehtud (${fmtHa(doneHa)} / ${fmtHa(fieldAreaHa)} ha). Uut kannet ei saa lisada — muuda vajadusel olemasolevat kannet.`);
-      return;
-    }
-    setEntryDialog({ work, entry: null });
-  };
+  // Uue kande võib lisada ka 100% tehtud tööle (nt koristuse lisapunkrid); kande aken hoiatab üle põllu pindala
+  const openNewEntry = (work: FieldWork) => setEntryDialog({ work, entry: null });
 
   const fieldLabel = (row: Row) =>
     `Nr ${row.field.num ?? '–'} ${row.field.name} · ${row.undetermined ? 'kultuur valimata' : row.rec.crop} · ${fmtHa(row.rec.areaHa)} ha · hooaeg ${year}`;
