@@ -46,11 +46,14 @@ const fmtQtyUnit = (n: number | null | undefined, unit: string) => (n == null ? 
 const MUTED = 'text-xs text-subtle leading-natural';
 /** Kustutusnupu hõljumine (sama toon tahvli „Eemalda kõik tööd“ nupuga). */
 export const DELETE_HOVER = 'enabled:hover:bg-destructive/12 enabled:hover:text-danger-text';
-/** Töö paneeli kanderida: tegevused paremas ülanurgas; kitsas paneel (alla 560px) murrab rea kaheks, konteineri päring. */
-const EntryRow: React.FC<{ actions?: React.ReactNode; children: React.ReactNode }> = ({ actions, children }) => (
-  <div className="@container relative rounded-md border border-border bg-muted px-2.5 py-2">
-    <div className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1.5 @max-[561px]:grid-cols-[auto_minmax(0,1fr)_auto]', actions && 'pr-16')}>{children}</div>
-    {actions && <span className={cn(cornerActionClass, 'flex gap-0.5')}>{actions}</span>}
+/** Töö paneeli kanderida: päises vasakul aeg, paremas ülanurgas märgid (PRIA, finants) ja tegevused; all sisu ja pindala. */
+const EntryRow: React.FC<{ when: React.ReactNode; corner: React.ReactNode; children: React.ReactNode }> = ({ when, corner, children }) => (
+  <div className="rounded-md border border-border bg-muted px-2.5 py-2">
+    <div className="flex items-start justify-between gap-2">
+      {when}
+      <div className="flex flex-wrap items-center justify-end gap-1.5">{corner}</div>
+    </div>
+    <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4">{children}</div>
   </div>
 );
 const ENTRY_WHEN = 'flex flex-col gap-0.5 whitespace-nowrap';
@@ -323,21 +326,52 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
               <div className={emptyBoxClass}>Kandeid pole. Lisa iga tööpäeva kohta kanne koos kulunud aja ja materjalidega.</div>
             )}
             {work.entries.map((e) => (
-              <EntryRow key={e.id} actions={!workLocked && (
-                <>
-                  <Button type="button" variant="ghost" size="icon-sm" title="Muuda kannet" aria-label="Muuda kannet" onClick={() => setEntryDialog({ entry: e })}>
-                    <Pencil size={14} />
-                  </Button>
-                  <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta kanne" aria-label="Kustuta kanne" onClick={() => deleteEntry(e)}>
-                    <Trash2 size={14} />
-                  </Button>
-                </>
-              )}>
-                <div className={ENTRY_WHEN}>
-                  <strong className="text-sm leading-natural text-foreground">{formatDate(e.date)}</strong>
-                  {(e.startTime || e.endTime) && <span className="text-xs leading-natural text-muted-foreground">{[e.startTime, e.endTime].filter(Boolean).join('–')}</span>}
-                </div>
-                <div className="flex min-w-0 flex-col gap-0.5 @max-[561px]:col-span-full @max-[561px]:row-start-2">
+              <EntryRow key={e.id}
+                when={(
+                  <div className={ENTRY_WHEN}>
+                    <strong className="text-sm leading-natural text-foreground">{formatDate(e.date)}</strong>
+                    {(e.startTime || e.endTime) && <span className="text-xs leading-natural text-muted-foreground">{[e.startTime, e.endTime].filter(Boolean).join('–')}</span>}
+                  </div>
+                )}
+                corner={(
+                  <>
+                  {priaStatus[e.id] && (
+                    priaStatus[e.id] === 'EXCLUDED'
+                      ? <Badge tone="warning" title="Kandel on „Ära saada PRIA-sse“">Ei lähe PRIA-sse</Badge>
+                      : <Badge tone={PRIA_STATUS_META[priaStatus[e.id]].tone} title={priaStatus[e.id] === 'BLOCKED' ? 'Läheb PRIA-sse, kui puudused on täidetud (ava kanne)' : 'Kanne läheb PRIA-sse'}>
+                          PRIA: {PRIA_STATUS_META[priaStatus[e.id]].label.toLowerCase()}
+                        </Badge>
+                  )}
+                  {canManageFinance ? (
+                    <Button
+                      variant="plain"
+                      size="inline"
+                      className="w-auto rounded-full enabled:hover:-translate-y-px enabled:hover:brightness-92 enabled:hover:shadow-sm"
+                      title="Ava kande finants ja määra ühikuhinnad"
+                      onClick={() => setFinanceEntryId(e.id)}
+                    >
+                      <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>
+                        <Euro size={10} />
+                        {FINANCE_STATUS_LABEL[e.financeStatus]}
+                      </Badge>
+                    </Button>
+                  ) : (
+                    <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>{FINANCE_STATUS_LABEL[e.financeStatus]}</Badge>
+                  )}
+                  {!workLocked && (
+                    <span className="flex gap-0.5">
+                      <Button type="button" variant="ghost" size="icon-sm" title="Muuda kannet" aria-label="Muuda kannet" onClick={() => setEntryDialog({ entry: e })}>
+                        <Pencil size={14} />
+                      </Button>
+                      <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta kanne" aria-label="Kustuta kanne" onClick={() => deleteEntry(e)}>
+                        <Trash2 size={14} />
+                      </Button>
+                    </span>
+                  )}
+                  </>
+                )}
+              >
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <div className="text-xs leading-natural text-foreground">
                     {e.workerName ?? <span className="text-muted-foreground">Töötaja määramata</span>}
                     {(e.vehicleName || e.implementName) && ` · ${[e.vehicleName, e.implementName].filter(Boolean).join(' + ')}`}
@@ -358,34 +392,9 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                   })()}
                   {!!e.attachmentCount && <div><AttachmentCount count={e.attachmentCount} /></div>}
                 </div>
-                <div className={cn(ENTRY_WHEN, 'num tabular-nums items-end @max-[561px]:col-start-2 @max-[561px]:-col-end-1 @max-[561px]:row-start-1')}>
+                <div className={cn(ENTRY_WHEN, 'num tabular-nums items-end')}>
                   <strong className="text-sm leading-natural tabular-nums text-foreground">{e.areaHa ? `${fmtHa(e.areaHa)} ha` : '–'}</strong>
                   {e.telemetryAreaHa ? <span className="text-xs leading-natural tabular-nums text-muted-foreground">{fmtHa(e.telemetryAreaHa)} ha GPS</span> : null}
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 @max-[561px]:col-span-full @max-[561px]:col-start-1 @max-[561px]:row-start-3">
-                  {canManageFinance ? (
-                    <Button
-                      variant="plain"
-                      size="inline"
-                      className="w-auto rounded-full enabled:hover:-translate-y-px enabled:hover:brightness-92 enabled:hover:shadow-sm"
-                      title="Ava kande finants ja määra ühikuhinnad"
-                      onClick={() => setFinanceEntryId(e.id)}
-                    >
-                      <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>
-                        <Euro size={10} />
-                        {FINANCE_STATUS_LABEL[e.financeStatus]}
-                      </Badge>
-                    </Button>
-                  ) : (
-                    <Badge tone={FINANCE_STATUS_BADGE[e.financeStatus].tone} variant={FINANCE_STATUS_BADGE[e.financeStatus].variant}>{FINANCE_STATUS_LABEL[e.financeStatus]}</Badge>
-                  )}
-                  {priaStatus[e.id] && (
-                    priaStatus[e.id] === 'EXCLUDED'
-                      ? <Badge tone="warning" title="Kandel on „Ära saada PRIA-sse“">Ei lähe PRIA-sse</Badge>
-                      : <Badge tone={PRIA_STATUS_META[priaStatus[e.id]].tone} title={priaStatus[e.id] === 'BLOCKED' ? 'Läheb PRIA-sse, kui puudused on täidetud (ava kanne)' : 'Kanne läheb PRIA-sse'}>
-                          PRIA: {PRIA_STATUS_META[priaStatus[e.id]].label.toLowerCase()}
-                        </Badge>
-                  )}
                 </div>
               </EntryRow>
             ))}
