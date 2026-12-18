@@ -18,6 +18,12 @@ const rate3 = (qty: number, area: number) => (qty > 0 && area > 0 ? Math.round((
 /** Partii vili; vanadel partiidel (tühi) kultuuri nimi */
 export const lotGrain = (lot: { grainName: string | null; crop: { name: string } }): string => lot.grainName || lot.crop.name;
 
+/** Partii kultuurid: registri kultuurid, mille vili on partii vili (vähemalt juhtkultuur) */
+export const lotCropNames = (lot: { grainName: string | null; crop: { name: string } }, crops: { name: string; harvestGrain: string | null }[]): string[] => {
+  const names = crops.filter((c) => sameGrain(grainOf(c), lotGrain(lot))).map((c) => c.name).sort((a, b) => a.localeCompare(b, 'et'));
+  return names.length ? names : [lot.crop.name];
+};
+
 /**
  * Partii tera- (GRAIN, ühik t) või punkriartikkel (BUNKERS, ühik punker). Kultuuri enda vilja korral kultuuri artikkel
  * (cropId järgi), muidu „‹vili› terad/punkrid“ nime järgi; puudumisel luuakse (cropId = juhtkultuur).

@@ -3,6 +3,7 @@
 import type { TxClient } from './db.ts';
 import { HarvestLotError, closedLotError, lockLots } from './harvestLotBase.ts';
 import { matchCrop } from './fieldWorkRules.ts';
+import { grainOf, sameGrain } from '../services/harvestGrain.ts';
 import {
   bunkerWeightDeviates, entryHarvestTonnes, harvestedArea, splitLot, taggedTonnes, weighedFieldBunkerTonnes, yieldTHa,
   type LotEntryShare, type LotWeighing
@@ -13,7 +14,7 @@ const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 export const WEIGHED_REMOVED_NOTICE = 'Põllu märge „Põld kaalutud“ eemaldati, sest koristus muutus. Märgi uue koorma põld ja kinnita põld saagipartiis uuesti.';
 
 const LOT_SELECT = {
-  id: true, name: true, status: true, bunkerTonnes: true, cropId: true, articleId: true, season: { select: { year: true } },
+  id: true, name: true, status: true, bunkerTonnes: true, cropId: true, grainName: true, crop: { select: { name: true } }, articleId: true, season: { select: { year: true } },
   weighings: { select: { id: true, date: true, tonnes: true, fields: { select: { fieldSeasonId: true, bunkers: true } } } },
   weighedFields: { select: { fieldSeasonId: true } },
   entries: {
@@ -173,8 +174,9 @@ export async function lotOverview(tx: TxClient, lotId: string) {
     };
   }).sort((a, b) => a.fieldNum.localeCompare(b.fieldNum, 'et', { numeric: true }));
 
-  // Sama kultuuri põllud, kus koristuskannet veel pole
-  const crops = await tx.crop.findMany({ select: { id: true, name: true } });
+  // Sama vilja kultuuride põllud, kus koristuskannet veel pole
+  const crops = await tx.crop.findMany({ select: { id: true, name: true, harvestGrain: true } });
+  const grain = lot.grainName || lot.crop.name;
   const seasons = await tx.fieldSeason.findMany({
     where: { year: lot.season.year },
     select: {
@@ -183,7 +185,11 @@ export async function lotOverview(tx: TxClient, lotId: string) {
     }
   });
   const missingFields = seasons
-    .filter((s) => !s.fieldWorks.length && ((s.cropId ? s.cropId : matchCrop(s.crop, crops)?.id) === lot.cropId))
+    .filter((s) => {
+      if (s.fieldWorks.length) return false;
+      const c = (s.cropId ? crops.find((x) => x.id === s.cropId) : undefined) ?? matchCrop(s.crop, crops);
+      return !!c && sameGrain(grainOf(c), grain);
+    })
     .map((s) => `${s.num ?? s.field.num} ${s.field.name}`.trim())
     .sort((a, b) => a.localeCompare(b, 'et', { numeric: true }));
 

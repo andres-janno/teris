@@ -8,7 +8,9 @@ export interface HarvestLotSummary {
   name: string;
   seasonYear: number;
   cropId: string;
-  cropName: string;
+  cropName: string; // partii kultuurid komaga (nt „Suvioder, Talioder“)
+  cropNames: string[];
+  grainName: string; // partii vili (nt „Oder“)
   articleId: string;
   articleName: string;
   warehouseId: string;

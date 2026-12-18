@@ -156,7 +156,7 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
     if (!lotId || !lot) return;
     if (lot.closeError) return void alertDialog(lot.closeError);
     const text = [
-      `Kas ${lot.cropName} on koristatud ja kogu saak kaalutud? Jagan kaalu punkritele ja arvutan põldude saagikuse.`,
+      `Kas ${lot.cropNames.length > 1 ? `${lot.grainName} (${lot.cropName})` : lot.cropName} on koristatud ja kogu saak kaalutud? Jagan kaalu punkritele ja arvutan põldude saagikuse.`,
       lot.averageBunkerTonnes != null ? `Punkri kaal tuleb ${formatQty(lot.averageBunkerTonnes)} t.` : '',
       lot.missingFields.length ? `Koristuskanne puudub põldudel: ${lot.missingFields.join(', ')}.` : '',
       lot.lateHarvest ? 'Pärast viimast koristust pole ühtegi kaalumist: kontrolli, kas kõik koormad on kirjas.' : ''

@@ -8,6 +8,7 @@ import { prisma, authDb, runAsTenant, tenantTransaction } from './db';
 import { applyEntryHarvest } from './harvestLots';
 import { buildEntryLines } from './fieldWorkRules';
 import { previewGrainMerge, applyGrainMerge } from './harvestGrainMerge';
+import { lotOverview } from './harvestYield';
 
 const T = `test-tenant-grainmerge-${process.pid}`;
 const run = <R>(fn: () => Promise<R>): Promise<R> => runAsTenant(T, async () => await fn());
@@ -102,6 +103,14 @@ describe('vilja muutmine liidab partiid', () => {
     expect(await qty(suviLot.bunkerArticleId!)).toBe(0);
     expect((await run(() => prisma.article.findUniqueOrThrow({ where: { id: suviLot.articleId } }))).isActive).toBe(false);
     expect((await run(() => prisma.article.findUniqueOrThrow({ where: { id: suviLot.bunkerArticleId! } }))).isActive).toBe(false);
+  });
+
+  it('sulgemise hoiatus näitab mõlema kultuuri koristamata põlde', async () => {
+    await run(async () => {
+      const f = await prisma.field.create({ data: { num: 'k3', name: 'Põld kolm', fieldCode: 'GM-k3' } });
+      await prisma.fieldSeason.create({ data: { fieldId: f.id, year: 2026, areaHa: 5, crop: 'Suvioder', cropId: s.suvi, geometry: {} } });
+    });
+    expect((await tx((t) => lotOverview(t, s.lotTali))).missingFields).toEqual(['k3 Põld kolm']);
   });
 
   it('uus suviodra kanne läheb ühisesse partiisse; viljast eemaldamisel kultuuri enda partiisse', async () => {

@@ -108,7 +108,7 @@ describe('Kevili koormate import', () => {
     expect((await send([row(0), row(0)])).json.error).toBe('Sama saateleht on failis mitu korda');
     expect((await send([row(0), row(1, { source: 'STORE' })])).json.error).toBe('Saateleht TST0002: vali salv, kust koorem viidi');
     expect((await send([row(0), row(1, { source: 'STORE', fromWarehouseId: s.silo })])).json.error).toContain('saadaval 0');
-    expect((await send([row(0, { goods: '00KAER' })])).json.error).toContain('kultuur ei sobi');
+    expect((await send([row(0, { goods: '00KAER' })])).json.error).toContain('vili ei sobi');
     expect((await send([row(0, { date: '2026-08-05' })])).json.error).toContain('teise aasta');
     expect(await counts()).toEqual([0, 0, 0]);
     expect(await qty(s.kevili)).toBe(0);
@@ -162,6 +162,19 @@ describe('Kevili koormate import', () => {
     expect(set.fields[0]).toMatchObject({ weighed: true, known: true, taggedTonnes: 49.44, yieldTHa: 4.94 });
     expect(set.fields[1]).toMatchObject({ weighed: false, known: false });
     expect((await run(() => prisma.fieldSeason.findUniqueOrThrow({ where: { id: s.fsA } }))).actualYieldTonsHa).toBeCloseTo(4.944, 2);
+  });
+
+  it('eelvaade leiab partii vilja nime järgi (kultuuri nimi kaubaga ei klapi)', async () => {
+    const lot = await run(async () => {
+      const crop = await prisma.crop.create({ data: { id: `kesa-${T}`, name: 'Kesavili', harvestGrain: 'Kaer' } });
+      const base = await prisma.harvestLot.findUniqueOrThrow({ where: { id: s.winter } });
+      return prisma.harvestLot.create({ data: { name: 'Kaer 2025', grainName: 'Kaer', seasonId: base.seasonId, cropId: crop.id, articleId: base.articleId, warehouseId: base.warehouseId } });
+    });
+    const r = await call('POST', '/api/harvest-lots/loads/preview', { rows: [{ ...loads[0], waybillNo: 'KAER-1', goods: '11KAER' }] });
+    expect(r.json.lots['KAER-1'].map((l: any) => l.id)).toEqual([lot.id]);
+    const list = await call('GET', '/api/harvest-lots?year=2025');
+    expect(list.json.find((l: any) => l.id === lot.id)).toMatchObject({ grainName: 'Kaer', cropNames: ['Kesavili'], cropName: 'Kesavili' });
+    await run(() => prisma.harvestLot.delete({ where: { id: lot.id } }));
   });
 
   it('suletud partiisse kaalumist ei impordita, salvest ülekanne on lubatud', async () => {

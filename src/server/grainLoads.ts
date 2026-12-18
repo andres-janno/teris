@@ -2,6 +2,7 @@
 // oma salvest viidud (juba kaalutud) koorem = laoülekanne (saaki ei suurenda). Kogu import on üks tehing (kutsuja tenantTransaction).
 import type { TxClient } from './db.ts';
 import { HarvestLotError } from './harvestLotBase.ts';
+import { lotCropNames, lotGrain } from './harvestLots.ts';
 import { assertWeighingWarehouse, insertWeighing, openLotForWeighing } from './harvestLotOps.ts';
 import { recomputeWeighedFields } from './harvestYield.ts';
 import { recomputeArticleStock, saveStockDocument, StockValidationError } from './stock.ts';
@@ -40,13 +41,14 @@ export function parseLoad(v: any): GrainLoadRow {
 /** Juba imporditud saatelehed, iga koorma sobivad partiid (sama aasta; salvest viimiseks ka eelmine) ja vaikimisi ladu. */
 export async function previewGrainLoads(tx: TxClient, loads: GrainLoadRow[]): Promise<GrainLoadPreview> {
   const years = [...new Set(loads.flatMap((l) => [yearOf(l.date), yearOf(l.date) - 1]))];
+  const crops = await tx.crop.findMany({ select: { name: true, harvestGrain: true } });
   const [known, lots, lastLoad] = await Promise.all([
     tx.grainLoad.findMany({ where: { waybillNo: { in: loads.map((l) => l.waybillNo) } }, select: { waybillNo: true } }),
     tx.harvestLot.findMany({
       where: { season: { year: { in: years } } },
       orderBy: [{ season: { year: 'desc' } }, { createdAt: 'desc' }],
       select: {
-        id: true, name: true, status: true, season: { select: { year: true } }, crop: { select: { name: true } },
+        id: true, name: true, status: true, grainName: true, season: { select: { year: true } }, crop: { select: { name: true } },
         article: { select: { stock: { where: { qty: { gt: 0 } }, select: { warehouseId: true } } } },
         entries: { select: { fieldWork: { select: { fieldSeason: { select: { id: true, num: true, field: { select: { num: true, name: true } } } } } } } }
       }
@@ -66,14 +68,14 @@ export async function previewGrainLoads(tx: TxClient, loads: GrainLoadRow[]): Pr
       id: l.id, name: l.name, year: l.season.year, closed: l.status === 'CLOSED', storeIds: l.article.stock.map((s) => s.warehouseId),
       fields: [...fields].map(([fieldSeasonId, label]) => ({ fieldSeasonId, label })).sort((a, b) => a.label.localeCompare(b.label, 'et', { numeric: true }))
     };
-    return { option, cropName: l.crop.name };
+    return { option, names: [lotGrain(l), ...lotCropNames(l, crops)] };
   });
   return {
     imported: known.map((k) => k.waybillNo),
     warehouseId: lastLoad?.weighing?.warehouseId ?? lastLoad?.stockDocument?.toWarehouseId ?? null,
     lots: Object.fromEntries(loads.map((l) => [
       l.waybillNo,
-      options.filter((o) => matchesGoods(l.goods, o.cropName) && [yearOf(l.date), yearOf(l.date) - 1].includes(o.option.year)).map((o) => o.option)
+      options.filter((o) => o.names.some((n) => matchesGoods(l.goods, n)) && [yearOf(l.date), yearOf(l.date) - 1].includes(o.option.year)).map((o) => o.option)
     ]))
   };
 }
@@ -91,9 +93,10 @@ export async function importGrainLoads(tx: TxClient, warehouseId: string, rows: 
   if (new Set(rows.map((r) => r.waybillNo)).size !== rows.length) throw new HarvestLotError('Sama saateleht on failis mitu korda');
   const known = new Set((await tx.grainLoad.findMany({ where: { waybillNo: { in: rows.map((r) => r.waybillNo) } }, select: { waybillNo: true } })).map((k) => k.waybillNo));
   const fresh = rows.filter((r) => !known.has(r.waybillNo));
+  const crops = await tx.crop.findMany({ select: { name: true, harvestGrain: true } });
   const lots = new Map((await tx.harvestLot.findMany({
     where: { id: { in: [...new Set(fresh.map((r) => r.lotId))] } },
-    select: { id: true, name: true, articleId: true, warehouseId: true, season: { select: { year: true } }, crop: { select: { name: true } }, article: { select: { name: true, unit: true } } }
+    select: { id: true, name: true, grainName: true, articleId: true, warehouseId: true, season: { select: { year: true } }, crop: { select: { name: true } }, article: { select: { name: true, unit: true } } }
   })).map((l) => [l.id, l]));
 
   const loadData = (r: GrainLoadImportRow) => ({
@@ -105,7 +108,7 @@ export async function importGrainLoads(tx: TxClient, warehouseId: string, rows: 
     try {
       const lot = lots.get(r.lotId);
       if (!lot) throw new HarvestLotError('vali saagipartii');
-      if (!matchesGoods(r.goods, lot.crop.name)) throw new HarvestLotError(`partii „${lot.name}“ kultuur ei sobi kaubaga ${r.goods}`);
+      if (![lotGrain(lot), ...lotCropNames(lot, crops)].some((n) => matchesGoods(r.goods, n))) throw new HarvestLotError(`partii „${lot.name}“ vili ei sobi kaubaga ${r.goods}`);
       const years = r.source === 'STORE' ? [yearOf(r.date), yearOf(r.date) - 1] : [yearOf(r.date)];
       if (!years.includes(lot.season.year)) throw new HarvestLotError(`partii „${lot.name}“ on teise aasta oma`);
       await fn(lot);

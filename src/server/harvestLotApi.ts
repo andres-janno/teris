@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { prisma, tenantTransaction } from './db.ts';
 import { json, parseBody } from './http.ts';
 import { sessionUserOf } from './authGate.ts';
-import { HarvestLotError } from './harvestLots.ts';
+import { HarvestLotError, lotCropNames, lotGrain } from './harvestLots.ts';
 import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost, type WeighingFieldInput } from './harvestLotOps.ts';
 import { lotOverview, setFieldWeighed } from './harvestYield.ts';
 import { importGrainLoads, parseLoad, previewGrainLoads, MAX_LOADS } from './grainLoads.ts';
@@ -76,9 +76,13 @@ const SUMMARY_INCLUDE = {
   entries: { select: { harvestBunkers: true, harvestTonnesManual: true } }
 };
 
-function summaryDto(l: any) {
+type CropGrain = { name: string; harvestGrain: string | null };
+const loadCropGrains = (db: any): Promise<CropGrain[]> => db.crop.findMany({ select: { name: true, harvestGrain: true } });
+
+function summaryDto(l: any, crops: CropGrain[]) {
+  const cropNames = lotCropNames(l, crops);
   return {
-    id: l.id, name: l.name, seasonYear: l.season.year, cropId: l.cropId, cropName: l.crop.name,
+    id: l.id, name: l.name, seasonYear: l.season.year, cropId: l.cropId, cropName: cropNames.join(', '), cropNames, grainName: lotGrain(l),
     articleId: l.articleId, articleName: l.article.name, warehouseId: l.warehouseId, warehouseName: l.warehouse.name,
     status: l.status,
     bunkerTonnes: l.bunkerTonnes,
@@ -91,7 +95,7 @@ function summaryDto(l: any) {
 
 async function loadSummary(tx: any, id: string) {
   const l = await tx.harvestLot.findUnique({ where: { id }, include: SUMMARY_INCLUDE });
-  return l ? summaryDto(l) : null;
+  return l ? summaryDto(l, await loadCropGrains(tx)) : null;
 }
 
 export async function handleHarvestLots(req: IncomingMessage, res: ServerResponse, pathname: string, method: string, url: URL): Promise<boolean> {
@@ -144,7 +148,8 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
         orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
         include: SUMMARY_INCLUDE
       });
-      json(res, rows.map(summaryDto));
+      const crops = await loadCropGrains(prisma);
+      json(res, rows.map((r) => summaryDto(r, crops)));
       return true;
     }
 
@@ -183,7 +188,7 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
       if (!l) return fail('Saagipartiid ei leitud', 404);
       const overview = await tenantTransaction((tx) => lotOverview(tx, id));
       json(res, {
-        ...summaryDto({ ...l, entries: l.entries.map((e) => ({ harvestBunkers: e.harvestBunkers, harvestTonnesManual: e.harvestTonnesManual })) }),
+        ...summaryDto({ ...l, entries: l.entries.map((e) => ({ harvestBunkers: e.harvestBunkers, harvestTonnesManual: e.harvestTonnesManual })) }, await loadCropGrains(prisma)),
         notes: l.notes,
         entries: l.entries.map((e) => ({
           id: e.id, date: isoDate(e.date), fieldName: e.fieldWork.fieldSeason.field.name, bunkers: e.harvestBunkers,
