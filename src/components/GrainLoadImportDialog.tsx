@@ -13,7 +13,7 @@ import {
 } from './ui';
 import { cellSubClass } from './ui/variants';
 
-const FIELD = 'FIELD'; // põllult või ahjust; muu väärtus = salve (lao) id
+const FIELD = 'FIELD'; // põllult või kuivatist (kaalumata vili); muu väärtus = salve (lao) id, kus vili on juba kaalutud
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
 
 interface Choice { lotId: string; source: string; fields: WeighingFieldValue[] }
@@ -110,7 +110,7 @@ export const GrainLoadImportDialog: React.FC<Props> = ({ warehouses, onClose, on
   const pickedIds = picked.map((l) => l.waybillNo);
   const bulkLots = preview ? [...new Map(picked.flatMap((l) => lotsFor(preview, l, choices[l.waybillNo].source)).map((o) => [o.id, o])).values()] : [];
   const bulkFields = [...new Map(bulkLots.filter((o) => picked.some((l) => choices[l.waybillNo].lotId === o.id)).flatMap((o) => o.fields).map((f) => [f.fieldSeasonId, f])).values()];
-  const sourceOptions = [{ value: FIELD, label: 'Põllult või ahjust' }, ...stores.filter((w) => w.id !== warehouseId).map((w) => ({ value: w.id, label: w.name, group: 'Oma salvest' }))];
+  const sourceOptions = [{ value: FIELD, label: 'Põllult või kuivatist (kaalumata)' }, ...stores.filter((w) => w.id !== warehouseId).map((w) => ({ value: w.id, label: w.name, group: 'Oma salvest (juba kaalutud)' }))];
   const lotLabel = (o: GrainLoadLotOption) => `${o.name}${o.closed ? ' (suletud)' : ''}`;
 
   const submit = async () => {

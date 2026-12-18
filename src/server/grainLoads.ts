@@ -1,5 +1,5 @@
-// src/server/grainLoads.ts — Kevili koormate import: põllult või ahjust tulnud koorem = saagipartii kaalumine,
-// oma salvest viidud koorem = laoülekanne (saaki ei suurenda). Kogu import on üks tehing (kutsuja tenantTransaction).
+// src/server/grainLoads.ts — Kevili koormate import: põllult või kuivatist tulnud (kaalumata) koorem = saagipartii kaalumine,
+// oma salvest viidud (juba kaalutud) koorem = laoülekanne (saaki ei suurenda). Kogu import on üks tehing (kutsuja tenantTransaction).
 import type { TxClient } from './db.ts';
 import { HarvestLotError } from './harvestLotBase.ts';
 import { assertWeighingWarehouse, insertWeighing, openLotForWeighing } from './harvestLotOps.ts';

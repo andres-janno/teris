@@ -29,7 +29,7 @@ export interface GrainLoadPreview {
   warehouseId: string | null; // ladu, kuhu sama terminali koormad viimati imporditi
 }
 
-/** Koorem salvestamiseks. FIELD = põllult või ahjust (kaalumine), STORE = oma salvest (laoülekanne). */
+/** Koorem salvestamiseks. FIELD = põllult või kuivatist, kaalumata (kaalumine), STORE = oma salvest, juba kaalutud (laoülekanne). */
 export interface GrainLoadImportRow extends GrainLoadRow {
   source: 'FIELD' | 'STORE';
   lotId: string;
