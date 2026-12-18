@@ -9,6 +9,7 @@ import { applyEntryHarvest } from './harvestLots';
 import { buildEntryLines } from './fieldWorkRules';
 import { previewGrainMerge, applyGrainMerge } from './harvestGrainMerge';
 import { lotOverview } from './harvestYield';
+import { harvestWriteTools } from './mcp/tools/harvest';
 
 const T = `test-tenant-grainmerge-${process.pid}`;
 const run = <R>(fn: () => Promise<R>): Promise<R> => runAsTenant(T, async () => await fn());
@@ -157,5 +158,19 @@ describe('kultuuri salvestus (API)', () => {
       await authDb().user.delete({ where: { id: user.id } });
       await authDb().tenantLicense.deleteMany({ where: { tenantId: T } });
     }
+  });
+});
+
+describe('AI ühendus', () => {
+  const ctx = (finance: boolean) => ({ user: { id: 'u', username: 'u', isAdmin: false, isFinanceManager: finance, tenantId: T }, license: { readOnly: false, modules: [] } }) as never;
+  const tool = harvestWriteTools.find((t) => t.name === 'set_crop_harvest_grain') as unknown as { run: (a: object, c: never) => Promise<any>; when: (c: never) => boolean };
+  it('set_crop_harvest_grain: eelvaade ei muuda, salvestus muudab; töötaja ei näe', async () => {
+    expect(tool.when(ctx(false))).toBe(false);
+    const dry = await run(() => tool.run({ crop: 'Suvioder', grain: null, dryRun: true }, ctx(true)));
+    expect(dry).toMatchObject({ crop: 'Suvioder', saved: false, merges: [] });
+    expect((await run(() => prisma.crop.findUniqueOrThrow({ where: { id: s.suvi } }))).harvestGrain).toBe('Oder');
+    const done = await run(() => tool.run({ crop: 'Suvioder', grain: null }, ctx(true)));
+    expect(done).toMatchObject({ grain: 'Suvioder', saved: true });
+    expect((await run(() => prisma.crop.findUniqueOrThrow({ where: { id: s.suvi } }))).harvestGrain).toBeNull();
   });
 });

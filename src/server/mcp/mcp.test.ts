@@ -445,7 +445,7 @@ describe('saagipartii kirjutamine', () => {
     expect(tools.map((t) => t.name).filter((n) => /harvest_lot/.test(n))).toEqual([]);
 
     const created = (await call(H.financeKey, 'create_harvest_lot', { name: 'Talinisu 1', crop: 'Talinisu', warehouse: 'Kuivati', year: 2026 })).data;
-    expect(created).toMatchObject({ created: true, name: 'Talinisu 1', year: 2026, crop: 'Talinisu', warehouse: 'Kuivati', status: 'OPEN' });
+    expect(created).toMatchObject({ created: true, name: 'Talinisu 1', year: 2026, grain: 'Talinisu', crops: ['Talinisu'], warehouse: 'Kuivati', status: 'OPEN' });
     const dup = await call(H.financeKey, 'create_harvest_lot', { name: 'Talinisu 1', crop: 'Talinisu', warehouse: 'Kuivati', year: 2026 });
     expect(dup.isError).toBe(true);
     const second = await call(H.financeKey, 'create_harvest_lot', { name: 'X', crop: 'Talinisu', warehouse: 'Põhi', year: 2026 });

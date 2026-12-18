@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { prisma, tenantTransaction } from '../../db.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, parseDateInput, tallinnYear, ToolInputError } from '../format.ts';
-import { HarvestLotError } from '../../harvestLots.ts';
+import { HarvestLotError, lotCropNames, lotGrain } from '../../harvestLots.ts';
+import { previewGrainMerge, applyGrainMerge } from '../../harvestGrainMerge.ts';
 import { lotOverview, setFieldWeighed } from '../../harvestYield.ts';
 import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost } from '../../harvestLotOps.ts';
 
@@ -13,11 +14,11 @@ export const harvestTools = [
   defineTool({
     name: 'list_harvest_lots',
     title: 'Saagipartiid',
-    description: 'Saagipartiid: nimi, hooaeg, kultuur, toodanguartikkel, hoidla, staatus (OPEN/CLOSED), punkrite arv ja arvutatud punkri kaal (t), kaalutud tonnid kokku. Finantsõigusega ka kuivatuskulud kokku (€).',
+    description: 'Saagipartiid: nimi, hooaeg, vili (grain) ja selle kultuurid (crops), toodanguartikkel, hoidla, staatus (OPEN/CLOSED), punkrite arv ja arvutatud punkri kaal (t), kaalutud tonnid kokku. Finantsõigusega ka kuivatuskulud kokku (€).',
     when: canSeeFinance, // nagu rakenduses: saagipartiid näeb ainult finantsjuht ja admin
     input: {
       year: z.number().int().min(1990).max(2100).optional().describe('Hooaja aasta'),
-      crop: z.string().optional().describe('Kultuur (osaline nimi)'),
+      crop: z.string().optional().describe('Kultuur või vili (osaline nimi)'),
       status: z.enum(['OPEN', 'CLOSED']).optional().describe('Partii staatus'),
       limit: z.number().int().min(1).max(1000).optional().describe('Ridade arv (vaikimisi 200)')
     },
@@ -26,7 +27,7 @@ export const harvestTools = [
       const rows = await prisma.harvestLot.findMany({
         where: {
           ...(a.year !== undefined ? { season: { year: a.year } } : {}),
-          ...(a.crop ? { crop: { name: ci(a.crop) } } : {}),
+          ...(a.crop ? { OR: [{ crop: { name: ci(a.crop) } }, { grainName: ci(a.crop) }] } : {}),
           ...(a.status ? { status: a.status } : {})
         },
         orderBy: [{ season: { year: 'desc' } }, { createdAt: 'desc' }],
@@ -41,6 +42,7 @@ export const harvestTools = [
         }
       });
       const out = limitRows(rows, a.limit);
+      const crops = await prisma.crop.findMany({ select: { name: true, harvestGrain: true } });
       return {
         total: out.total,
         shown: out.shown,
@@ -52,7 +54,8 @@ export const harvestTools = [
           return {
             name: l.name,
             year: l.season.year,
-            crop: l.crop.name,
+            grain: lotGrain(l),
+            crops: lotCropNames(l, crops),
             article: l.article.name,
             warehouse: l.warehouse.name,
             status: l.status,
@@ -108,10 +111,12 @@ export const harvestTools = [
         }
       });
       const o = await tenantTransaction((tx) => lotOverview(tx, l.id));
+      const crops = await prisma.crop.findMany({ select: { name: true, harvestGrain: true } });
       return {
         name: l.name,
         year: l.season.year,
-        crop: l.crop.name,
+        grain: lotGrain(l),
+        crops: lotCropNames(l, crops),
         article: l.article.name,
         warehouse: l.warehouse.name,
         status: l.status,
@@ -199,8 +204,9 @@ async function lotState(id: string) {
     where: { id },
     include: { season: { select: { year: true } }, crop: { select: { name: true } }, warehouse: { select: { name: true } }, weighings: { select: { tonnes: true } }, entries: { select: { harvestBunkers: true, harvestTonnesManual: true } } }
   });
+  const crops = await prisma.crop.findMany({ select: { name: true, harvestGrain: true } });
   return {
-    name: l.name, year: l.season.year, crop: l.crop.name, warehouse: l.warehouse.name, status: l.status,
+    name: l.name, year: l.season.year, grain: lotGrain(l), crops: lotCropNames(l, crops), warehouse: l.warehouse.name, status: l.status,
     totalBunkers: round2(l.entries.filter((e) => !e.harvestTonnesManual).reduce((s, e) => s + (e.harvestBunkers ?? 0), 0)),
     totalWeighedTonnes: round2(l.weighings.reduce((s, w) => s + w.tonnes, 0)),
     bunkerTonnes: round2(l.bunkerTonnes), closedAt: fmtDateTime(l.closedAt), notes: l.notes
@@ -208,6 +214,26 @@ async function lotState(id: string) {
 }
 
 export const harvestWriteTools = [
+  defineTool({
+    name: 'set_crop_harvest_grain',
+    title: 'Määra kultuuri saagipartii vili',
+    description: 'Määrab kultuurile saagipartii vilja (nt talioder ja suvioder → „Oder“): sama viljaga kultuuridel on hooajal üks saagipartii, üks punkri kaal ja üks laoartikkel. grain = null tähendab kultuuri ennast. Sama hooaja lahtised partiid liidetakse (koristuskanded, kaalumised, kulud); suletud jäävad eraldi. Kasuta enne dryRun = true, näita kasutajale liidetavad partiid (merges) ja salvesta kinnituse järel. Nõuab finantsõigust.',
+    readOnly: false,
+    when: canWriteLots,
+    input: {
+      crop: z.string().min(1).describe('Kultuur (list_crops)'),
+      grain: z.string().max(80).nullable().describe('Vili, nt "Oder"; null = kultuur ise'),
+      dryRun: z.boolean().optional().describe('true = ainult eelvaade, midagi ei muudeta')
+    },
+    run: async (a) => {
+      const crops = await prisma.crop.findMany({ select: { id: true, name: true } });
+      const crop = pickOne('Kultuur', a.crop, crops.map((c) => ({ id: c.id, label: c.name, keys: [c.name] })));
+      const grain = a.grain?.trim() || null;
+      const r = await lotWrite(() => tenantTransaction((tx) => (a.dryRun ? previewGrainMerge(tx, crop.id, grain) : applyGrainMerge(tx, crop.id, grain))));
+      const saved = a.dryRun ? null : await prisma.crop.findUniqueOrThrow({ where: { id: crop.id }, select: { harvestGrain: true } });
+      return { crop: crop.label, grain: saved ? saved.harvestGrain ?? crop.label : grain ?? crop.label, saved: !a.dryRun, ...r };
+    }
+  }),
   defineTool({
     name: 'create_harvest_lot',
     title: 'Loo saagipartii',

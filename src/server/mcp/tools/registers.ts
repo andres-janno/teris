@@ -134,7 +134,7 @@ export const registryTools = [
   defineTool({
     name: 'list_crops',
     title: 'Kultuurid ja sordid',
-    description: 'Ettevõtte kultuuride ja sortide register: rühm, talivili, GDD baas, vaikenormid, PRIA kood/nimi ning sordid koos aretaja, talvekindluse ja kvaliteediklassiga.',
+    description: 'Ettevõtte kultuuride ja sortide register: rühm, saagipartii vili (harvestGrain; sama viljaga kultuurid on ühes saagipartiis), talivili, GDD baas, vaikenormid, PRIA kood/nimi ning sordid koos aretaja, talvekindluse ja kvaliteediklassiga.',
     input: { search: z.string().optional().describe('Kultuuri või sordi nimi (osaline)') },
     run: async (a) => {
       const rows = await prisma.crop.findMany({
@@ -150,6 +150,7 @@ export const registryTools = [
           group: c.group,
           priaCode: c.priaCode,
           priaName: c.priaName,
+          harvestGrain: c.harvestGrain?.trim() || c.name,
           isWinterCrop: c.isWinterCrop,
           gddBaseC: c.gddBaseC,
           defaultSeedRateKgHa: round2(c.defaultSeedRateKgHa),
