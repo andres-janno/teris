@@ -15,6 +15,7 @@ import { handleFieldWorks } from './fieldWorks.ts';
 import { handleArticleCategories } from './articleCategories.ts';
 import { handleStock } from './stockApi.ts';
 import { handleHarvestLots } from './harvestLotApi.ts';
+import { previewGrainMerge, applyGrainMerge } from './harvestGrainMerge.ts';
 import { lotYieldSeasonIds } from './harvestYield.ts';
 import { handleTrips } from './tripsApi.ts';
 import { handleWeather } from './weather/weatherApi.ts';
@@ -1678,6 +1679,14 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
       return json(res, dbCrops.map(cropWithVarietyRegistry));
     }
 
+    // Saagipartii vilja muutmise eelvaade: millised lahtised partiid liidetakse
+    if (pathname === '/api/crops/grain-preview' && method === 'POST') {
+      const b = await parseBody(req);
+      if (!canSeeFinance(req)) return json(res, { error: 'Saagipartii vilja muutmine nõuab finantsõigust' }, 403);
+      if (typeof b?.cropId !== 'string') return json(res, { error: 'Kultuur puudub' }, 400);
+      return json(res, await tenantTransaction((tx) => previewGrainMerge(tx, b.cropId, optText(b.harvestGrain) ?? null)));
+    }
+
     if (pathname === '/api/crops' && method === 'POST') {
       const crop = await parseBody(req);
       // Sordiregistri viited peavad olema olemas (enne salvestamist, et pooleli jäänud kultuuri ei tekiks)
@@ -1689,6 +1698,15 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
         if (wantedVarietyIds.some((id) => !known.has(id))) return json(res, { error: 'Sordiregistri kirjet ei leitud: värskenda registrit ja proovi uuesti' }, 400);
       }
       const previous = crop.id ? await prisma.crop.findUnique({ where: { id: crop.id }, include: { varieties: true } }) : null;
+      // Saagipartii vili: olemasoleval kultuuril salvestab selle applyGrainMerge (liidab partiid), enne kinnitus
+      // Väli puudub kehas (nt teine vorm) → vili jääb samaks
+      const harvestGrain = 'harvestGrain' in crop ? optText(crop.harvestGrain) ?? null : previous?.harvestGrain ?? null;
+      const grainChanged = !!previous && harvestGrain !== (previous.harvestGrain ?? null);
+      if (grainChanged) {
+        if (!canSeeFinance(req)) return json(res, { error: 'Saagipartii vilja muutmine nõuab finantsõigust' }, 403);
+        const preview = await tenantTransaction((tx) => previewGrainMerge(tx, previous.id, harvestGrain));
+        if (preview.merges.length && crop.confirmGrainMerge !== true) return json(res, { error: 'Kinnita saagipartiide liitmine', grainMerge: preview }, 409);
+      }
       const saved = await prisma.crop.upsert({
         where: { id: crop.id || `crop-${Date.now()}` },
         update: {
@@ -1718,9 +1736,11 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
           description: crop.description ?? null,
           isWinterCrop: crop.isWinterCrop === true,
           gddBaseC: Number.isFinite(Number(crop.gddBaseC)) ? Number(crop.gddBaseC) : 5,
+          harvestGrain,
           ...cropPriaFields(crop)
         }
       });
+      if (grainChanged) await tenantTransaction((tx) => applyGrainMerge(tx, saved.id, harvestGrain));
       // Põllukirjetes on kultuuri värv koopiana: värvi muutmisel uuendame selle kultuuri kirjed.
       if (previous && previous.color !== saved.color) {
         await prisma.fieldSeason.updateMany({

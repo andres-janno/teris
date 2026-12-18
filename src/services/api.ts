@@ -6,7 +6,7 @@ import type { YearReplacementPlan } from './fieldYearReplace';
 import type { Vehicle, Implement, TelemetryDevice, ImplementAssignment, DeviceAssignment, DeviceAssignmentInput, Trip, TripTrack, TripImportStatus, TripFilter, TripGap } from '../types/fleet';
 import type { PointOfInterest } from '../types/poi';
 import type { RelatedParty } from '../types/party';
-import type { Crop } from '../types/crop';
+import type { Crop, GrainMergePreview } from '../types/crop';
 import type { SoilSample, SoilGeometry } from '../types/soilSample';
 import type { AttachmentDto, AttachmentOwnerRef, LinkedAttachmentDto, MapPhotoDto } from './attachmentTypes';
 import type { PreparedUpload } from './attachmentFiles';
@@ -767,7 +767,18 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(crop)
     });
-    if (!res.ok) throw new Error('Failed to save crop');
+    if (!res.ok) throw await apiErrorOf(res, 'Kultuuri salvestamine ebaõnnestus');
+    return res.json();
+  },
+
+  /** Saagipartii vilja muutmise eelvaade: liidetavad lahtised partiid ja eraldi jäävad suletud partiid */
+  async previewCropGrain(cropId: string, harvestGrain: string | null): Promise<GrainMergePreview> {
+    const res = await apiFetch('/api/crops/grain-preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cropId, harvestGrain })
+    });
+    if (!res.ok) throw await apiErrorOf(res, 'Saagipartiide eelvaade ebaõnnestus');
     return res.json();
   },
 

@@ -16,12 +16,13 @@ import {
   Download
 } from 'lucide-react';
 import type { Crop, CropVariety, CropGroup } from '../types/crop';
+import { grainOf, sameGrain } from '../services/harvestGrain';
 import { PriaRegistrySelect, type PriaRegistryValue } from './pria/PriaRegistrySelect';
 import { CROP_GROUP_CONFIG } from '../types/crop';
 import type { MasterField } from '../types/fieldRegister';
 import type { FarmingSeason } from '../types/season';
 import { pickCropColor } from '../services/cropColors';
-import { confirmDialog } from './ConfirmDialog';
+import { alertDialog, confirmDialog } from './ConfirmDialog';
 import { seasonSelectorYears } from '../types/season';
 import { UNDERSOWING_LABELS, defaultPriaVariantName, type Undersowing } from '../services/priaCropName';
 import { Button, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge, ToggleGroup, ToggleGroupItem, NumberInput, SearchInput, CheckboxField, Field, FieldRow, FormGrid, Input, Select, SectionTitle, PageHeader, cn } from './ui';
@@ -87,6 +88,13 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
   const [editCropDescription, setEditCropDescription] = useState('');
   const [editCropIsWinter, setEditCropIsWinter] = useState(false);
   const [editCropGddBase, setEditCropGddBase] = useState<number | undefined>(5);
+  const [editCropGrain, setEditCropGrain] = useState(''); // saagipartii vili; tühi = kultuur ise
+  // Juba kasutatud viljad (kultuur, mille vili erineb nimest), et sama vilja ei kirjutataks eri kujul
+  const grainOptions = useMemo(() => {
+    const out: string[] = [];
+    for (const c of crops) if (c.harvestGrain?.trim() && !out.some((g) => sameGrain(g, grainOf(c)))) out.push(grainOf(c));
+    return out.sort((a, b) => a.localeCompare(b, 'et'));
+  }, [crops]);
   // PRIA nimetuse reegel; erandnimed tühjad = vaikimisi alus + allakülvi järelliide
   const [editCropPria, setEditCropPria] = useState({ name: '', undersowing: false, NONE: '', OTHER: '', LEGUME: '' });
   const [editPppLabels, setEditPppLabels] = useState<string[]>([]);
@@ -227,6 +235,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
     setEditCropDescription('');
     setEditCropIsWinter(false);
     setEditCropGddBase(5);
+    setEditCropGrain('');
     setEditCropPria({ name: '', undersowing: group === 'CEREAL' || group === 'OILSEED', NONE: '', OTHER: '', LEGUME: '' });
     setEditPppLabels([]);
     setIsEditingCrop(true);
@@ -247,6 +256,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
     setEditCropDescription(crop.description || '');
     setEditCropIsWinter(crop.isWinterCrop === true);
     setEditCropGddBase(crop.gddBaseC ?? 5);
+    setEditCropGrain(crop.harvestGrain ?? '');
     setEditCropPria({
       name: crop.priaName || '',
       undersowing: crop.priaUndersowing === true,
@@ -259,9 +269,28 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
     setIsEditingVariety(false);
   };
 
-  const handleSaveCropForm = (e: React.FormEvent) => {
+  const handleSaveCropForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editCropName.trim()) return;
+    // Saagipartii vili muutus olemasoleval kultuuril: enne kinnitus, kui lahtised partiid liidetakse
+    const grain = editCropGrain.trim() || null;
+    const before = crops.find((c) => c.id === editCropId);
+    let confirmGrainMerge = false;
+    if (before && grain !== (before.harvestGrain ?? null)) {
+      try {
+        const p = await api.previewCropGrain(before.id, grain);
+        const removed = !grain && !!before.harvestGrain;
+        const lines = [
+          ...(p.merges.length ? ['Liidetakse saagipartiid:', ...p.merges.map((m) => `${m.year}: ${[m.target.name, ...m.merged.map((x) => x.name)].join(' + ')} → ${m.newName}`), '', 'Koristuskanded, kaalumised ja kulud tõstetakse ühte partiisse.'] : []),
+          ...(p.closedLeft.length ? ['', `Suletud partiid jäävad eraldi: ${p.closedLeft.join(', ')}`] : []),
+          ...(removed ? ['', `Kultuuri „${before.name}“ senised kanded jäävad vilja „${before.harvestGrain}“ partiisse; uued kanded lähevad kultuuri enda partiisse.`] : [])
+        ];
+        if (lines.length && !(await confirmDialog(lines.join('\n')))) return;
+        confirmGrainMerge = p.merges.length > 0;
+      } catch (err) {
+        return void alertDialog(err instanceof Error ? err.message : 'Saagipartiide eelvaade ebaõnnestus');
+      }
+    }
 
     const existingCrop = crops.find((c) => c.id === editCropId);
     const updatedCrop: Crop = {
@@ -277,6 +306,8 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
       description: editCropDescription.trim() || undefined,
       isWinterCrop: editCropIsWinter,
       gddBaseC: editCropGddBase ?? 5,
+      harvestGrain: grain,
+      ...(confirmGrainMerge ? { confirmGrainMerge: true } : {}),
       pppCropLabels: editPppLabels,
       priaName: editCropPria.name.trim() || null,
       priaUndersowing: editCropPria.undersowing,
@@ -489,6 +520,11 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                     }}
                     label="Talivili (külvatakse sügisel)"
                   />
+                </Field>
+
+                <Field label="Saagipartii vili" htmlFor="crop-grain" hint="Sama viljaga kultuurid on hooajal ühes saagipartiis (nt talioder ja suvioder → Oder). Tühi = kultuur ise.">
+                  <Input id="crop-grain" list="crop-grains" placeholder={editCropName.trim() || 'nt Oder'} value={editCropGrain} onChange={(e) => setEditCropGrain(e.target.value)} />
+                  <datalist id="crop-grains">{grainOptions.map((g) => <option key={g} value={g} />)}</datalist>
                 </Field>
 
                 <Field label="GDD baastemperatuur (°C)" htmlFor="crop-gdd" hint="Temperatuurisumma arvutatakse päeva keskmisest miinus see väärtus. Teravili ja raps 5, mais 10.">

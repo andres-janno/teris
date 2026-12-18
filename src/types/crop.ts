@@ -29,6 +29,12 @@ export interface CropVariety {
   isActive?: boolean;
 }
 
+/** Saagipartii vilja muutmise eelvaade (server: harvestGrainMerge.ts) */
+export interface GrainMergePreview {
+  merges: { year: number; target: { id: string; name: string }; merged: { id: string; name: string }[]; newName: string }[];
+  closedLeft: string[];
+}
+
 export interface Crop {
   id: string;
   name: string;                         // Kultuuri nimi (nt 'Talinisu', 'Suvioder', 'Taliraps')

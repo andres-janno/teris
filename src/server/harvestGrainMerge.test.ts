@@ -1,5 +1,9 @@
 // Kultuuri vilja muutmine liidab sama hooaja lahtised partiid (ajutine ettevõte, live-andmebaas).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { Readable } from 'stream';
+import type { IncomingMessage, ServerResponse } from 'http';
+import { handleApiRequest } from './apiHandler';
+import { hashToken } from './auth';
 import { prisma, authDb, runAsTenant, tenantTransaction } from './db';
 import { applyEntryHarvest } from './harvestLots';
 import { buildEntryLines } from './fieldWorkRules';
@@ -105,5 +109,44 @@ describe('vilja muutmine liidab partiid', () => {
     await tx((t) => applyGrainMerge(t, s.suvi, null));
     expect(await tx((t) => applyEntryHarvest(t, draft(), input(s.fsSuvi)))).not.toBe(s.lotTali);
     expect(await run(() => prisma.workEntry.count({ where: { harvestLotId: s.lotTali } }))).toBe(2); // senised kanded jäid
+  });
+});
+
+describe('kultuuri salvestus (API)', () => {
+  it('vilja muutus, mis liidab partiid: ilma kinnituseta 409 eelvaatega, kinnitusega liidab', async () => {
+    const ORIGIN = 'http://localhost:test';
+    const token = `grainmerge-token-${process.pid}`;
+    const user = await authDb().user.create({ data: { username: `grainmerge-${process.pid}`, passwordHash: '', isAdmin: true, tenantId: T } });
+    const post = async (body: object) => {
+      const raw = JSON.stringify(body);
+      const req = Object.assign(Readable.from([Buffer.from(raw)]), {
+        method: 'POST', url: '/api/crops',
+        headers: { host: 'localhost', origin: ORIGIN, cookie: `teris_session=${token}`, 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(raw)) }, socket: {}
+      }) as unknown as IncomingMessage;
+      const out = { status: 0, body: '' };
+      const res = { statusCode: 200, setHeader() {}, appendHeader() {}, writeHead(code: number) { out.status = code; }, end(chunk?: string) { out.body += chunk ?? ''; out.status = (res as any).statusCode; } } as unknown as ServerResponse;
+      await handleApiRequest(req, res, { allowedOrigins: [ORIGIN], requireAuth: true, platformAllowedOrigins: [] });
+      return { status: out.status, json: out.body ? JSON.parse(out.body) : null };
+    };
+    try {
+      await authDb().tenantLicense.create({ data: { tenantId: T, validUntil: new Date('2099-12-31'), modules: ['TELEMETRY' as const] } });
+      await authDb().session.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 3600_000) } });
+      const crop = { id: s.suvi, name: 'Suvioder', group: 'CEREAL', harvestGrain: 'Oder' };
+      const first = await post(crop);
+      expect(first.status).toBe(409);
+      expect(first.json.grainMerge.merges[0].newName).toBe('Oder 2026');
+      expect((await run(() => prisma.crop.findUniqueOrThrow({ where: { id: s.suvi } }))).harvestGrain).toBeNull();
+      const ok = await post({ ...crop, confirmGrainMerge: true });
+      expect(ok.status).toBe(200);
+      expect((await run(() => prisma.crop.findUniqueOrThrow({ where: { id: s.suvi } }))).harvestGrain).toBe('Oder');
+      expect(await run(() => prisma.harvestLot.count({ where: { name: 'Suvioder 2026' } }))).toBe(0);
+      // Teine vorm ilma vilja väljata ei muuda vilja
+      expect((await post({ id: s.suvi, name: 'Suvioder', group: 'CEREAL' })).status).toBe(200);
+      expect((await run(() => prisma.crop.findUniqueOrThrow({ where: { id: s.suvi } }))).harvestGrain).toBe('Oder');
+    } finally {
+      await authDb().session.deleteMany({ where: { userId: user.id } });
+      await authDb().user.delete({ where: { id: user.id } });
+      await authDb().tenantLicense.deleteMany({ where: { tenantId: T } });
+    }
   });
 });

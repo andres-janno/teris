@@ -661,16 +661,20 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   };
 
   const handleSaveCrop = (cropToSave: Crop) => {
+    const { confirmGrainMerge: _confirm, ...stored } = cropToSave; // kinnitus ainult selle salvestuse jaoks
     setCrops((prev) => {
-      const idx = prev.findIndex((c) => c.id === cropToSave.id);
+      const idx = prev.findIndex((c) => c.id === stored.id);
       if (idx >= 0) {
         const copy = [...prev];
-        copy[idx] = cropToSave;
+        copy[idx] = stored;
         return copy;
       }
-      return [...prev, cropToSave];
+      return [...prev, stored];
     });
-    api.saveCrop(cropToSave).catch((err) => console.error('Error saving crop to DB:', err));
+    api.saveCrop(cropToSave).catch((err) => {
+      console.error('Error saving crop to DB:', err);
+      void alertDialog(err instanceof Error ? err.message : 'Kultuuri salvestamine ebaõnnestus');
+    });
   };
 
   const handleDeleteCrop = (cropId: string) =>
