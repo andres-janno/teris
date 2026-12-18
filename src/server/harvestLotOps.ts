@@ -136,6 +136,26 @@ export async function setWeighingFields(tx: Tx, lotId: string, weighingId: strin
   await recomputeWeighedFields(tx, lotId);
 }
 
+/** Oma salve kaalumise muutmine (kuupäev, kaal, ladu, märkus, põllud). Kevili koormal muudetakse ainult põlde. */
+export async function updateWeighing(tx: Tx, lotId: string, weighingId: string, w: WeighingInput): Promise<void> {
+  const lot = await openLotForWeighing(tx, lotId);
+  const cur = await tx.harvestLotWeighing.findFirst({ where: { id: weighingId, lotId }, select: { id: true, load: { select: { id: true } } } });
+  if (!cur) throw notFound('Kaalumist ei leitud');
+  if (cur.load) throw new HarvestLotError('Kevili koormal saab muuta ainult põldu');
+  if (!(w.tonnes > 0)) throw new HarvestLotError('Kaal peab olema suurem kui 0');
+  if (w.warehouseId) await assertWeighingWarehouse(tx, w.warehouseId);
+  const fields = w.fields ?? [];
+  await assertWeighingFields(tx, lotId, fields);
+  await tx.harvestLotWeighing.update({
+    where: { id: weighingId },
+    data: { date: w.date, tonnes: w.tonnes, notes: w.notes, warehouseId: w.warehouseId ?? lot.warehouseId }
+  });
+  await tx.harvestLotWeighingField.deleteMany({ where: { weighingId } });
+  if (fields.length) await tx.harvestLotWeighingField.createMany({ data: fields.map((f) => ({ weighingId, fieldSeasonId: f.fieldSeasonId, bunkers: f.bunkers })) });
+  await recomputeWeighedFields(tx, lotId);
+  await recomputeArticleStock(tx, [lot.articleId]);
+}
+
 export async function deleteWeighing(tx: Tx, lotId: string, weighingId: string): Promise<void> {
   const lot = await openLotForWeighing(tx, lotId);
   const del = await tx.harvestLotWeighing.deleteMany({ where: { id: weighingId, lotId } });

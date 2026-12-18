@@ -6,7 +6,7 @@ import { prisma, tenantTransaction } from './db.ts';
 import { json, parseBody } from './http.ts';
 import { sessionUserOf } from './authGate.ts';
 import { HarvestLotError, lotCropNames, lotGrain } from './harvestLots.ts';
-import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost, type WeighingFieldInput } from './harvestLotOps.ts';
+import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, updateWeighing, deleteWeighing, addCost, deleteCost, type WeighingFieldInput } from './harvestLotOps.ts';
 import { lotOverview, setFieldWeighed } from './harvestYield.ts';
 import { importGrainLoads, parseLoad, previewGrainLoads, MAX_LOADS } from './grainLoads.ts';
 
@@ -236,6 +236,18 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
       if (!fields) return fail('Vigane põld');
       const w = await tenantTransaction((tx) => addWeighing(tx, id, { date, tonnes, notes: text(b?.notes, 1000), warehouseId: text(b?.warehouseId, 64), fields }));
       json(res, { id: w.id, date: isoDate(w.date), tonnes: w.tonnes, notes: w.notes });
+      return true;
+    }
+    if (id && sub === 'weighings' && subId && !parts[3] && method === 'PUT') {
+      const b = await parseBody(req);
+      const tonnes = num(b?.tonnes);
+      if (tonnes === null || !(tonnes > 0)) return fail('Kaal peab olema suurem kui 0');
+      const date = dateOnly(b?.date);
+      if (!date) return fail('Kuupäev on kohustuslik');
+      const fields = parseWeighingFields(b?.fields);
+      if (!fields) return fail('Vigane põld');
+      await tenantTransaction((tx) => updateWeighing(tx, id, subId, { date, tonnes, notes: text(b?.notes, 1000), warehouseId: text(b?.warehouseId, 64), fields }));
+      json(res, { success: true, id: subId });
       return true;
     }
     if (id && sub === 'weighings' && subId && parts[3] === 'fields' && method === 'PUT') {

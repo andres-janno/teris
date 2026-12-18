@@ -4,6 +4,7 @@ import { prisma, authDb, runAsTenant, tenantTransaction } from './db';
 import { getDefaultWarehouseId, recomputeArticleStock, saveStockDocument } from './stock';
 import { systemCategoryId } from './articleCategories';
 import { changeArticleUnit, LOT_UNIT_ERROR } from './articleUnitChange';
+import { updateWeighing } from './harvestLotOps';
 
 const T = `test-tenant-lotstock-${process.pid}`;
 const run = <R>(fn: () => Promise<R>): Promise<R> => runAsTenant(T, async () => await fn());
@@ -30,6 +31,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await run(async () => {
+    await prisma.grainLoad.deleteMany({});
     await prisma.harvestLotWeighing.deleteMany({});
     await prisma.harvestLotCost.deleteMany({});
     await prisma.harvestLot.deleteMany({});
@@ -90,6 +92,29 @@ describe('partii laoarvestuses', () => {
     // hindamata kulu: ühikuhind puudub
     const c = await run(() => prisma.harvestLotCost.findFirstOrThrow({ where: { articleId: art.id } }));
     expect(c.unitPrice).toBeNull();
+  });
+
+  it('oma salve kaalumise muutmine muudab kaalu ja lao ning arvutab laoseisu uuesti', async () => {
+    const other = await run(() => prisma.warehouse.create({ data: { name: 'Salv 2' } }));
+    const w = await run(() => prisma.harvestLotWeighing.create({ data: { lotId, date: d('2026-08-10'), tonnes: 1 } }));
+    await run(() => tenantTransaction((tx) => recomputeArticleStock(tx, [grainId])));
+    const before = (await stockOf(grainId))?.qty ?? 0;
+    await run(() => tenantTransaction((tx) => updateWeighing(tx, lotId, w.id, { date: d('2026-08-11'), tonnes: 3, notes: 'parandus', warehouseId: other.id, fields: [] })));
+    const after = await run(() => prisma.harvestLotWeighing.findUniqueOrThrow({ where: { id: w.id } }));
+    expect(after.tonnes).toBe(3);
+    expect(after.warehouseId).toBe(other.id);
+    expect(after.notes).toBe('parandus');
+    expect((await stockOf(grainId))?.qty).toBe(before - 1000);
+    const moved = await run(() => prisma.articleStock.findUnique({ where: { articleId_warehouseId: { articleId: grainId, warehouseId: other.id } } }));
+    expect(moved?.qty).toBe(3000);
+  });
+
+  it('Kevili koorma kaalu ei saa muuta', async () => {
+    const w = await run(() => prisma.harvestLotWeighing.create({ data: { lotId, date: d('2026-08-12'), tonnes: 5 } }));
+    await run(() => prisma.grainLoad.create({ data: { waybillNo: `SL-${T}`, date: d('2026-08-12'), terminal: 'Kevili', goods: '00ODER', wetTonnes: 6, netTonnes: 5, weighingId: w.id } }));
+    await expect(run(() => tenantTransaction((tx) => updateWeighing(tx, lotId, w.id, { date: d('2026-08-12'), tonnes: 9, notes: null, warehouseId: null, fields: [] }))))
+      .rejects.toThrow('Kevili koormal saab muuta ainult põldu');
+    expect((await run(() => prisma.harvestLotWeighing.findUniqueOrThrow({ where: { id: w.id } }))).tonnes).toBe(5);
   });
 
   it('partiiga terade ühikut ei saa muuta mitte-kaaluühikuks', async () => {

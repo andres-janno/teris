@@ -59,6 +59,8 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
   const [wWarehouse, setWWarehouse] = useState(''); // tühi = partii ladu
   const [wFields, setWFields] = useState<WeighingFieldValue[]>([]);
   const [editFields, setEditFields] = useState<{ id: string; value: WeighingFieldValue[] } | null>(null);
+  // Oma salve kaalumise täismuutmine (Kevili koormal muudetakse ainult põlde, vt editFields)
+  const [editW, setEditW] = useState<{ id: string; date: string; tonnes: number | null; warehouseId: string; notes: string; fields: WeighingFieldValue[] } | null>(null);
   const [cDate, setCDate] = useState(todayTallinn());
   const [cArticle, setCArticle] = useState('');
   const [cQty, setCQty] = useState<number | null>(null);
@@ -137,6 +139,21 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
     void run(async () => {
       await api.setHarvestLotWeighingFields(lotId, editFields.id, editFields.value);
       setEditFields(null);
+    });
+  };
+  const startEdit = (w: HarvestLotWeighing) => {
+    const fields = w.fields.map(({ fieldSeasonId, bunkers }) => ({ fieldSeasonId, bunkers }));
+    if (w.load) { setEditW(null); setEditFields({ id: w.id, value: fields }); }
+    else { setEditFields(null); setEditW({ id: w.id, date: w.date, tonnes: w.tonnes, warehouseId: w.warehouseId, notes: w.notes ?? '', fields }); }
+  };
+  const saveWeighing = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lotId || !editW) return;
+    const bad = weighingFieldsError(editW.fields);
+    if (bad) return void alertDialog(bad);
+    void run(async () => {
+      await api.updateHarvestLotWeighing(lotId, editW.id, { date: editW.date, tonnes: editW.tonnes ?? '', notes: editW.notes || null, warehouseId: editW.warehouseId, fields: editW.fields });
+      setEditW(null);
     });
   };
   const removeWeighing = async (w: HarvestLotWeighing) => {
@@ -326,14 +343,42 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                           <TableCell actions>
                             {!closed && (
                               <>
-                                <Button type="button" variant="ghost" size="icon-sm" title="Muuda põldu" aria-label="Muuda põldu" disabled={busy}
-                                  onClick={() => setEditFields({ id: w.id, value: w.fields.map(({ fieldSeasonId, bunkers }) => ({ fieldSeasonId, bunkers })) })}><Pencil size={14} /></Button>
+                                <Button type="button" variant="ghost" size="icon-sm" title={w.load ? 'Muuda põldu' : 'Muuda'} aria-label={w.load ? 'Muuda põldu' : 'Muuda kaalumist'} disabled={busy}
+                                  onClick={() => startEdit(w)}><Pencil size={14} /></Button>
                                 <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta kaalumine" disabled={busy}
                                   onClick={() => void removeWeighing(w)}><Trash2 size={14} /></Button>
                               </>
                             )}
                           </TableCell>
                         </TableRow>
+                        {editW?.id === w.id && !closed && (
+                          <TableRow>
+                            <TableCell colSpan={9}>
+                              <form className={cn(lotAddClass, lotAddWeighingClass)} onSubmit={saveWeighing}>
+                                <Field label="Kuupäev" htmlFor="hl-ew-date">
+                                  <DateInput id="hl-ew-date" value={editW.date} onChange={(date) => setEditW({ ...editW, date })} required />
+                                </Field>
+                                <Field label="Kaal pärast kuivatamist" htmlFor="hl-ew-t">
+                                  <NumberInput id="hl-ew-t" required decimals={6} end="t" value={editW.tonnes} onChange={(tonnes) => setEditW({ ...editW, tonnes })} />
+                                </Field>
+                                <Field label="Ladu" htmlFor="hl-ew-wh">
+                                  <Select id="hl-ew-wh" required value={editW.warehouseId} onValueChange={(warehouseId) => setEditW({ ...editW, warehouseId })}
+                                    options={warehouses.filter((x) => (x.isActive && !x.fieldId) || x.id === editW.warehouseId).map((x) => ({ value: x.id, label: x.name }))} />
+                                </Field>
+                                <Field label="Põld (kui on teada)" htmlFor="hl-ew-field">
+                                  <WeighingFieldsInput size="md" id="hl-ew-field" value={editW.fields} onChange={(fields) => setEditW({ ...editW, fields })} options={fieldOptions} disabled={busy} />
+                                </Field>
+                                <Field label="Märkus" htmlFor="hl-ew-notes">
+                                  <Input id="hl-ew-notes" value={editW.notes} onChange={(e) => setEditW({ ...editW, notes: e.target.value })} />
+                                </Field>
+                                <div className="flex gap-2">
+                                  <Button type="submit" size="sm" disabled={busy}>Salvesta</Button>
+                                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setEditW(null)}>Loobu</Button>
+                                </div>
+                              </form>
+                            </TableCell>
+                          </TableRow>
+                        )}
                         {editFields?.id === w.id && !closed && (
                           <TableRow>
                             <TableCell colSpan={9}>
