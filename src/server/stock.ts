@@ -128,7 +128,7 @@ export async function loadMovements(tx: TxClient, articleIds: string[]): Promise
       select: { id: true, articleId: true, date: true, quantity: true, createdAt: true, lot: { select: { warehouseId: true } } }
     })
   ]);
-  const bunkers = await loadBunkerMovements(tx, articles.filter((a) => a.category.systemKind === 'BUNKERS' && a.cropId).map((a) => ({ id: a.id, cropId: a.cropId! })));
+  const bunkers = await loadBunkerMovements(tx, articles.filter((a) => a.category.systemKind === 'BUNKERS').map((a) => ({ id: a.id, cropId: a.cropId })));
   return articles.map((m) => {
     const out: ArticleMovements = { articleId: m.id, unit: m.unit, movements: [], entryLines: [], docLines: [], issueEntryLineIds: [], lotCostLines: [] };
     for (const l of docLines.filter((x) => x.articleId === m.id)) {
@@ -183,14 +183,15 @@ export async function loadMovements(tx: TxClient, articleIds: string[]): Promise
  * suletud partii kannab kõik oma punkrid partii laost maha (OUT) — seal said need kaalumisel tonnideks.
  * Mahakandmise kuupäev on viimane kaalumine (puudumisel sulgemise päev).
  */
-async function loadBunkerMovements(tx: TxClient, articles: { id: string; cropId: string }[]): Promise<Map<string, Movement[]>> {
+async function loadBunkerMovements(tx: TxClient, articles: { id: string; cropId: string | null }[]): Promise<Map<string, Movement[]>> {
   const out = new Map<string, Movement[]>();
   if (!articles.length) return out;
-  const cropIds = [...new Set(articles.map((a) => a.cropId))];
+  // Partii punkriartikli järgi (vilja partiis mitu kultuuri); vanad täitmata read kultuuri järgi
+  const cropIds = [...new Set(articles.map((a) => a.cropId).filter((x): x is string => !!x))];
   const lots = await tx.harvestLot.findMany({
-    where: { cropId: { in: cropIds } },
+    where: { OR: [{ bunkerArticleId: { in: articles.map((a) => a.id) } }, { bunkerArticleId: null, cropId: { in: cropIds } }] },
     select: {
-      id: true, cropId: true, status: true, warehouseId: true, closedAt: true, createdAt: true,
+      id: true, cropId: true, bunkerArticleId: true, status: true, warehouseId: true, closedAt: true, createdAt: true,
       weighings: { select: { date: true } },
       entries: {
         where: { harvestTonnesManual: false, harvestBunkers: { gt: 0 } },
@@ -207,7 +208,7 @@ async function loadBunkerMovements(tx: TxClient, articles: { id: string; cropId:
   const fieldWh = new Map<number, string>();
   for (const a of articles) {
     const list: Movement[] = [];
-    for (const lot of lots.filter((l) => l.cropId === a.cropId)) {
+    for (const lot of lots.filter((l) => (l.bunkerArticleId ? l.bunkerArticleId === a.id : !!a.cropId && l.cropId === a.cropId))) {
       const own: { warehouseId: string; qty: number }[] = [];
       for (const e of lot.entries) {
         const fieldId = e.fieldWork.fieldSeason.fieldId;
