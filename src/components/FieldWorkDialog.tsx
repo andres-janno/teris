@@ -343,7 +343,9 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                       fmtNum(e.equipmentHours, 'h masin'),
                       fmtNum(e.fuelLiters, 'l kütust'),
                       ...e.articles.map((m) => `${m.name} ${formatQty(m.quantity)} ${m.unit}`),
-                      fmtQtyUnit(e.harvestTonnes, 't saaki')
+                      // Punkritega kanne: punkrid ja tonnid või „kaalumata“, kuni kaal pole teada
+                      e.harvestBunkers ? fmtNum(e.harvestBunkers, e.harvestBunkers === 1 ? 'punker' : 'punkrit') : null,
+                      e.harvestBunkers && !e.harvestTonnesManual && !e.harvestTonnes ? 'kaalumata' : fmtQtyUnit(e.harvestTonnes, 't saaki')
                     ].filter(Boolean).join(' · ');
                     // Tühja kokkuvõtte puhul meeldetuletus ainult siis, kui tööl on midagi sisestada (materjalid või saak)
                     const missing = work.priaName === PRIA_ACTIVITY.HARVEST ? 'saak sisestamata' : work.usesMaterials ? 'kogused sisestamata' : '';

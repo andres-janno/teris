@@ -98,6 +98,7 @@ describe('Kevili koormate import', () => {
     expect(r.json.warehouseId).toBeNull();
     expect(r.json.lots.TST0001.map((l: any) => l.name).sort()).toEqual(['Suvinisu 2025', 'Talinisu 2025']);
     expect(r.json.lots.TST0001.find((l: any) => l.id === s.winter).fields.map((f: any) => f.label)).toEqual(['A A', 'B B']);
+    expect(r.json.lots.TST0001.find((l: any) => l.id === s.winter).storeIds).toEqual([]); // kaalutud vilja pole üheski salves
   });
 
   it('vigane rida lükkab tagasi kogu impordi', async () => {
@@ -133,6 +134,8 @@ describe('Kevili koormate import', () => {
 
   it('salvest viidud koorem on ülekanne ega suurenda saaki', async () => {
     await call('POST', `/api/harvest-lots/${s.winter}/weighings`, { date: '2025-08-05', tonnes: 40, warehouseId: s.silo });
+    const p = await call('POST', '/api/harvest-lots/loads/preview', { rows: loads });
+    expect(p.json.lots.TST0004.find((l: any) => l.id === s.winter).storeIds.sort()).toEqual([s.kevili, s.silo].sort());
     const before = await qty(s.kevili);
     const weighed = (await call('GET', `/api/harvest-lots/${s.winter}`)).json.weighedTonnes;
     expect((await send([row(3, { source: 'STORE', fromWarehouseId: s.silo })])).json).toEqual({ weighings: 0, transfers: 1, skipped: 0 });

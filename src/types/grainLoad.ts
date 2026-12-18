@@ -20,6 +20,7 @@ export interface GrainLoadLotOption {
   name: string;
   year: number;
   closed: boolean;
+  storeIds: string[]; // laod, kus partii vilja (kaalutud) praegu on — ainult neist saab „Oma salvest“ viia
   fields: { fieldSeasonId: number; label: string }[];
 }
 

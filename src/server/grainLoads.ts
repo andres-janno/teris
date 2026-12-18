@@ -47,6 +47,7 @@ export async function previewGrainLoads(tx: TxClient, loads: GrainLoadRow[]): Pr
       orderBy: [{ season: { year: 'desc' } }, { createdAt: 'desc' }],
       select: {
         id: true, name: true, status: true, season: { select: { year: true } }, crop: { select: { name: true } },
+        article: { select: { stock: { where: { qty: { gt: 0 } }, select: { warehouseId: true } } } },
         entries: { select: { fieldWork: { select: { fieldSeason: { select: { id: true, num: true, field: { select: { num: true, name: true } } } } } } } }
       }
     }),
@@ -62,7 +63,7 @@ export async function previewGrainLoads(tx: TxClient, loads: GrainLoadRow[]): Pr
       fields.set(s.id, `${s.num ?? s.field.num} ${s.field.name}`.trim());
     }
     const option: GrainLoadLotOption = {
-      id: l.id, name: l.name, year: l.season.year, closed: l.status === 'CLOSED',
+      id: l.id, name: l.name, year: l.season.year, closed: l.status === 'CLOSED', storeIds: l.article.stock.map((s) => s.warehouseId),
       fields: [...fields].map(([fieldSeasonId, label]) => ({ fieldSeasonId, label })).sort((a, b) => a.label.localeCompare(b.label, 'et', { numeric: true }))
     };
     return { option, cropName: l.crop.name };

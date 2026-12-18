@@ -110,7 +110,14 @@ export const GrainLoadImportDialog: React.FC<Props> = ({ warehouses, onClose, on
   const pickedIds = picked.map((l) => l.waybillNo);
   const bulkLots = preview ? [...new Map(picked.flatMap((l) => lotsFor(preview, l, choices[l.waybillNo].source)).map((o) => [o.id, o])).values()] : [];
   const bulkFields = [...new Map(bulkLots.filter((o) => picked.some((l) => choices[l.waybillNo].lotId === o.id)).flatMap((o) => o.fields).map((f) => [f.fieldSeasonId, f])).values()];
-  const sourceOptions = [{ value: FIELD, label: 'Põllult või kuivatist (kaalumata)' }, ...stores.filter((w) => w.id !== warehouseId).map((w) => ({ value: w.id, label: w.name, group: 'Oma salvest (juba kaalutud)' }))];
+  /** Salvena pakutakse ainult ladu, kus koorma kultuuri kaalutud vilja on (ja mis pole Kevili ladu ise) */
+  const sourceOptions = (rows: GrainLoadRow[]) => {
+    const have = new Set(preview ? rows.flatMap((l) => (preview.lots[l.waybillNo] ?? []).flatMap((o) => o.storeIds)) : []);
+    return [
+      { value: FIELD, label: 'Põllult või kuivatist (kaalumata)' },
+      ...stores.filter((w) => w.id !== warehouseId && have.has(w.id)).map((w) => ({ value: w.id, label: w.name, group: 'Oma salvest (juba kaalutud)' }))
+    ];
+  };
   const lotLabel = (o: GrainLoadLotOption) => `${o.name}${o.closed ? ' (suletud)' : ''}`;
 
   const submit = async () => {
@@ -188,7 +195,7 @@ export const GrainLoadImportDialog: React.FC<Props> = ({ warehouses, onClose, on
                 <span>{picked.length ? `Märgitud ${picked.length} koormale:` : 'Märgi read, et määrata mitmele koormale korraga'}</span>
                 {picked.length > 0 && (
                   <>
-                    <Select size="sm" className="w-52" aria-label="Määra kust tuli" placeholder="Kust tuli…" value="" onValueChange={(v) => change(pickedIds, { source: v })} options={sourceOptions} />
+                    <Select size="sm" className="w-52" aria-label="Määra kust tuli" placeholder="Kust tuli…" value="" onValueChange={(v) => change(pickedIds, { source: v })} options={sourceOptions(picked)} />
                     <Select size="sm" className="w-52" aria-label="Määra saagipartii" placeholder="Saagipartii…" value="" onValueChange={(v) => change(pickedIds, { lotId: v })}
                       options={bulkLots.map((o) => ({ value: o.id, label: lotLabel(o) }))} />
                     <Select size="sm" className="w-52" aria-label="Määra põld" placeholder="Põld…" value="" disabled={!bulkFields.length}
@@ -228,7 +235,7 @@ export const GrainLoadImportDialog: React.FC<Props> = ({ warehouses, onClose, on
                         <TableCell numeric>{l.moisturePct == null ? '–' : formatQty(l.moisturePct)}</TableCell>
                         <TableCell numeric>{formatQty(l.netTonnes)}</TableCell>
                         <TableCell>
-                          <Select size="sm" className="w-44" aria-label="Kust tuli" placeholder="– vali salv –" value={c.source} onValueChange={(v) => change([id], { source: v })} options={sourceOptions} />
+                          <Select size="sm" className="w-44" aria-label="Kust tuli" placeholder="– vali salv –" value={c.source} onValueChange={(v) => change([id], { source: v })} options={sourceOptions([l])} />
                         </TableCell>
                         <TableCell>
                           {lots.length === 0 ? <span className={cellSubClass}>Kultuuril pole koristuskandeid</span> : (
