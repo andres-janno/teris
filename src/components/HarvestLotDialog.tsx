@@ -244,9 +244,6 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                 {tile('Kuivatuskulu', fmtEur(dryingTotal))}
               </div>
 
-              {lot.duplicateFields.length > 0 && (
-                <Alert tone="warning"><AlertCircle size={18} className="shrink-0" /><span>Koristus on kaks korda kirjas põldudel: {lot.duplicateFields.join(', ')}. Lisaks punkritele on neil partiiväline koristuskanne tonnidega (nt PRIA import). Saagikus tuleb partiist; kustuta või paranda topeltkanne.</span></Alert>
-              )}
               {!closed && lot.missingFields.length > 0 && (
                 <Alert tone="warning"><AlertCircle size={18} className="shrink-0" /><span>Koristuskanne puudub põldudel: {lot.missingFields.join(', ')}</span></Alert>
               )}

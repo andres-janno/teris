@@ -113,7 +113,8 @@ export async function applyEntryHarvest(tx: TxClient, drafts: LineDraft[], input
   // Saagireata kandel, mis polnud partiis, pole partiiga midagi teha
   if (!line && !oldLotId) return null;
   let lotId: string | null = null;
-  if (line) {
+  // Partiisse lähevad ainult punkritega kanded; käsitsi tonnidega või punkriteta kanne (nt PRIA import) jääb partiist välja
+  if (line && !input.manual && (input.bunkers ?? 0) > 0) {
     if (input.requestedLotId) {
       const req = await tx.harvestLot.findUnique({ where: { id: input.requestedLotId }, select: { id: true, seasonId: true, grainName: true, crop: { select: { name: true } } } });
       if (!req) throw new HarvestLotError('Saagipartiid ei leitud');
@@ -122,12 +123,11 @@ export async function applyEntryHarvest(tx: TxClient, drafts: LineDraft[], input
       if (!key || key.seasonId !== req.seasonId || !sameGrain(key.grain, lotGrain(req))) throw new HarvestLotError('Valitud partii ei ole selle põllu hooaja ja vilja partii');
       lotId = req.id;
     } else if (oldLotId) lotId = oldLotId;
-    else if (!input.old || !input.manual) {
-      // Automaatne partii: uuele kandele või muudetavale kandele, mille tonnid on lukust lahti; lukustatud partiita kanne (PRIA, ajalugu) jääb partiita
+    else {
       const key = await lotKeyOf(tx, input.fieldSeasonId);
       if (key) lotId = await findOrCreateLot(tx, key);
     }
-    if (!lotId && !input.manual) throw new HarvestLotError(NO_CROP_ERROR);
+    if (!lotId) throw new HarvestLotError(NO_CROP_ERROR);
   }
   // Staatus loetakse pärast lukku, et paralleelne sulgemine ei jääks märkamata
   if (lotId || oldLotId) await lockLots(tx);

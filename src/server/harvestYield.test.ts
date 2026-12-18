@@ -8,7 +8,7 @@ import { handleHarvestLots } from './harvestLotApi';
 import { handleFieldWorks } from './fieldWorks';
 import { handleStock } from './stockApi';
 import { getDefaultWarehouseId } from './stock';
-import { WEIGHED_REMOVED_NOTICE, duplicateHarvestSeasonIds, entryYieldSeasonIds, lockedYieldSeasonIds, refreshEntryYields } from './harvestYield';
+import { WEIGHED_REMOVED_NOTICE, entryYieldSeasonIds, lockedYieldSeasonIds, refreshEntryYields } from './harvestYield';
 
 const T = `test-tenant-harvestyield-${process.pid}`;
 const run = <R>(fn: () => Promise<R>): Promise<R> => runAsTenant(T, async () => await fn());
@@ -202,6 +202,7 @@ describe('põllu saagikus koristuskannetest', () => {
     const a = await manual('E', 20, 5);
     const b = await manual('E', 22, 5);
     expect([a.status, b.status]).toEqual([200, 200]);
+    expect([a.json.harvestLotId, b.json.harvestLotId]).toEqual([null, null]); // käsitsi tonnid partiisse ei lähe
     expect(await yieldK('E')).toBe(4.2);
     expect((await run(() => entryYieldSeasonIds(prisma, { id: k.fs.E }))).has(k.fs.E)).toBe(true);
     expect((await run(() => lockedYieldSeasonIds(prisma, { id: k.fs.E }))).has(k.fs.E)).toBe(true);
@@ -239,7 +240,7 @@ describe('põllu saagikus koristuskannetest', () => {
     expect((await run(() => lockedYieldSeasonIds(prisma, { id: k.fs.F }))).size).toBe(0);
   });
 
-  it('punkrid partiis + partiiväline koristuskanne tonnidega: saagikus partiist, koristus kaks korda kirjas', async () => {
+  it('punkrid partiis + partiiväline koristuskanne tonnidega: saagikus partiist, käsitsi kanne partiisse ei lähe', async () => {
     const p = await call('POST', '/api/work-entries', { fieldWorkId: k.fw.G, date: '2026-08-06', harvestBunkers: 3, harvest: { priaKind: 'Terad', priaSpec: 'Põhikultuur' } });
     expect(p.status).toBe(200);
     await run(() => prisma.workEntry.create({
@@ -249,8 +250,7 @@ describe('põllu saagikus koristuskannetest', () => {
     await run(() => tenantTransaction((tx) => refreshEntryYields(tx, [k.fs.G])));
     expect(await yieldK('G')).toBeNull(); // partiist, kaalumata
     expect((await run(() => entryYieldSeasonIds(prisma, { id: k.fs.G }))).size).toBe(0);
-    expect((await run(() => duplicateHarvestSeasonIds(prisma, { id: k.fs.G }))).has(k.fs.G)).toBe(true);
     const d = await call('GET', `/api/harvest-lots/${p.json.harvestLotId}`);
-    expect(d.json.duplicateFields).toEqual(['12 G']);
+    expect(d.json.entries).toHaveLength(1); // ainult punkritega kanne
   });
 });

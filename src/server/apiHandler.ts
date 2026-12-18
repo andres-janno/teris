@@ -16,7 +16,7 @@ import { handleArticleCategories } from './articleCategories.ts';
 import { handleStock } from './stockApi.ts';
 import { handleHarvestLots } from './harvestLotApi.ts';
 import { previewGrainMerge, applyGrainMerge } from './harvestGrainMerge.ts';
-import { duplicateHarvestSeasonIds, entryYieldSeasonIds, lockedYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
+import { entryYieldSeasonIds, lockedYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
 import { handleTrips } from './tripsApi.ts';
 import { handleWeather } from './weather/weatherApi.ts';
 import { handleRestrictions, seasonRestrictionsSummary, RESTRICTIONS_SELECT } from './restrictions/restrictionsApi.ts';
@@ -621,7 +621,6 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
 
       const lotYield = await lotYieldSeasonIds(prisma);
       const entryYield = await entryYieldSeasonIds(prisma);
-      const harvestDup = await duplicateHarvestSeasonIds(prisma);
       const mapped = dbFields.map((f) => ({
         id: f.id,
         num: f.num,
@@ -665,7 +664,6 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
           actualYieldTonsHa: fs.actualYieldTonsHa,
           yieldFromLot: lotYield.has(fs.id),
           yieldFromEntries: entryYield.has(fs.id),
-          harvestDuplicate: harvestDup.has(fs.id),
           workedAreaHa: fs.workedAreaHa,
           workProgress: fs.workProgress,
           status: fs.status.toLowerCase(),

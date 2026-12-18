@@ -179,12 +179,6 @@ export async function lockedYieldSeasonIds(db: EntryYieldDb, fieldSeason: object
   return new Set([...lot, ...entries]);
 }
 
-/** Partiist saagikusega põllud, millel on lisaks partiiväline koristuskanne tonnidega (nt PRIA import): koristus on kaks korda kirjas. */
-export async function duplicateHarvestSeasonIds(db: EntryYieldDb, fieldSeason: object = {}): Promise<Set<number>> {
-  const [lot, rows] = await Promise.all([lotYieldSeasonIds(db, fieldSeason), harvestEntryRows(db, fieldSeason)]);
-  return new Set(rows.filter((r) => !r.harvestLotId && r.lines.some((l) => l.quantity > 0) && lot.has(r.fieldWork.fieldSeasonId)).map((r) => r.fieldWork.fieldSeasonId));
-}
-export const DUPLICATE_HARVEST_NOTICE = 'Koristus on kaks korda kirjas: punkritega kanne saagipartiis ja lisaks partiiväline koristuskanne tonnidega (nt PRIA import). Saagikus tuleb partiist; kustuta või paranda topeltkanne.';
 
 /**
  * Tegelik saak koristuskannetest: põllul, mille saagikus ei tule partiist, = kannete tonnid / koristatud pindala.
@@ -260,7 +254,5 @@ export async function lotOverview(tx: TxClient, lotId: string) {
 
   const last = (dates: Date[]) => dates.reduce((m, d) => Math.max(m, d.getTime()), 0);
   const lateHarvest = lot.entries.length > 0 && last(lot.weighings.map((w) => w.date)) < last(lot.entries.map((e) => e.date));
-  const dup = await duplicateHarvestSeasonIds(tx, { id: { in: fields.map((f) => f.fieldSeasonId) } });
-  const duplicateFields = fields.filter((f) => dup.has(f.fieldSeasonId)).map((f) => `${f.fieldNum} ${f.fieldName}`.trim());
-  return { fields, missingFields, duplicateFields, lateHarvest, closeError: split.ok ? null : split.error, averageBunkerTonnes: split.ok ? split.bunkerTonnes : null };
+  return { fields, missingFields, lateHarvest, closeError: split.ok ? null : split.error, averageBunkerTonnes: split.ok ? split.bunkerTonnes : null };
 }

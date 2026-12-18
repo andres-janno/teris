@@ -25,7 +25,7 @@ import { harvestTypeDefaults } from './harvestDefaults.ts';
 import { soilPhosphorusDefault } from './soilPhosphorus.ts';
 import { lotCostShares } from '../services/harvestLotRules.ts';
 import { applyEntryHarvest, assertEntryLotOpen, lotBunkerArticleIds, HarvestLotError } from './harvestLots.ts';
-import { afterEntryHarvest, duplicateHarvestSeasonIds, entryYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
+import { afterEntryHarvest, entryYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
 import { syncFieldWorkStatus } from './fieldWorkStatus.ts';
 import { changeArticleUnit, lotUnitBlocked, LOT_UNIT_ERROR } from './articleUnitChange.ts';
 import { articleFieldRules, sanitizeArticleFields, SERVICE_TIME_KINDS } from '../services/articleRules.ts';
@@ -826,7 +826,6 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       actualYieldTonsHa: fs.actualYieldTonsHa,
       yieldFromLot: (await lotYieldSeasonIds(prisma, { id: fs.id })).size > 0, // saagikus tuleb saagipartiist; tühi = selgub pärast kaalumist
       yieldFromEntries: (await entryYieldSeasonIds(prisma, { id: fs.id })).size > 0, // saagikus tuleb koristuskannete tonnidest
-      harvestDuplicate: (await duplicateHarvestSeasonIds(prisma, { id: fs.id })).size > 0, // koristus kaks korda kirjas
       works: works.map((w) => fieldWorkDto(w, finance))
     });
     return true;

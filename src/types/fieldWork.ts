@@ -338,6 +338,5 @@ export interface FieldSeasonWorks {
   actualYieldTonsHa: number | null;
   yieldFromLot: boolean; // saagikus tuleb saagipartii kaalumisest
   yieldFromEntries: boolean; // saagikus tuleb koristuskannete tonnidest
-  harvestDuplicate: boolean; // koristus kaks korda kirjas (partiis ja partiiväline kanne)
   works: FieldWork[];
 }

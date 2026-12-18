@@ -76,7 +76,7 @@ export const harvestTools = [
   defineTool({
     name: 'get_harvest_lot',
     title: 'Saagipartii detailid',
-    description: 'Ühe saagipartii täisvaade: põllud (fields: punkrid, põllule märgitud kaal, saak, t/ha; known = false on alles prognoos seni kaalutud koormatest), koristuskanded, kaalumised (ladu, põllud, Kevili koorma andmed: saateleht, märg kaal, niiskus, kvaliteet), kuivatuskulud, koristuskandeta põllud (missingFields), topelt kirjas koristusega põllud (duplicateFields: lisaks punkritele partiiväline kanne tonnidega) ja põhjus, miks partiid veel sulgeda ei saa (closeError).',
+    description: 'Ühe saagipartii täisvaade: põllud (fields: punkrid, põllule märgitud kaal, saak, t/ha; known = false on alles prognoos seni kaalutud koormatest), koristuskanded, kaalumised (ladu, põllud, Kevili koorma andmed: saateleht, märg kaal, niiskus, kvaliteet), kuivatuskulud, koristuskandeta põllud (missingFields) ja põhjus, miks partiid veel sulgeda ei saa (closeError).',
     when: canSeeFinance, // nagu rakenduses: saagipartiid näeb ainult finantsjuht ja admin
     input: { lot: z.string().min(1).describe('Saagipartii nimi') },
     run: async (a, ctx) => {
@@ -136,7 +136,7 @@ export const harvestTools = [
           weighed: f.weighed, known: f.known, bunkerTonnes: round2(f.bunkerTonnes), tonnes: round2(f.tonnes), yieldTHa: round2(f.yieldTHa),
           ...(f.deviates ? { warning: 'Punkri kaal erineb teistest põldudest üle 25% — kontrolli, kas kõik koormad on põlluga märgitud' } : {})
         })),
-        missingFields: o.missingFields, duplicateFields: o.duplicateFields, lateHarvest: o.lateHarvest, closeError: l.status === 'OPEN' ? o.closeError : null,
+        missingFields: o.missingFields, lateHarvest: o.lateHarvest, closeError: l.status === 'OPEN' ? o.closeError : null,
         weighings: l.weighings.map((w) => ({
           id: w.id, date: fmtDate(w.date), tonnes: round2(w.tonnes), warehouse: w.warehouse?.name ?? l.warehouse.name, notes: w.notes,
           fields: w.fields.map((f) => ({ field: fieldLabel({ num: f.fieldSeason.num ?? f.fieldSeason.field.num, name: f.fieldSeason.field.name }), bunkers: round2(f.bunkers) })),
