@@ -46,17 +46,19 @@ const fmtQtyUnit = (n: number | null | undefined, unit: string) => (n == null ? 
 const MUTED = 'text-xs text-subtle leading-natural';
 /** Kustutusnupu hõljumine (sama toon tahvli „Eemalda kõik tööd“ nupuga). */
 export const DELETE_HOVER = 'enabled:hover:bg-destructive/12 enabled:hover:text-danger-text';
-/** Töö paneeli kanderida: päises vasakul aeg, paremas ülanurgas märgid (PRIA, finants) ja tegevused; all sisu ja pindala. */
-const EntryRow: React.FC<{ when: React.ReactNode; corner: React.ReactNode; children: React.ReactNode }> = ({ when, corner, children }) => (
-  <div className="rounded-md border border-border bg-muted px-2.5 py-2">
-    <div className="flex items-start justify-between gap-2">
+/** Töö paneeli kanderida (kompaktne): esimesel real aeg, töötaja/tehnika, pindala, märgid ja tegevused; all lühike kokkuvõte. */
+const EntryRow: React.FC<{ when: React.ReactNode; info: React.ReactNode; area: React.ReactNode; corner: React.ReactNode; children?: React.ReactNode }> = ({ when, info, area, corner, children }) => (
+  <div className="rounded-md border border-border bg-muted px-2.5 py-1.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {when}
+      <div className="min-w-0 flex-1 truncate text-xs leading-natural text-foreground">{info}</div>
+      {area}
       <div className="flex flex-wrap items-center justify-end gap-1.5">{corner}</div>
     </div>
-    <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4">{children}</div>
+    {children}
   </div>
 );
-const ENTRY_WHEN = 'flex flex-col gap-0.5 whitespace-nowrap';
+const ENTRY_WHEN = 'flex items-baseline gap-1.5 whitespace-nowrap';
 
 /** Töö põllu kontekst tahvli aasta (year) vaates: hooaeg Y või järgmise hooaja (Y+1) sügistöö. */
 export type WorkFieldContext = {
@@ -318,9 +320,14 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
               );
             })()}
 
-            <div className={cn(subheadingClass, 'flex justify-between')}>
-              <span>Kanded</span>
-              <span className={MUTED}>{work.entries.length || ''}</span>
+            <div className={cn(subheadingClass, 'flex items-center justify-between gap-2')}>
+              <span>Kanded {work.entries.length > 0 && <span className={MUTED}>({work.entries.length})</span>}</span>
+              {!workLocked && (
+                <Button type="button" size="sm" onClick={openNewEntry}>
+                  <Plus size={13} />
+                  <span>Lisa kanne…</span>
+                </Button>
+              )}
             </div>
             {work.entries.length === 0 && (
               <div className={emptyBoxClass}>Kandeid pole. Lisa iga tööpäeva kohta kanne koos kulunud aja ja materjalidega.</div>
@@ -370,12 +377,19 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                   )}
                   </>
                 )}
-              >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <div className="text-xs leading-natural text-foreground">
+                info={(
+                  <>
                     {e.workerName ?? <span className="text-muted-foreground">Töötaja määramata</span>}
                     {(e.vehicleName || e.implementName) && ` · ${[e.vehicleName, e.implementName].filter(Boolean).join(' + ')}`}
+                  </>
+                )}
+                area={(
+                  <div className={cn(ENTRY_WHEN, 'num tabular-nums')}>
+                    {e.telemetryAreaHa ? <span className="text-xs leading-natural tabular-nums text-muted-foreground">{fmtHa(e.telemetryAreaHa)} ha GPS</span> : null}
+                    <strong className="text-sm leading-natural tabular-nums text-foreground">{e.areaHa ? `${fmtHa(e.areaHa)} ha` : '–'}</strong>
                   </div>
+                )}
+              >
                   {(() => {
                     const summary = [
                       fmtNum(e.laborHours, 'h tööaeg'),
@@ -388,22 +402,11 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
                     ].filter(Boolean).join(' · ');
                     // Tühja kokkuvõtte puhul meeldetuletus ainult siis, kui tööl on midagi sisestada (materjalid või saak)
                     const missing = work.priaName === PRIA_ACTIVITY.HARVEST ? 'saak sisestamata' : work.usesMaterials ? 'kogused sisestamata' : '';
-                    return summary || missing ? <div className="text-xs leading-natural text-muted-foreground">{summary || missing}</div> : null;
+                    return summary || missing ? <div className="mt-0.5 text-xs leading-natural text-muted-foreground">{summary || missing}</div> : null;
                   })()}
-                  {!!e.attachmentCount && <div><AttachmentCount count={e.attachmentCount} /></div>}
-                </div>
-                <div className={cn(ENTRY_WHEN, 'num tabular-nums items-end')}>
-                  <strong className="text-sm leading-natural tabular-nums text-foreground">{e.areaHa ? `${fmtHa(e.areaHa)} ha` : '–'}</strong>
-                  {e.telemetryAreaHa ? <span className="text-xs leading-natural tabular-nums text-muted-foreground">{fmtHa(e.telemetryAreaHa)} ha GPS</span> : null}
-                </div>
+                  {!!e.attachmentCount && <div className="mt-0.5"><AttachmentCount count={e.attachmentCount} /></div>}
               </EntryRow>
             ))}
-            {!workLocked && (
-              <Button type="button" onClick={openNewEntry}>
-                <Plus size={13} />
-                <span>Lisa kanne…</span>
-              </Button>
-            )}
           </DialogBody>
 
           {!locked && (
