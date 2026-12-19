@@ -14,8 +14,9 @@ import { harvestTools, harvestWriteTools } from './tools/harvest.ts';
 import { registryTools } from './tools/registers.ts';
 import { attachmentTools } from './tools/attachments.ts';
 import { plantProtectionTools } from './tools/plantProtection.ts';
+import { dailyTools } from './tools/daily.ts';
 
-export const ALL_TOOLS: ToolDef[] = [...accountTools, ...fieldTools, ...workTools, ...fieldWorkEditTools, ...stockTools, ...fleetTools, ...weatherTools, ...satelliteTools, ...reportTools, ...harvestTools, ...harvestWriteTools, ...registryTools, ...attachmentTools, ...plantProtectionTools];
+export const ALL_TOOLS: ToolDef[] = [...accountTools, ...fieldTools, ...workTools, ...fieldWorkEditTools, ...stockTools, ...fleetTools, ...weatherTools, ...satelliteTools, ...reportTools, ...harvestTools, ...harvestWriteTools, ...registryTools, ...attachmentTools, ...plantProtectionTools, ...dailyTools];
 
 export function createMcpServer(ctx: McpContext, instructions: string): McpServer {
   const server = new McpServer({ name: 'teris', title: 'Teris', version: '1.0.0' }, { instructions });

@@ -1,5 +1,7 @@
 // src/server/mcp/tools/works.ts — plaanitud tööd, tegelikud kanded (põlluraamat) ja materjalikulu kokkuvõte.
 import { z } from 'zod';
+import { entriesPriaStatus } from '../../pria/overview.ts';
+import type { PRIA_STATUS_TEXT } from './daily.ts';
 import type { Prisma } from '@prisma/client';
 import { prisma, tenantTransaction } from '../../db.ts';
 import { convertQty } from '../../../services/units.ts';
@@ -549,7 +551,7 @@ export const workTools = [
   defineTool({
     name: 'list_work_entries',
     title: 'Kanded (põlluraamat)',
-    description: 'Tegelikult tehtud tööd: kuupäev, põld, töö, tegija, masin, haakeriist, pindala, töötunnid, kütus, materjalid (kogus, ühik, norm/ha, toimeaine, NPK) ja saak. Finantsõigusega ka hinnad, kulud ja kinnitamise staatus. Ilma aasta ja vahemikuta: jooksev aasta. unpricedLines > 0 tähendab, et totalCost on osaline. Ajavahemik filtreerib alguskuupäeva järgi. attachmentCount = kande külge lisatud manuste arv (sisu: list_attachments / get_attachment). articles[].articleAttachmentCount = materjali artikli dokumentide arv (sertifikaat, analüüs; sisu: list_attachments article=<nimi>).',
+    description: 'Tegelikult tehtud tööd: kuupäev, põld, töö, tegija, masin, haakeriist, pindala, töötunnid, kütus, materjalid (kogus, ühik, norm/ha, toimeaine, NPK) ja saak. Finantsõigusega ka hinnad, kulud ja kinnitamise staatus. Ilma aasta ja vahemikuta: jooksev aasta. unpricedLines > 0 tähendab, et totalCost on osaline. Ajavahemik filtreerib alguskuupäeva järgi. attachmentCount = kande külge lisatud manuste arv (sisu: list_attachments / get_attachment). articles[].articleAttachmentCount = materjali artikli dokumentide arv (sertifikaat, analüüs; sisu: list_attachments article=<nimi>). priaStatus = kande PRIA olek (ainult PRIA tegevusega tööliigil; READY saatmata, CHANGED muudetud pärast saatmist, SENT PRIA-s, ERROR PRIA lükkas tagasi, BLOCKED andmed puudu, PENDING_DELETE ootab kustutamist, EXCLUDED välja jäetud; põhjused: get_pria_overview).',
     input: { ...entryFilters, limit, includeChecks: z.boolean().optional().describe('true = lisa taimekaitsekannetele ka registri kontrolli teated (muidu ainult punaste ja kollaste arv)') },
     run: async (a, ctx) => {
       const cls = await loadClassifierIndex(); // PRIA koodid → nimed
@@ -570,6 +572,9 @@ export const workTools = [
       // Taimekaitse kontroll nähtavatele ridadele ühe partiina; viga ei tohi nimekirja ebaõnnestuda
       let ppp: Record<string, import('../../../types/ppp.ts').PppMessage[]> = {};
       try { ppp = (await checkPppForSeasons([...new Set(out.rows.map((r) => r.fieldWork.fieldSeasonId))])).entries; } catch (e) { console.error('Taimekaitse kontroll ebaõnnestus', e); }
+      // PRIA olek (nagu kandekaardil); viga ei tohi nimekirja ebaõnnestuda
+      let pria: Record<string, keyof typeof PRIA_STATUS_TEXT> = {};
+      try { pria = await entriesPriaStatus(out.rows.map((r) => r.id)); } catch (e) { console.error('PRIA olek ebaõnnestus', e); }
       const costLineOut = (l: { kind: string; label: string; quantity: number; unit: string; unitPrice: unknown }) => {
         const up = l.unitPrice === null || l.unitPrice === undefined ? null : Number(l.unitPrice);
         return {
@@ -589,6 +594,7 @@ export const workTools = [
             areaHa: round2(e.areaHa), telemetryAreaHa: round2(e.telemetryAreaHa),
             equipmentHours: round2(e.equipmentHours), laborHours: round2(e.laborHours), fuelLiters: round2(e.fuelLiters),
             harvestBunkers: round2(e.harvestBunkers), harvestLot: e.harvestLot?.name ?? null, warehouse: e.warehouse?.name ?? null, tripId: e.tripId,
+            ...(pria[e.id] ? { priaStatus: pria[e.id] } : {}),
             ...(ppp[e.id] ? { plantProtection: { ...pppCounts(ppp[e.id]), ...(a.includeChecks ? { messages: ppp[e.id] } : {}) } } : {}),
             method: e.method ? cls.label(e.method) : null, notes: e.notes, attachmentCount: e._count.attachments,
             articles: e.lines.filter((l) => l.kind === 'MATERIAL').map((l) => articleLineOut(l, ctx)),

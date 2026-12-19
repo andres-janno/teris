@@ -559,6 +559,28 @@ describe('koondvaated', () => {
   });
 });
 
+describe('päeva kokkuvõte ja PRIA', () => {
+  it('get_daily_summary: kõik plokid, ploki viga ei kaota teisi', async () => {
+    const r = await call(A.plainKey, 'get_daily_summary', {});
+    expect(r.isError).toBe(false);
+    expect(r.data.today).toMatch(/^\d{2}\.\d{2}\.\d{4}$/);
+    for (const k of ['warnings', 'weather', 'works', 'yesterday']) expect(r.data).toHaveProperty(k);
+    expect(Array.isArray(r.data.works.today ?? [])).toBe(true);
+  });
+  it('get_pria_overview: olekute arv ja read; vaikimisi ilma saadetuteta', async () => {
+    const r = await call(A.plainKey, 'get_pria_overview', { status: 'ALL' });
+    expect(r.isError).toBe(false);
+    expect(typeof r.data.counts).toBe('object');
+    expect(r.data.total).toBe(Object.values(r.data.counts as Record<string, number>).reduce((s, n) => s + n, 0));
+    const def = (await call(A.plainKey, 'get_pria_overview', {})).data;
+    expect(def.rows.every((x: { status: string }) => x.status !== 'SENT' && x.status !== 'EXCLUDED')).toBe(true);
+  });
+  it('list_work_entries töötab PRIA olekuga', async () => {
+    const r = await call(A.plainKey, 'list_work_entries', {});
+    expect(r.isError).toBe(false);
+  });
+});
+
 describe('tehnika', () => {
   it('list_vehicles: soetusmaksumus ainult finantsjuhile, asukoht ainult telemeetriaga', async () => {
     const plain = (await call(A.plainKey, 'list_vehicles')).data;
