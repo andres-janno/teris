@@ -114,7 +114,11 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
   };
 
   const closed = lot?.status === 'CLOSED';
-  const dryingTotal = (lot?.costs ?? []).reduce((s, c) => s + (c.total ?? 0), 0);
+  // Keskmine saagikus = põldude saak kokku / nende põldude koristatud pindala (kaalutud keskmine, ainult teadaoleva saagiga põllud)
+  const yieldFields = (lot?.fields ?? []).filter((f) => f.tonnes != null && f.areaHa > 0);
+  const yieldArea = yieldFields.reduce((s, f) => s + f.areaHa, 0);
+  const avgYield = yieldArea > 0 ? yieldFields.reduce((s, f) => s + (f.tonnes ?? 0), 0) / yieldArea : null;
+  const avgYieldFinal = yieldFields.every((f) => f.known);
   const dryingArticles = articles
     .filter((a) => a.isActive && (a.category.group !== 'SERVICE' || a.category.systemKind === 'DRYING_TIME'))
     .sort((a, b) => a.name.localeCompare(b.name, 'et'));
@@ -241,7 +245,7 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                 {closed
                   ? tile('Punkri kaal', lot.bunkerTonnes != null ? `${formatQty(lot.bunkerTonnes)} t` : '–')
                   : tile('Punkri kaal seni kaalutust', lot.averageBunkerTonnes != null ? `${formatQty(lot.averageBunkerTonnes)} t` : '–')}
-                {tile('Kuivatuskulu', fmtEur(dryingTotal))}
+                {tile(avgYieldFinal ? 'Keskmine saagikus' : 'Keskmine saagikus seni kaalutust', avgYield != null ? `${formatQty(avgYield)} t/ha` : '–')}
               </div>
 
               {!closed && lot.missingFields.length > 0 && (
