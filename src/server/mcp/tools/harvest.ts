@@ -6,6 +6,7 @@ import { pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, parseDate
 import { HarvestLotError, lotCropNames, lotGrain } from '../../harvestLots.ts';
 import { previewGrainMerge, applyGrainMerge } from '../../harvestGrainMerge.ts';
 import { lotOverview, setFieldWeighed } from '../../harvestYield.ts';
+import { lotAverageYield } from '../../../types/harvestLot.ts';
 import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost } from '../../harvestLotOps.ts';
 
 const ci = (s: string) => ({ contains: s, mode: 'insensitive' as const });
@@ -14,7 +15,7 @@ export const harvestTools = [
   defineTool({
     name: 'list_harvest_lots',
     title: 'Saagipartiid',
-    description: 'Saagipartiid: nimi, hooaeg, vili (grain) ja selle kultuurid (crops), toodanguartikkel, hoidla, staatus (OPEN/CLOSED), punkrite arv ja arvutatud punkri kaal (t), kaalutud tonnid kokku. Finantsõigusega ka kuivatuskulud kokku (€).',
+    description: 'Saagipartiid: nimi, hooaeg, vili (grain) ja selle kultuurid (crops), toodanguartikkel, hoidla, staatus (OPEN/CLOSED), punkrite arv ja arvutatud punkri kaal (t), kaalutud tonnid kokku. averageYieldTHa = partii keskmine saagikus t/ha (teadaoleva saagiga põldude saak kokku / nende koristatud pindala); averageYieldFinal = false tähendab, et osa põldude saak on alles prognoos seni kaalutud koormatest. Finantsõigusega ka kuivatuskulud kokku (€).',
     when: canSeeFinance, // nagu rakenduses: saagipartiid näeb ainult finantsjuht ja admin
     input: {
       year: z.number().int().min(1990).max(2100).optional().describe('Hooaja aasta'),
@@ -43,6 +44,8 @@ export const harvestTools = [
       });
       const out = limitRows(rows, a.limit);
       const crops = await prisma.crop.findMany({ select: { name: true, harvestGrain: true } });
+      const avg = new Map<string, ReturnType<typeof lotAverageYield>>();
+      for (const l of out.rows) avg.set(l.id, lotAverageYield((await tenantTransaction((tx) => lotOverview(tx, l.id))).fields));
       return {
         total: out.total,
         shown: out.shown,
@@ -65,6 +68,8 @@ export const harvestTools = [
             totalBunkers: round2(totalBunkers),
             weighingsCount: l.weighings.length,
             totalWeighedTonnes: round2(totalWeighedTonnes),
+            averageYieldTHa: round2(avg.get(l.id)?.tHa ?? null),
+            averageYieldFinal: avg.get(l.id)?.final ?? false,
             costsCount: l.costs.length,
             notes: l.notes,
             ...(finance ? { totalCost: round2(totalCost), unpricedCosts } : {})
@@ -76,7 +81,7 @@ export const harvestTools = [
   defineTool({
     name: 'get_harvest_lot',
     title: 'Saagipartii detailid',
-    description: 'Ühe saagipartii täisvaade: põllud (fields: punkrid, põllule märgitud kaal, saak, t/ha; known = false on alles prognoos seni kaalutud koormatest), koristuskanded, kaalumised (ladu, põllud, Kevili koorma andmed: saateleht, märg kaal, niiskus, kvaliteet), kuivatuskulud, koristuskandeta põllud (missingFields) ja põhjus, miks partiid veel sulgeda ei saa (closeError).',
+    description: 'Ühe saagipartii täisvaade: põllud (fields: punkrid, põllule märgitud kaal, saak, t/ha; known = false on alles prognoos seni kaalutud koormatest), koristuskanded, kaalumised (ladu, põllud, Kevili koorma andmed: saateleht, märg kaal, niiskus, kvaliteet), kuivatuskulud, partii keskmine saagikus (averageYieldTHa; averageYieldFinal = false → osa põldude saak alles prognoos), koristuskandeta põllud (missingFields) ja põhjus, miks partiid veel sulgeda ei saa (closeError).',
     when: canSeeFinance, // nagu rakenduses: saagipartiid näeb ainult finantsjuht ja admin
     input: { lot: z.string().min(1).describe('Saagipartii nimi') },
     run: async (a, ctx) => {
@@ -136,6 +141,7 @@ export const harvestTools = [
           weighed: f.weighed, known: f.known, bunkerTonnes: round2(f.bunkerTonnes), tonnes: round2(f.tonnes), yieldTHa: round2(f.yieldTHa),
           ...(f.deviates ? { warning: 'Punkri kaal erineb teistest põldudest üle 25% — kontrolli, kas kõik koormad on põlluga märgitud' } : {})
         })),
+        averageYieldTHa: round2(lotAverageYield(o.fields).tHa), averageYieldFinal: lotAverageYield(o.fields).final,
         missingFields: o.missingFields, lateHarvest: o.lateHarvest, closeError: l.status === 'OPEN' ? o.closeError : null,
         weighings: l.weighings.map((w) => ({
           id: w.id, date: fmtDate(w.date), tonnes: round2(w.tonnes), warehouse: w.warehouse?.name ?? l.warehouse.name, notes: w.notes,

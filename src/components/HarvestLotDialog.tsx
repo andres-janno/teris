@@ -9,7 +9,7 @@ import { FINANCE_STATUS_LABEL, type Article, type FinanceStatus } from '../types
 import type { Crop } from '../types/crop';
 import type { Warehouse } from '../types/stock';
 import type { HarvestLotDetail, HarvestLotWeighing } from '../types/harvestLot';
-import { HARVEST_LOT_STATUS_LABEL } from '../types/harvestLot';
+import { HARVEST_LOT_STATUS_LABEL, lotAverageYield } from '../types/harvestLot';
 import { WeighingFieldsInput, weighingFieldsError, type WeighingFieldValue } from './WeighingFieldsInput';
 import {
   Alert, Badge, Button, Checkbox, StatTile, cn, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
@@ -114,11 +114,7 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
   };
 
   const closed = lot?.status === 'CLOSED';
-  // Keskmine saagikus = põldude saak kokku / nende põldude koristatud pindala (kaalutud keskmine, ainult teadaoleva saagiga põllud)
-  const yieldFields = (lot?.fields ?? []).filter((f) => f.tonnes != null && f.areaHa > 0);
-  const yieldArea = yieldFields.reduce((s, f) => s + f.areaHa, 0);
-  const avgYield = yieldArea > 0 ? yieldFields.reduce((s, f) => s + (f.tonnes ?? 0), 0) / yieldArea : null;
-  const avgYieldFinal = yieldFields.every((f) => f.known);
+  const { tHa: avgYield, final: avgYieldFinal } = lotAverageYield(lot?.fields ?? []);
   const dryingArticles = articles
     .filter((a) => a.isActive && (a.category.group !== 'SERVICE' || a.category.systemKind === 'DRYING_TIME'))
     .sort((a, b) => a.name.localeCompare(b.name, 'et'));

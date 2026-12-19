@@ -106,3 +106,10 @@ export interface HarvestLotInput {
   warehouseId: string;
   notes?: string | null;
 }
+
+/** Partii keskmine saagikus: teadaoleva saagiga põldude saak kokku / nende koristatud pindala. final = kõigi nende põldude saak on selgunud (muidu seni kaalutu järgi). */
+export function lotAverageYield(fields: Pick<HarvestLotFieldRow, 'areaHa' | 'tonnes' | 'known'>[]): { tHa: number | null; final: boolean } {
+  const rows = fields.filter((f) => f.tonnes != null && f.areaHa > 0);
+  const area = rows.reduce((s, f) => s + f.areaHa, 0);
+  return { tHa: area > 0 ? rows.reduce((s, f) => s + (f.tonnes ?? 0), 0) / area : null, final: rows.every((f) => f.known) };
+}
