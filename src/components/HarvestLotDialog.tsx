@@ -1,6 +1,6 @@
 // src/components/HarvestLotDialog.tsx — saagipartii vaade: kanded, kaalumised, kuivatuskulud, sulgemine
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Pencil, Plus, Wheat, Trash2 } from 'lucide-react';
+import { AlertCircle, ArchiveRestore, Pencil, Plus, Wheat, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { formatQty } from '../services/units';
 import { formatDate, todayTallinn } from '../services/dateFormat';
@@ -66,6 +66,8 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
   const [cArticle, setCArticle] = useState('');
   const [cQty, setCQty] = useState<number | null>(null);
   const [cNotes, setCNotes] = useState('');
+  // Kevili koorem salvest (eelmise saagi vili): valitud kaalumine ja lähteladu
+  const [toStore, setToStore] = useState<{ id: string; fromId: string } | null>(null);
   // „Importimata põllud“ vorm (null = kinni)
   const [ext, setExt] = useState<{ bunkers: number | null; areaHa: number | null; notes: string } | null>(null);
 
@@ -118,6 +120,11 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
 
   const closed = lot?.status === 'CLOSED';
   const { tHa: avgYield, final: avgYieldFinal } = lotAverageYield(lot?.fields ?? [], lot?.external);
+  const saveToStore = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lot || !toStore) return;
+    void run(async () => { await api.moveHarvestLotWeighingToStore(lot.id, toStore.id, toStore.fromId); setToStore(null); });
+  };
   const openExternal = () => setExt({ bunkers: lot?.external?.bunkers ?? null, areaHa: lot?.external?.areaHa ?? null, notes: lot?.external?.notes ?? '' });
   const saveExternal = (e: React.FormEvent) => {
     e.preventDefault();
@@ -408,12 +415,32 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                               <>
                                 <Button type="button" variant="ghost" size="icon-sm" title={w.load ? 'Muuda põldu' : 'Muuda'} aria-label={w.load ? 'Muuda põldu' : 'Muuda kaalumist'} disabled={busy}
                                   onClick={() => startEdit(w)}><Pencil size={14} /></Button>
+                                {w.load && (
+                                  <Button type="button" variant="ghost" size="icon-sm" title="Viidi salvest (varasem saak, mitte selle partii saak)" aria-label="Viidi salvest" disabled={busy}
+                                    onClick={() => { setEditW(null); setEditFields(null); setToStore({ id: w.id, fromId: '' }); }}><ArchiveRestore size={14} /></Button>
+                                )}
                                 <Button type="button" variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta kaalumine" disabled={busy}
                                   onClick={() => void removeWeighing(w)}><Trash2 size={14} /></Button>
                               </>
                             )}
                           </TableCell>
                         </TableRow>
+                        {toStore?.id === w.id && !closed && (
+                          <TableRow>
+                            <TableCell colSpan={9}>
+                              <form className={cn(lotAddClass, 'grid-cols-[minmax(0,1fr)_auto]')} onSubmit={saveToStore}>
+                                <Field label="Koorem viidi salvest — vali ladu, kus vili seisis" htmlFor="hl-ts-wh" hint="Kaalumine eemaldatakse partiist (ei lähe saagi arvestusse) ja asemele tuleb laoülekanne sellest laost Kevili lattu.">
+                                  <Select id="hl-ts-wh" required placeholder="– vali –" value={toStore.fromId} onValueChange={(fromId) => setToStore({ ...toStore, fromId })}
+                                    options={activeWarehouses.filter((x) => x.id !== w.warehouseId).map((x) => ({ value: x.id, label: x.name }))} />
+                                </Field>
+                                <div className="flex gap-2">
+                                  <Button type="submit" size="sm" disabled={busy || !toStore.fromId}>Muuda laoülekandeks</Button>
+                                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setToStore(null)}>Tühista</Button>
+                                </div>
+                              </form>
+                            </TableCell>
+                          </TableRow>
+                        )}
                         {editW?.id === w.id && !closed && (
                           <TableRow>
                             <TableCell colSpan={9}>

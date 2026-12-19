@@ -1023,6 +1023,9 @@ export const api = {
   async setHarvestLotWeighingFields(id: string, wid: string, fields: Pick<HarvestLotWeighingField, 'fieldSeasonId' | 'bunkers'>[]): Promise<void> {
     await jsonOrThrow(await apiFetch(`/api/harvest-lots/${encodeURIComponent(id)}/weighings/${encodeURIComponent(wid)}/fields`, jsonInit('PUT', { fields })), 'Koorma põldude salvestamine ebaõnnestus');
   },
+  async moveHarvestLotWeighingToStore(id: string, weighingId: string, fromWarehouseId: string): Promise<void> {
+    await jsonOrThrow(await apiFetch(`/api/harvest-lots/${encodeURIComponent(id)}/weighings/${encodeURIComponent(weighingId)}/to-store`, jsonInit('POST', { fromWarehouseId })), 'Koorma muutmine ebaõnnestus');
+  },
   async setHarvestLotExternal(id: string, input: { bunkers: number | null; areaHa: number | null; notes: string | null }): Promise<void> {
     await jsonOrThrow(await apiFetch(`/api/harvest-lots/${encodeURIComponent(id)}/external`, jsonInit('PUT', input)), 'Importimata põldude salvestamine ebaõnnestus');
   },

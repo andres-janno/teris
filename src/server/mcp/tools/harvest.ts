@@ -5,6 +5,7 @@ import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
 import { pickOne, fieldLabel, fmtDate, fmtDateTime, round2, limitRows, parseDateInput, tallinnYear, ToolInputError } from '../format.ts';
 import { HarvestLotError, lotCropNames, lotGrain } from '../../harvestLots.ts';
 import { previewGrainMerge, applyGrainMerge } from '../../harvestGrainMerge.ts';
+import { moveLoadToStore } from '../../grainLoads.ts';
 import { lotOverview, setFieldWeighed } from '../../harvestYield.ts';
 import { lotAverageYield } from '../../../types/harvestLot.ts';
 import { saveLot, setLotExternal, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost } from '../../harvestLotOps.ts';
@@ -383,6 +384,24 @@ export const harvestWriteTools = [
         lot: lot.label,
         fields: o.fields.map((f) => ({ field: fieldLabel({ num: f.fieldNum, name: f.fieldName }), bunkers: round2(f.bunkers), taggedTonnes: round2(f.taggedTonnes), weighed: f.weighed, known: f.known, yieldTHa: round2(f.yieldTHa) }))
       };
+    }
+  }),
+  defineTool({
+    name: 'move_harvest_lot_weighing_to_store',
+    title: 'Kevili koorem salvest',
+    description: 'Märgib lahtise saagipartii Kevili koorma salvest viiduks: koorem oli varasema saagi vili (nt eelmise aasta vili salvest), mitte selle partii saak. Kaalumine eemaldatakse partiist (ei lähe punkri kaalu ega saagikuse arvestusse) ja asemele tuleb laoülekanne salvest (fromWarehouse) Kevili lattu. Ainult Kevili koormaga kaalumine. Kinnita enne kasutajaga (näita saatelehte, kuupäeva, tonne ja salve). Nõuab finantsõigust.',
+    readOnly: false,
+    when: canWriteLots,
+    input: {
+      ...lotInput,
+      weighingId: z.string().min(1).describe('Kaalumise id (get_harvest_lot → weighings[].id)'),
+      fromWarehouse: z.string().min(1).describe('Ladu/salv, kus vili enne seisis (list_warehouses)')
+    },
+    run: async (a) => {
+      const lot = await resolveLot(a.lot, a.year);
+      const fromId = await resolveWarehouse(a.fromWarehouse);
+      await lotWrite(() => tenantTransaction((tx) => moveLoadToStore(tx, lot.id, a.weighingId, fromId)));
+      return { moved: true, ...(await lotState(lot.id)) };
     }
   }),
   defineTool({

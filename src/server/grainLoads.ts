@@ -149,3 +149,37 @@ export async function importGrainLoads(tx: TxClient, warehouseId: string, rows: 
   }
   return { weighings: field.length, transfers: store.length, skipped: rows.length - fresh.length };
 }
+
+/**
+ * Kevili koorma kaalumine → salvest viidud koorem: koorem oli tegelikult varasema saagi vili (nt eelmise aasta salvest),
+ * mitte selle partii saak. Kaalumine kustutatakse ja asemele tuleb laoülekanne salvest Kevili lattu (saaki ei suurenda).
+ */
+export async function moveLoadToStore(tx: TxClient, lotId: string, weighingId: string, fromWarehouseId: string | null): Promise<void> {
+  const lot = await openLotForWeighing(tx, lotId);
+  const w = await tx.harvestLotWeighing.findFirst({
+    where: { id: weighingId, lotId },
+    select: { id: true, date: true, warehouseId: true, load: { select: { id: true, waybillNo: true, netTonnes: true } } }
+  });
+  if (!w) throw Object.assign(new HarvestLotError('Kaalumist ei leitud'), { http: 404 });
+  if (!w.load) throw new HarvestLotError('Salvest viiduks saab märkida ainult Kevili koorma');
+  const toId = w.warehouseId ?? lot.warehouseId;
+  const fromId = await assertStore(tx, fromWarehouseId, toId);
+  const article = await tx.article.findUniqueOrThrow({ where: { id: lot.articleId }, select: { name: true, unit: true } });
+  const quantity = convertQty(w.load.netTonnes, 't', article.unit);
+  if (quantity === null) throw new HarvestLotError(`artikli „${article.name}“ ühikut (${article.unit}) ei saa tonnidest arvutada`);
+  // Koorem kustuks koos kaalumisega (cascade): enne lahti siduda
+  await tx.grainLoad.update({ where: { id: w.load.id }, data: { weighingId: null } });
+  await tx.harvestLotWeighing.delete({ where: { id: w.id } });
+  try {
+    const documentId = await saveStockDocument(tx, null, {
+      kind: 'TRANSFER', date: w.date, warehouseId: fromId, toWarehouseId: toId, supplierId: null, documentNo: w.load.waybillNo,
+      writeOffReason: null, notes: null, lines: [{ articleId: lot.articleId, quantity, amount: null }]
+    });
+    await tx.grainLoad.update({ where: { id: w.load.id }, data: { stockDocumentId: documentId } });
+  } catch (err) {
+    if (err instanceof StockValidationError) throw new HarvestLotError(err.message);
+    throw err;
+  }
+  await recomputeWeighedFields(tx, lotId);
+  await recomputeArticleStock(tx, [lot.articleId]);
+}

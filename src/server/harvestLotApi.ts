@@ -8,7 +8,7 @@ import { sessionUserOf } from './authGate.ts';
 import { HarvestLotError, lotCropNames, lotGrain } from './harvestLots.ts';
 import { saveLot, setLotExternal, deleteLot, setLotStatus, addWeighing, setWeighingFields, updateWeighing, deleteWeighing, addCost, deleteCost, type WeighingFieldInput } from './harvestLotOps.ts';
 import { lotOverview, setFieldWeighed } from './harvestYield.ts';
-import { importGrainLoads, parseLoad, previewGrainLoads, MAX_LOADS } from './grainLoads.ts';
+import { importGrainLoads, moveLoadToStore, parseLoad, previewGrainLoads, MAX_LOADS } from './grainLoads.ts';
 
 const FINANCE_FORBIDDEN = 'Saagipartiid on nähtavad ainult finantsjuhile ja adminile';
 const canSeeFinance = (req: IncomingMessage) => {
@@ -263,6 +263,12 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
       const fieldSeasonId = Number(subId);
       if (!Number.isInteger(fieldSeasonId) || fieldSeasonId <= 0) return fail('Vigane põld');
       await tenantTransaction((tx) => setFieldWeighed(tx, id, fieldSeasonId, method === 'POST'));
+      json(res, { success: true });
+      return true;
+    }
+    if (id && sub === 'weighings' && subId && parts[3] === 'to-store' && method === 'POST') {
+      const b = await parseBody(req);
+      await tenantTransaction((tx) => moveLoadToStore(tx, id, subId, text(b?.fromWarehouseId, 64)));
       json(res, { success: true });
       return true;
     }
