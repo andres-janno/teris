@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  computeBunkerTonnes, entryHarvestTonnes, lotCostShares, defaultLotName, lotServicePrice, taggedTonnes, splitLot, harvestedArea, yieldTHa, bunkerWeightDeviates, allocateBunkerWriteOff
+  computeBunkerTonnes, entryHarvestTonnes, lotCostShares, defaultLotName, lotServicePrice, taggedTonnes, splitLot, harvestedArea, yieldTHa, bunkerWeightDeviates, allocateBunkerWriteOff, externalShare, EXTERNAL_KEY
 } from './harvestLotRules';
 
 const e = (key: string, bunkers: number | null, manual = false, tonnes = 0) => ({ key, bunkers, manual, tonnes });
@@ -152,5 +152,20 @@ describe('splitLot: ülejäänud põldudele kaalu ei jää', () => {
     const entries = [{ key: 'a', bunkers: 5, manual: false, tonnes: 0 }, { key: 'b', bunkers: 3, manual: false, tonnes: 0 }] as Parameters<typeof splitLot>[1];
     const r = splitLot([{ tonnes: 40, fields: [{ key: 'a', bunkers: null }] }], entries, new Set(['a']));
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('importimata põllud (externalShare)', () => {
+  it('punkrid lähevad punkri kaalu arvutusse ja kulude jaotusse', () => {
+    const entries = [e('a', 10), ...externalShare(10)];
+    const r = splitLot([{ tonnes: 100, fields: [] }], entries, new Set());
+    expect(r).toMatchObject({ ok: true, bunkerTonnes: 5 });
+    const shares = lotCostShares(5, entries);
+    expect(shares.get('a')).toBeCloseTo(0.5);
+    expect(shares.get(EXTERNAL_KEY)).toBeCloseTo(0.5);
+  });
+  it('tühi või 0 ei lisa midagi', () => {
+    expect(externalShare(null)).toEqual([]);
+    expect(externalShare(0)).toEqual([]);
   });
 });

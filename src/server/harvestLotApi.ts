@@ -6,7 +6,7 @@ import { prisma, tenantTransaction } from './db.ts';
 import { json, parseBody } from './http.ts';
 import { sessionUserOf } from './authGate.ts';
 import { HarvestLotError, lotCropNames, lotGrain } from './harvestLots.ts';
-import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, updateWeighing, deleteWeighing, addCost, deleteCost, type WeighingFieldInput } from './harvestLotOps.ts';
+import { saveLot, setLotExternal, deleteLot, setLotStatus, addWeighing, setWeighingFields, updateWeighing, deleteWeighing, addCost, deleteCost, type WeighingFieldInput } from './harvestLotOps.ts';
 import { lotOverview, setFieldWeighed } from './harvestYield.ts';
 import { importGrainLoads, parseLoad, previewGrainLoads, MAX_LOADS } from './grainLoads.ts';
 
@@ -263,6 +263,12 @@ export async function handleHarvestLots(req: IncomingMessage, res: ServerRespons
       const fieldSeasonId = Number(subId);
       if (!Number.isInteger(fieldSeasonId) || fieldSeasonId <= 0) return fail('Vigane põld');
       await tenantTransaction((tx) => setFieldWeighed(tx, id, fieldSeasonId, method === 'POST'));
+      json(res, { success: true });
+      return true;
+    }
+    if (id && sub === 'external' && !subId && method === 'PUT') {
+      const b = await parseBody(req);
+      await tenantTransaction((tx) => setLotExternal(tx, id, { bunkers: num(b?.bunkers), areaHa: num(b?.areaHa), notes: text(b?.notes, 500) }));
       json(res, { success: true });
       return true;
     }

@@ -7,7 +7,7 @@ import { HarvestLotError, lotCropNames, lotGrain } from '../../harvestLots.ts';
 import { previewGrainMerge, applyGrainMerge } from '../../harvestGrainMerge.ts';
 import { lotOverview, setFieldWeighed } from '../../harvestYield.ts';
 import { lotAverageYield } from '../../../types/harvestLot.ts';
-import { saveLot, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost } from '../../harvestLotOps.ts';
+import { saveLot, setLotExternal, deleteLot, setLotStatus, addWeighing, setWeighingFields, deleteWeighing, addCost, deleteCost } from '../../harvestLotOps.ts';
 
 const ci = (s: string) => ({ contains: s, mode: 'insensitive' as const });
 
@@ -45,7 +45,7 @@ export const harvestTools = [
       const out = limitRows(rows, a.limit);
       const crops = await prisma.crop.findMany({ select: { name: true, harvestGrain: true } });
       const avg = new Map<string, ReturnType<typeof lotAverageYield>>();
-      for (const l of out.rows) avg.set(l.id, lotAverageYield((await tenantTransaction((tx) => lotOverview(tx, l.id))).fields));
+      for (const l of out.rows) { const ov = await tenantTransaction((tx) => lotOverview(tx, l.id)); avg.set(l.id, lotAverageYield(ov.fields, ov.external)); }
       return {
         total: out.total,
         shown: out.shown,
@@ -81,7 +81,7 @@ export const harvestTools = [
   defineTool({
     name: 'get_harvest_lot',
     title: 'Saagipartii detailid',
-    description: 'Ühe saagipartii täisvaade: põllud (fields: punkrid, põllule märgitud kaal, saak, t/ha; known = false on alles prognoos seni kaalutud koormatest), koristuskanded, kaalumised (ladu, põllud, Kevili koorma andmed: saateleht, märg kaal, niiskus, kvaliteet), kuivatuskulud, partii keskmine saagikus (averageYieldTHa; averageYieldFinal = false → osa põldude saak alles prognoos), koristuskandeta põllud (missingFields) ja põhjus, miks partiid veel sulgeda ei saa (closeError).',
+    description: 'Ühe saagipartii täisvaade: põllud (fields: punkrid, põllule märgitud kaal, saak, t/ha; known = false on alles prognoos seni kaalutud koormatest), koristuskanded, kaalumised (ladu, põllud, Kevili koorma andmed: saateleht, märg kaal, niiskus, kvaliteet), kuivatuskulud, partii keskmine saagikus (averageYieldTHa; averageYieldFinal = false → osa põldude saak alles prognoos), importimata põllud (externalFields: punkrid ja pindala põldudelt, mida Terises veel pole; osalevad punkri kaalu arvutuses), koristuskandeta põllud (missingFields) ja põhjus, miks partiid veel sulgeda ei saa (closeError).',
     when: canSeeFinance, // nagu rakenduses: saagipartiid näeb ainult finantsjuht ja admin
     input: { lot: z.string().min(1).describe('Saagipartii nimi') },
     run: async (a, ctx) => {
@@ -141,7 +141,11 @@ export const harvestTools = [
           weighed: f.weighed, known: f.known, bunkerTonnes: round2(f.bunkerTonnes), tonnes: round2(f.tonnes), yieldTHa: round2(f.yieldTHa),
           ...(f.deviates ? { warning: 'Punkri kaal erineb teistest põldudest üle 25% — kontrolli, kas kõik koormad on põlluga märgitud' } : {})
         })),
-        averageYieldTHa: round2(lotAverageYield(o.fields).tHa), averageYieldFinal: lotAverageYield(o.fields).final,
+        averageYieldTHa: round2(lotAverageYield(o.fields, o.external).tHa), averageYieldFinal: lotAverageYield(o.fields, o.external).final,
+        externalFields: o.external ? {
+          bunkers: round2(o.external.bunkers), areaHa: round2(o.external.areaHa), notes: o.external.notes, known: o.external.known,
+          bunkerTonnes: round2(o.external.bunkerTonnes), tonnes: round2(o.external.tonnes), yieldTHa: round2(o.external.yieldTHa)
+        } : null,
         missingFields: o.missingFields, lateHarvest: o.lateHarvest, closeError: l.status === 'OPEN' ? o.closeError : null,
         weighings: l.weighings.map((w) => ({
           id: w.id, date: fmtDate(w.date), tonnes: round2(w.tonnes), warehouse: w.warehouse?.name ?? l.warehouse.name, notes: w.notes,
@@ -287,6 +291,30 @@ export const harvestWriteTools = [
         if (a.status === 'CLOSE') await setLotStatus(tx, lot.id, 'close');
       }, { timeout: 60000 }));
       return await lotState(lot.id);
+    }
+  }),
+  defineTool({
+    name: 'set_harvest_lot_external_fields',
+    title: 'Saagipartii importimata põllud',
+    description: 'Seab lahtisele saagipartiile rea „Importimata põllud“: punkrid ja koristatud pindala põldudelt, mida Terises veel pole (nt operaatori PRIA põldude või põllutööde fail on importimata), kuid mille vili on kaalumistes (Kevili koormad) sees. Need punkrid lähevad punkri kaalu ja kuivatuskulu jaotusse, nii et olemasolevad põllud saavad õige saagikuse; kaardile, pindaladesse ja PRIA-sse need ei lähe. bunkers = 0 või null eemaldab rea (tee seda, kui päris põllud ja koristuskanded on imporditud). Väärtused asendavad senised (mitte ei liida). Nõuab finantsõigust.',
+    readOnly: false,
+    when: canWriteLots,
+    input: {
+      ...lotInput,
+      bunkers: z.number().min(0).nullable().describe('Punkrite arv importimata põldudelt kokku; 0/null eemaldab'),
+      areaHa: z.number().positive().optional().describe('Importimata põldude koristatud pindala (ha); kohustuslik, kui bunkers > 0'),
+      notes: z.string().max(500).optional().describe('Märkus, nt operaator ja põllud')
+    },
+    run: async (a) => {
+      const lot = await resolveLot(a.lot, a.year);
+      await lotWrite(() => tenantTransaction((tx) => setLotExternal(tx, lot.id, { bunkers: a.bunkers, areaHa: a.areaHa ?? null, notes: a.notes?.trim() || null })));
+      const o = await tenantTransaction((tx) => lotOverview(tx, lot.id));
+      const avg = lotAverageYield(o.fields, o.external);
+      return {
+        ...(await lotState(lot.id)), externalFields: o.external, averageBunkerTonnes: round2(o.averageBunkerTonnes),
+        averageYieldTHa: round2(avg.tHa), averageYieldFinal: avg.final,
+        fields: o.fields.map((f) => ({ field: fieldLabel({ num: f.fieldNum, name: f.fieldName }), bunkers: round2(f.bunkers), tonnes: round2(f.tonnes), yieldTHa: round2(f.yieldTHa), known: f.known }))
+      };
     }
   }),
   defineTool({

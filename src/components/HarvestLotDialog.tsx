@@ -1,6 +1,6 @@
 // src/components/HarvestLotDialog.tsx — saagipartii vaade: kanded, kaalumised, kuivatuskulud, sulgemine
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Pencil, Wheat, Trash2 } from 'lucide-react';
+import { AlertCircle, Pencil, Plus, Wheat, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { formatQty } from '../services/units';
 import { formatDate, todayTallinn } from '../services/dateFormat';
@@ -24,6 +24,7 @@ const lotSectionClass = 'flex flex-col gap-2';
 const lotAddClass = 'grid items-end gap-2.5 rounded-md border border-dashed border-border px-3 py-2.5 max-[721px]:grid-cols-2';
 const lotAddWeighingClass = 'grid-cols-[140px_150px_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)_auto]';
 const lotAddCostClass = 'grid-cols-[150px_minmax(0,1.4fr)_110px_minmax(0,1fr)_auto]';
+const lotAddExternalClass = 'grid-cols-[130px_130px_minmax(0,1fr)_auto]';
 
 const fmtBunkers = (n: number) => n.toLocaleString('et-EE');
 const fmtEur = (n: number) => n.toLocaleString('et-EE', { style: 'currency', currency: 'EUR' });
@@ -65,6 +66,8 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
   const [cArticle, setCArticle] = useState('');
   const [cQty, setCQty] = useState<number | null>(null);
   const [cNotes, setCNotes] = useState('');
+  // „Importimata põllud“ vorm (null = kinni)
+  const [ext, setExt] = useState<{ bunkers: number | null; areaHa: number | null; notes: string } | null>(null);
 
   const load = useCallback(async (id: string) => {
     const l = await api.getHarvestLot(id);
@@ -114,7 +117,17 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
   };
 
   const closed = lot?.status === 'CLOSED';
-  const { tHa: avgYield, final: avgYieldFinal } = lotAverageYield(lot?.fields ?? []);
+  const { tHa: avgYield, final: avgYieldFinal } = lotAverageYield(lot?.fields ?? [], lot?.external);
+  const openExternal = () => setExt({ bunkers: lot?.external?.bunkers ?? null, areaHa: lot?.external?.areaHa ?? null, notes: lot?.external?.notes ?? '' });
+  const saveExternal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lot || !ext) return;
+    void run(async () => { await api.setHarvestLotExternal(lot.id, { bunkers: ext.bunkers, areaHa: ext.areaHa, notes: ext.notes.trim() || null }); setExt(null); });
+  };
+  const removeExternal = async () => {
+    if (!lot || !(await confirmDialog('Kas eemaldan importimata põllud? Nende punkrid ei lähe enam punkri kaalu arvutusse.'))) return;
+    void run(async () => { await api.setHarvestLotExternal(lot.id, { bunkers: null, areaHa: null, notes: null }); setExt(null); });
+  };
   const dryingArticles = articles
     .filter((a) => a.isActive && (a.category.group !== 'SERVICE' || a.category.systemKind === 'DRYING_TIME'))
     .sort((a, b) => a.name.localeCompare(b.name, 'et'));
@@ -278,8 +291,56 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
                         </TableRow>
                       );
                     })}
+                    {lot.external && (() => {
+                      const x = lot.external;
+                      const value = (n: number | null) => (n == null ? <span className={tableMutedClass}>–</span> : x.known ? formatQty(n) : <span className={tableMutedClass}>{formatQty(n)}</span>);
+                      return (
+                        <TableRow>
+                          <TableCell wrap>
+                            <span className="italic">Importimata põllud</span>
+                            {x.notes && <div className={cellSubClass}>{x.notes}</div>}
+                          </TableCell>
+                          <TableCell numeric>{x.areaHa != null ? formatQty(x.areaHa) : '–'}</TableCell>
+                          <TableCell numeric>{fmtBunkers(x.bunkers)}</TableCell>
+                          <TableCell numeric>–</TableCell>
+                          <TableCell numeric>{value(x.bunkerTonnes)}</TableCell>
+                          <TableCell numeric>{value(x.tonnes)}</TableCell>
+                          <TableCell numeric>{value(x.yieldTHa)}</TableCell>
+                          <TableCell>
+                            {!closed && (
+                              <>
+                                <Button type="button" variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda importimata põlde" disabled={busy} onClick={openExternal}><Pencil size={14} /></Button>
+                                <Button type="button" variant="danger-ghost" size="icon-sm" title="Eemalda" aria-label="Eemalda importimata põllud" disabled={busy} onClick={() => void removeExternal()}><Trash2 size={14} /></Button>
+                              </>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })()}
                   </TableBody>
                 </Table>
+                {!closed && ext && (
+                  <form className={cn(lotAddClass, lotAddExternalClass)} onSubmit={saveExternal}>
+                    <Field label="Punkreid" htmlFor="hl-x-b">
+                      <NumberInput id="hl-x-b" required decimals={2} value={ext.bunkers} onChange={(bunkers) => setExt({ ...ext, bunkers })} />
+                    </Field>
+                    <Field label="Pindala" htmlFor="hl-x-ha">
+                      <NumberInput id="hl-x-ha" required decimals={2} end="ha" value={ext.areaHa} onChange={(areaHa) => setExt({ ...ext, areaHa })} />
+                    </Field>
+                    <Field label="Märkus" htmlFor="hl-x-notes">
+                      <Input id="hl-x-notes" placeholder="nt operaatori nimi, põllud" value={ext.notes} onChange={(e) => setExt({ ...ext, notes: e.target.value })} />
+                    </Field>
+                    <div className="flex gap-2">
+                      <Button type="submit" size="sm" disabled={busy}>Salvesta</Button>
+                      <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setExt(null)}>Tühista</Button>
+                    </div>
+                  </form>
+                )}
+                {!closed && !ext && !lot.external && (
+                  <div>
+                    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={openExternal}><Plus size={14} /><span>Lisa importimata põllud</span></Button>
+                  </div>
+                )}
                 {!closed && (
                   <p className={cellSubClass}>
                     Hallid numbrid on arvutatud seni kaalutud koormatest ja muutuvad. Kui põllu kõik koormad on põlluga märgitud, pane linnuke „Põld kaalutud“: siis selgub selle põllu saagikus kohe.

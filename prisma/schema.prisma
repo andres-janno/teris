@@ -1422,6 +1422,9 @@ model HarvestLot {
   warehouseId     String // hoidla
   status          HarvestLotStatus @default(OPEN)
   bunkerTonnes    Float? // arvutatud punkri kaal; täitub sulgemisel
+  externalBunkers Float?           @map("external_bunkers") // „Importimata põllud“: punkrid põldudelt, mida Terises veel pole (lähevad punkri kaalu arvutusse)
+  externalAreaHa  Float?           @map("external_area_ha") // importimata põldude koristatud pindala
+  externalNotes   String?          @map("external_notes")
   closedAt        DateTime?
   notes           String?
   createdAt       DateTime         @default(now())

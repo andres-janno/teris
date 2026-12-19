@@ -23,7 +23,7 @@ import { convertQty } from '../services/units.ts';
 import { finishFieldWork, reopenFieldWork, npkKgHa } from './fieldWorkPlan.ts';
 import { harvestTypeDefaults } from './harvestDefaults.ts';
 import { soilPhosphorusDefault } from './soilPhosphorus.ts';
-import { lotCostShares } from '../services/harvestLotRules.ts';
+import { lotCostShares, externalShare, EXTERNAL_KEY } from '../services/harvestLotRules.ts';
 import { applyEntryHarvest, assertEntryLotOpen, lotBunkerArticleIds, HarvestLotError } from './harvestLots.ts';
 import { afterEntryHarvest, entryYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
 import { syncFieldWorkStatus } from './fieldWorkStatus.ts';
@@ -1526,7 +1526,7 @@ export async function computeFieldResults(year: number, opts: { includeUnconfirm
   const lots = await prisma.harvestLot.findMany({
     where: { season: { year } },
     select: {
-      name: true, bunkerTonnes: true,
+      name: true, bunkerTonnes: true, externalBunkers: true,
       costs: { select: { quantity: true, unitPrice: true } },
       entries: { select: { harvestBunkers: true, harvestTonnesManual: true, fieldWork: { select: { fieldSeasonId: true } }, lines: { where: { kind: 'HARVEST' }, select: { quantity: true } } } }
     }
@@ -1537,8 +1537,9 @@ export async function computeFieldResults(year: number, opts: { includeUnconfirm
     if (!(total > 0)) continue;
     const shares = lotCostShares(lot.bunkerTonnes, lot.entries.map((e) => ({
       key: String(e.fieldWork.fieldSeasonId), bunkers: e.harvestBunkers, manual: e.harvestTonnesManual, tonnes: e.lines[0]?.quantity ?? 0
-    })));
+    })).concat(externalShare(lot.externalBunkers)));
     for (const [key, share] of shares) {
+      if (key === EXTERNAL_KEY) continue; // importimata põldude osa ei lähe ühelegi Terise põllule
       const amount = Math.round(total * share * 100) / 100;
       const cur = drying.get(Number(key)) ?? { total: 0, lots: [] };
       cur.total = Math.round((cur.total + amount) * 100) / 100;

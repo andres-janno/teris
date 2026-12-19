@@ -51,6 +51,27 @@ export async function saveLot(tx: Tx, editId: string | null, input: LotInput): P
   })).id;
 }
 
+export interface LotExternalInput { bunkers: number | null; areaHa: number | null; notes: string | null }
+
+/**
+ * „Importimata põllud“ lahtises partiis: punkrid ja pindala põldudelt, mida Terises veel pole (nt operaatori PRIA fail puudub).
+ * Punkrid lähevad punkri kaalu arvutusse, et olemasolevad põllud saaksid õige saagikuse. bunkers tühi või 0 eemaldab rea.
+ */
+export async function setLotExternal(tx: Tx, lotId: string, input: LotExternalInput): Promise<void> {
+  await lockLots(tx);
+  const lot = await tx.harvestLot.findUnique({ where: { id: lotId }, select: { name: true, status: true } });
+  if (!lot) throw notFound();
+  if (lot.status === 'CLOSED') throw Object.assign(new HarvestLotError(closedLotError(lot.name)), { http: 409 });
+  const b = input.bunkers;
+  if (b !== null && !(b >= 0)) throw new HarvestLotError('Punkrite arv ei saa olla negatiivne');
+  if (!b) {
+    await tx.harvestLot.update({ where: { id: lotId }, data: { externalBunkers: null, externalAreaHa: null, externalNotes: null } });
+    return;
+  }
+  if (!(input.areaHa !== null && input.areaHa > 0)) throw new HarvestLotError('Sisesta importimata põldude pindala (ha)');
+  await tx.harvestLot.update({ where: { id: lotId }, data: { externalBunkers: b, externalAreaHa: input.areaHa, externalNotes: input.notes } });
+}
+
 /** Kustutab kandeta partii. */
 export async function deleteLot(tx: Tx, id: string): Promise<void> {
   await lockLots(tx);

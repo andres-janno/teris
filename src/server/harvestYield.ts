@@ -5,7 +5,7 @@ import { HarvestLotError, closedLotError, lockLots } from './harvestLotBase.ts';
 import { matchCrop } from './fieldWorkRules.ts';
 import { grainOf, sameGrain } from '../services/harvestGrain.ts';
 import {
-  bunkerWeightDeviates, entryHarvestTonnes, harvestedArea, splitLot, taggedTonnes, weighedFieldBunkerTonnes, yieldTHa,
+  bunkerWeightDeviates, entryHarvestTonnes, externalShare, harvestedArea, splitLot, taggedTonnes, weighedFieldBunkerTonnes, yieldTHa,
   type LotEntryShare, type LotWeighing
 } from '../services/harvestLotRules.ts';
 
@@ -14,7 +14,7 @@ const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 export const WEIGHED_REMOVED_NOTICE = 'Põllu märge „Põld kaalutud“ eemaldati, sest koristus muutus. Märgi uue koorma põld ja kinnita põld saagipartiis uuesti.';
 
 const LOT_SELECT = {
-  id: true, name: true, status: true, bunkerTonnes: true, cropId: true, grainName: true, crop: { select: { name: true } }, articleId: true, season: { select: { year: true } },
+  id: true, name: true, status: true, bunkerTonnes: true, externalBunkers: true, externalAreaHa: true, externalNotes: true, cropId: true, grainName: true, crop: { select: { name: true } }, articleId: true, season: { select: { year: true } },
   weighings: { select: { id: true, date: true, tonnes: true, fields: { select: { fieldSeasonId: true, bunkers: true } } } },
   weighedFields: { select: { fieldSeasonId: true } },
   entries: {
@@ -37,6 +37,8 @@ type LotEntry = Lot['entries'][number];
 const seasonOf = (e: LotEntry) => e.fieldWork.fieldSeason;
 const keyOf = (e: LotEntry) => String(seasonOf(e).id);
 const shareOf = (e: LotEntry): LotEntryShare => ({ key: keyOf(e), bunkers: e.harvestBunkers, manual: e.harvestTonnesManual, tonnes: e.lines[0]?.quantity ?? 0 });
+/** Jaotuse osad: kanded + „Importimata põllud“. */
+const sharesOf = (lot: Lot): LotEntryShare[] => [...lot.entries.map(shareOf), ...externalShare(lot.externalBunkers)];
 const weighingsOf = (lot: Lot): LotWeighing[] => lot.weighings.map((w) => ({ tonnes: w.tonnes, fields: w.fields.map((f) => ({ key: String(f.fieldSeasonId), bunkers: f.bunkers })) }));
 const weighedOf = (lot: Lot) => new Set(lot.weighedFields.map((f) => String(f.fieldSeasonId)));
 const fromBunkers = (e: LotEntry) => !e.harvestTonnesManual && (e.harvestBunkers ?? 0) > 0;
@@ -74,7 +76,7 @@ export async function refreshFieldYields(tx: TxClient, lotId: string, only?: num
 /** Partii kaalu jaotus kannetele sulgemisel; tagastab partii punkri kaalu. */
 export async function applyLotSplit(tx: TxClient, lotId: string): Promise<number> {
   const lot = await loadLot(tx, lotId);
-  const r = splitLot(weighingsOf(lot), lot.entries.map(shareOf), weighedOf(lot));
+  const r = splitLot(weighingsOf(lot), sharesOf(lot), weighedOf(lot));
   if (!r.ok) throw new HarvestLotError(r.error);
   for (const e of lot.entries) await writeEntryTonnes(tx, e, r.fieldBunkerTonnes.get(keyOf(e)) ?? r.bunkerTonnes);
   return r.bunkerTonnes;
@@ -213,7 +215,7 @@ export async function lotOverview(tx: TxClient, lotId: string) {
   const lot = await loadLot(tx, lotId);
   const weighed = weighedOf(lot);
   const tagged = taggedTonnes(weighingsOf(lot));
-  const split = splitLot(weighingsOf(lot), lot.entries.map(shareOf), weighed);
+  const split = splitLot(weighingsOf(lot), sharesOf(lot), weighed);
   const keys = [...new Set(lot.entries.map(keyOf))];
   const fields = keys.map((key) => {
     const entries = lot.entries.filter((e) => keyOf(e) === key);
@@ -254,5 +256,13 @@ export async function lotOverview(tx: TxClient, lotId: string) {
 
   const last = (dates: Date[]) => dates.reduce((m, d) => Math.max(m, d.getTime()), 0);
   const lateHarvest = lot.entries.length > 0 && last(lot.weighings.map((w) => w.date)) < last(lot.entries.map((e) => e.date));
-  return { fields, missingFields, lateHarvest, closeError: split.ok ? null : split.error, averageBunkerTonnes: split.ok ? split.bunkerTonnes : null };
+  // Importimata põllud: punkri kaal nagu kaalumata põldudel (suletud partiis partii punkri kaal)
+  const extBunkers = lot.externalBunkers ?? 0;
+  const extBunkerTonnes = lot.status === 'CLOSED' ? lot.bunkerTonnes : split.ok ? split.bunkerTonnes : null;
+  const extTonnes = extBunkers > 0 && extBunkerTonnes !== null ? round6(extBunkers * extBunkerTonnes) : null;
+  const external = extBunkers > 0 ? {
+    bunkers: extBunkers, areaHa: lot.externalAreaHa, notes: lot.externalNotes, known: lot.status === 'CLOSED',
+    bunkerTonnes: extBunkerTonnes, tonnes: extTonnes, yieldTHa: extTonnes !== null && lot.externalAreaHa ? yieldTHa(extTonnes, lot.externalAreaHa) : null
+  } : null;
+  return { fields, external, missingFields, lateHarvest, closeError: split.ok ? null : split.error, averageBunkerTonnes: split.ok ? split.bunkerTonnes : null };
 }

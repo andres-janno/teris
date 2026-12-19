@@ -56,6 +56,17 @@ export interface HarvestLotWeighingInput {
   fields: { fieldSeasonId: number; bunkers: number | null }[];
 }
 
+/** „Importimata põllud“: punkrid põldudelt, mida Terises veel pole; osalevad punkri kaalu arvutuses. */
+export interface HarvestLotExternal {
+  bunkers: number;
+  areaHa: number | null;
+  notes: string | null;
+  known: boolean; // partii suletud
+  bunkerTonnes: number | null;
+  tonnes: number | null;
+  yieldTHa: number | null;
+}
+
 /** Põld partiis. Lahtises partiis on märketa põllu kaal ja saagikus sulgemise eelvaade (known = false). */
 export interface HarvestLotFieldRow {
   fieldSeasonId: number;
@@ -91,6 +102,7 @@ export interface HarvestLotDetail extends HarvestLotSummary {
   entries: HarvestLotEntry[];
   weighings: HarvestLotWeighing[];
   fields: HarvestLotFieldRow[];
+  external: HarvestLotExternal | null; // „Importimata põllud“
   missingFields: string[]; // sama kultuuri põllud koristuskandeta
   lateHarvest: boolean; // pärast viimast koristust pole kaalutud
   closeError: string | null; // miks partiid veel sulgeda ei saa
@@ -107,9 +119,10 @@ export interface HarvestLotInput {
   notes?: string | null;
 }
 
-/** Partii keskmine saagikus: teadaoleva saagiga põldude saak kokku / nende koristatud pindala. final = kõigi nende põldude saak on selgunud (muidu seni kaalutu järgi). */
-export function lotAverageYield(fields: Pick<HarvestLotFieldRow, 'areaHa' | 'tonnes' | 'known'>[]): { tHa: number | null; final: boolean } {
-  const rows = fields.filter((f) => f.tonnes != null && f.areaHa > 0);
+/** Partii keskmine saagikus: teadaoleva saagiga põldude (ja importimata põldude) saak kokku / nende koristatud pindala. final = kõigi nende põldude saak on selgunud (muidu seni kaalutu järgi). */
+export function lotAverageYield(fields: Pick<HarvestLotFieldRow, 'areaHa' | 'tonnes' | 'known'>[], external?: HarvestLotExternal | null): { tHa: number | null; final: boolean } {
+  const ext = external?.areaHa ? [{ areaHa: external.areaHa, tonnes: external.tonnes, known: external.known }] : [];
+  const rows = [...fields, ...ext].filter((f) => f.tonnes != null && f.areaHa > 0);
   const area = rows.reduce((s, f) => s + f.areaHa, 0);
   return { tHa: area > 0 ? rows.reduce((s, f) => s + (f.tonnes ?? 0), 0) / area : null, final: rows.every((f) => f.known) };
 }

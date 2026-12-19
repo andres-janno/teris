@@ -12,6 +12,11 @@ export interface LotEntryShare {
 
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
+/** „Importimata põllud“: partii punkrid põldudelt, mida Terises veel pole. Osaleb punkri kaalu ja kulude jaotuses, kuid ei ole ühegi põllu oma. */
+export const EXTERNAL_KEY = 'external';
+export const externalShare = (bunkers: number | null | undefined): LotEntryShare[] =>
+  bunkers && bunkers > 0 ? [{ key: EXTERNAL_KEY, bunkers, manual: false, tonnes: 0 }] : [];
+
 /** Punkri kaal: (Σ kaalumised − Σ lukustatud kannete tonnid) / Σ lukustamata kannete punkrid. */
 export function computeBunkerTonnes(weighedTonnes: number, entries: LotEntryShare[]): { ok: true; bunkerTonnes: number } | { ok: false; error: string } {
   const lockedTonnes = entries.filter((x) => x.manual).reduce((s, x) => s + x.tonnes, 0);

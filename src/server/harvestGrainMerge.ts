@@ -75,6 +75,15 @@ export async function applyGrainMerge(tx: TxClient, cropId: string, newGrain: st
         else await tx.harvestLotField.update({ where: { id: f.id }, data: { lotId: t.id } });
       }
       for (const l of g.merged) { articles.add(l.articleId); if (l.bunkerArticleId) articles.add(l.bunkerArticleId); }
+      // Importimata põllud liidetakse sihtpartiisse
+      const ext = await tx.harvestLot.findMany({ where: { id: { in: [t.id, ...ids] }, externalBunkers: { gt: 0 } }, select: { externalBunkers: true, externalAreaHa: true, externalNotes: true } });
+      if (ext.length) {
+        await tx.harvestLot.update({ where: { id: t.id }, data: {
+          externalBunkers: ext.reduce((s, x) => s + (x.externalBunkers ?? 0), 0),
+          externalAreaHa: ext.reduce((s, x) => s + (x.externalAreaHa ?? 0), 0) || null,
+          externalNotes: ext.map((x) => x.externalNotes).filter(Boolean).join('; ') || null
+        } });
+      }
       await tx.harvestLot.deleteMany({ where: { id: { in: ids } } });
     }
     await tx.harvestLot.update({ where: { id: t.id }, data: { grainName: p.grain, name: g.newName } });
