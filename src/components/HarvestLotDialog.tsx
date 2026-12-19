@@ -208,8 +208,8 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
 
   const fieldOptions = (lot?.fields ?? []).map((f) => ({ fieldSeasonId: f.fieldSeasonId, label: `${f.fieldNum} ${f.fieldName}`.trim() }));
 
-  const tile = (label: string, value: React.ReactNode) => (
-    <StatTile label={label} value={value} />
+  const tile = (label: string, value: React.ReactNode, sub?: React.ReactNode) => (
+    <StatTile label={label} value={value} sub={sub} />
   );
 
   return (
@@ -249,7 +249,9 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
           {lot && (
             <>
               <div className={lotTilesClass}>
-                {tile('Punkreid', fmtBunkers(lot.bunkers))}
+                {lot.external
+                  ? tile('Punkreid', fmtBunkers(lot.bunkers + lot.external.bunkers), `sh ${fmtBunkers(lot.external.bunkers)} importimata põldudelt`)
+                  : tile('Punkreid', fmtBunkers(lot.bunkers))}
                 {tile('Kaalutud', `${formatQty(lot.weighedTonnes)} t`)}
                 {closed
                   ? tile('Punkri kaal', lot.bunkerTonnes != null ? `${formatQty(lot.bunkerTonnes)} t` : '–')
