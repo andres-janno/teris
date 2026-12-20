@@ -92,9 +92,10 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
           <TableRow>
             <TableHead actions pin="start"><span className="sr-only">Muuda</span></TableHead>
             <TableHead>Kuupäev</TableHead>
-            <TableHead>Dokument</TableHead>
-            <TableHead>Tarnija / põhjus</TableHead>
             <TableHead>Liik</TableHead>
+            <TableHead>Märkus</TableHead>
+            <TableHead>Dokument</TableHead>
+            <TableHead>Osapool</TableHead>
             <TableHead numeric>Ridu</TableHead>
             <TableHead numeric>Summa</TableHead>
             <TableHead>Ladu</TableHead>
@@ -102,16 +103,17 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
           </TableRow>
         </TableHeader>
         <TableBody>
-          {docs.length === 0 && <TableEmpty colSpan={9}>Laokandeid pole.</TableEmpty>}
+          {docs.length === 0 && <TableEmpty colSpan={10}>Laokandeid pole.</TableEmpty>}
           {docs.map((d) => (
             <TableRow key={d.id} onClick={() => setForm({ kind: d.kind, initial: d })}>
               <TableCell actions pin="start">
                 <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm({ kind: d.kind, initial: d }); }}><Pencil size={14} /></Button>
               </TableCell>
               <TableCell>{formatDate(d.date)}</TableCell>
+              <TableCell>{STOCK_DOC_KIND_LABEL[d.kind]}</TableCell>
+              <TableCell wrap>{d.notes ?? ''}</TableCell>
               <TableCell>{d.documentNo ?? ''}</TableCell>
               <TableCell wrap>{party(d)}</TableCell>
-              <TableCell>{STOCK_DOC_KIND_LABEL[d.kind]}</TableCell>
               <TableCell numeric>{d.lines.length}</TableCell>
               <TableCell numeric>
                 {d.hasShortage && <Badge tone="danger" className={cellBadgeLeadClass} title="Ülekandel on puudujääk: osa kogusest polnud lähtelaos hinnaga olemas, maksumus jääb tühjaks">puudujääk</Badge>}
