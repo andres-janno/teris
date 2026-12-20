@@ -166,6 +166,16 @@ async function harvestEntryRows(db: EntryYieldDb, fieldSeason: object) {
   });
 }
 
+/** Põllu hooaja koristatud tonnid koristuskannetest (saagipartii korral partii jaotatud tonnid). */
+export async function harvestedTonnesBySeason(db: EntryYieldDb, fieldSeason: object = {}): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  for (const r of await harvestEntryRows(db, fieldSeason)) {
+    const id = r.fieldWork.fieldSeasonId;
+    out.set(id, round6((out.get(id) ?? 0) + r.lines.reduce((t, l) => t + l.quantity, 0)));
+  }
+  return out;
+}
+
 // Lukus hooaja saagikust kannetest ei arvutata (jääb, nagu oli)
 const unlocked = (fieldSeason: object) => ({ AND: [fieldSeason, { NOT: { season: { isLocked: true } } }] });
 

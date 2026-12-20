@@ -84,6 +84,13 @@ interface FieldRow {
 
 const fmtHa = (v: number) => v.toLocaleString('et-EE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtYield = (v: number) => `${v.toLocaleString('et-EE', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} t/ha`;
+const fmtTonnes = (v: number) => v.toLocaleString('et-EE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Oodatav saak: planeeritud t/ha × põllu pindala
+const expectedTonnes = (r: FieldYearlyRecord): number | null =>
+  r.targetYieldTonsHa != null && r.areaHa ? r.targetYieldTonsHa * r.areaHa : null;
+// Saadud saak: koristuskannete tonnid; kandeid pole (nt vana käsitsi saagikus) → tegelik t/ha × pindala. Kaalumata → tühi.
+const harvestedTonnes = (r: FieldYearlyRecord): number | null =>
+  r.actualYieldTonsHa == null ? null : r.harvestedTonnes ?? (r.areaHa ? r.actualYieldTonsHa * r.areaHa : null);
 const fmtEur = (v: number) => `${Math.round(v).toLocaleString('et-EE')} €`;
 
 function buildRow(field: MasterField, rec: FieldYearlyRecord): FieldRow {
@@ -197,18 +204,21 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
       ownedHa: acc.ownedHa + r.ownedHa,
       rentedHa: acc.rentedHa + r.rentedHa,
       landTaxEur: acc.landTaxEur + r.landTaxEur,
-      rentFeeEur: acc.rentFeeEur + r.rentFeeEur
+      rentFeeEur: acc.rentFeeEur + r.rentFeeEur,
+      expectedT: acc.expectedT + (expectedTonnes(r.rec) ?? 0),
+      harvestedT: acc.harvestedT + (harvestedTonnes(r.rec) ?? 0)
     }),
-    { areaHa: 0, usableHa: 0, allUsable: true, ownedHa: 0, rentedHa: 0, landTaxEur: 0, rentFeeEur: 0 }
+    { areaHa: 0, usableHa: 0, allUsable: true, ownedHa: 0, rentedHa: 0, landTaxEur: 0, rentFeeEur: 0, expectedT: 0, harvestedT: 0 }
   ), [filteredRows]);
 
   const handleExportCsv = () => {
+    const round2csv = (v: number | null) => (v == null ? '' : Math.round(v * 100) / 100);
     const esc = (v: string | number | undefined | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const headers = ['Nr', 'Põld', 'PRIA massiiv', `Pindala ${selectedYear} (ha)`, 'Kultuur', 'Sort', 'Planeeritud saak (t/ha)', 'Tegelik saak (t/ha)', 'Omandisuhe',
+    const headers = ['Nr', 'Põld', 'PRIA massiiv', `Pindala ${selectedYear} (ha)`, 'Kultuur', 'Sort', 'Planeeritud (t/ha)', 'Saada (t)', 'Saadud (t)', 'Tegelik (t/ha)', 'Omandisuhe',
       'Oma maa (ha)', 'Rendimaa (ha)', 'Omanik / rendileandja', 'Katastriüksused', 'Maamaks (€/a)', 'Rent (€/a)', 'Operaator', ...RESTRICTION_CSV_HEADERS];
     const lines = filteredRows.map((r) => [
       esc(r.field.num), esc(r.field.name), esc(r.field.fieldCode), r.rec.areaHa ?? '',
-      esc(isCropUndetermined(r.rec.crop) ? '' : r.rec.crop), esc(r.rec.cropVariety), r.rec.targetYieldTonsHa ?? '', r.rec.actualYieldTonsHa ?? (r.rec.yieldFromLot ? esc('Selgub pärast kaalumist') : ''), esc(TENURE_LABEL[r.tenure]),
+      esc(isCropUndetermined(r.rec.crop) ? '' : r.rec.crop), esc(r.rec.cropVariety), r.rec.targetYieldTonsHa ?? '', round2csv(expectedTonnes(r.rec)), round2csv(harvestedTonnes(r.rec)), r.rec.actualYieldTonsHa ?? (r.rec.yieldFromLot ? esc('Selgub pärast kaalumist') : ''), esc(TENURE_LABEL[r.tenure]),
       Math.round(r.ownedHa * 100) / 100, Math.round(r.rentedHa * 100) / 100, esc(r.owners.join('; ')),
       esc(r.parcels.map((p) => p.cadastralCode).join('; ')), Math.round(r.landTaxEur), Math.round(r.rentFeeEur),
       esc(r.field.operatorName), ...restrictionCsvColumns(r.rec.restrictions)
@@ -345,8 +355,10 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                   <TableHead numeric title="Pindala miinus veekaitsevööndid ja keelualad">Kasutatav</TableHead>
                   <TableHead>Kultuur {selectedYear}</TableHead>
                   <TableHead>Sort</TableHead>
-                  <TableHead numeric title="Planeeritud saagiootus (t/ha)">Planeeritud saak</TableHead>
-                  <TableHead numeric title="Tegelik koristatud saak (t/ha)">Tegelik saak</TableHead>
+                  <TableHead numeric title="Planeeritud saagiootus (t/ha)">Planeeritud, t/ha</TableHead>
+                  <TableHead numeric title="Oodatav saak: planeeritud t/ha × pindala">Saada, t</TableHead>
+                  <TableHead numeric title="Koristatud tonnid koristuskannetest (kaalumata vili selgub pärast kaalumist)">Saadud, t</TableHead>
+                  <TableHead numeric title="Tegelik koristatud saagikus (t/ha)">Tegelik, t/ha</TableHead>
                   {weatherEnabled && <TableHead numeric title="Temperatuurisumma külvist koristuseni (kultuuri baastemperatuuriga)">GDD</TableHead>}
                   {weatherEnabled && <TableHead numeric title="Sademed külvist koristuseni">Sademed, mm</TableHead>}
                   <TableHead>Omandisuhe</TableHead>
@@ -359,7 +371,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
               </TableHeader>
               <TableBody>
                 {filteredRows.length === 0 && (
-                  <TableEmpty colSpan={weatherEnabled ? 13 : 11}>
+                  <TableEmpty colSpan={weatherEnabled ? 15 : 13}>
                     {rows.length === 0
                       ? `Hooajal ${selectedYear} pole põlde. Vali teine hooaeg või impordi põllud PRIA ZIP-failist.`
                       : 'Otsingule vastavaid põlde ei leitud. Proovi muuta otsingusõna või omandisuhte filtrit.'}
@@ -392,6 +404,8 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                       </TableCell>
                       <TableCell>{rec.cropVariety || <span className={tableMutedClass}>–</span>}</TableCell>
                       <TableCell numeric>{rec.targetYieldTonsHa != null ? fmtYield(rec.targetYieldTonsHa) : <span className={tableMutedClass}>–</span>}</TableCell>
+                      <TableCell numeric>{(() => { const t = expectedTonnes(rec); return t != null ? fmtTonnes(t) : <span className={tableMutedClass}>–</span>; })()}</TableCell>
+                      <TableCell numeric>{(() => { const t = harvestedTonnes(rec); return t != null ? fmtTonnes(t) : <span className={tableMutedClass}>–</span>; })()}</TableCell>
                       <TableCell numeric>{rec.actualYieldTonsHa != null ? fmtYield(rec.actualYieldTonsHa) : <span className={tableMutedClass}>{rec.yieldFromLot ? 'Selgub pärast kaalumist' : '–'}</span>}</TableCell>
                       {weatherEnabled && <TableCell numeric>{fmt0(weatherBySeason.get(rec.fieldSeasonId ?? -1)?.gdd)}</TableCell>}
                       {weatherEnabled && <TableCell numeric>{fmt0(weatherBySeason.get(rec.fieldSeasonId ?? -1)?.precipMm)}</TableCell>}
@@ -434,6 +448,8 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                     <TableCell />
                     <TableCell />
                     <TableCell />
+                    <TableCell numeric><strong className="tabular-nums">{fmtTonnes(totals.expectedT)}</strong></TableCell>
+                    <TableCell numeric><strong className="tabular-nums">{fmtTonnes(totals.harvestedT)}</strong></TableCell>
                     <TableCell />
                     {weatherEnabled && <TableCell />}
                     {weatherEnabled && <TableCell />}

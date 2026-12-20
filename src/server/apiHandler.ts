@@ -17,7 +17,7 @@ import { handleStock } from './stockApi.ts';
 import { handleSalesInvoices } from './salesInvoiceApi.ts';
 import { handleHarvestLots } from './harvestLotApi.ts';
 import { previewGrainMerge, applyGrainMerge } from './harvestGrainMerge.ts';
-import { entryYieldSeasonIds, lockedYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
+import { entryYieldSeasonIds, harvestedTonnesBySeason, lockedYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
 import { handleTrips } from './tripsApi.ts';
 import { handleWeather } from './weather/weatherApi.ts';
 import { handleRestrictions, seasonRestrictionsSummary, RESTRICTIONS_SELECT } from './restrictions/restrictionsApi.ts';
@@ -623,6 +623,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
 
       const lotYield = await lotYieldSeasonIds(prisma);
       const entryYield = await entryYieldSeasonIds(prisma);
+      const harvestedTonnes = await harvestedTonnesBySeason(prisma);
       const mapped = dbFields.map((f) => ({
         id: f.id,
         num: f.num,
@@ -664,6 +665,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
           })),
           targetYieldTonsHa: fs.targetYieldTonsHa,
           actualYieldTonsHa: fs.actualYieldTonsHa,
+          harvestedTonnes: harvestedTonnes.get(fs.id) ?? null,
           yieldFromLot: lotYield.has(fs.id),
           yieldFromEntries: entryYield.has(fs.id),
           workedAreaHa: fs.workedAreaHa,
