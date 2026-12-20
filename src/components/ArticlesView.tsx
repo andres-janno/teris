@@ -22,7 +22,7 @@ import { WarehousesPanel } from './WarehousesPanel';
 
 import { formatQty } from '../services/units';
 import { articlePriaMatch, ARTICLE_PRIA_STATE_LABEL, type ArticlePriaState } from '../services/articlePria';
-import { Badge, type BadgeTone, Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, PageHeader, Dialog, DialogBody, DialogContent, DialogHeader } from './ui';
+import { Badge, type BadgeTone, Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, PageHeader, Dialog, DialogBody, DialogContent, DialogHeader, CheckboxField } from './ui';
 import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellBadgeClass, overuseClass, stockQtyClass, cellSubClass } from './ui/variants';
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
 
@@ -82,6 +82,8 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
   const [merge, setMerge] = useState<Article | null>(null);
   const [selectedTab, setTab] = useState<'articles' | 'documents' | 'sales' | 'lots'>('articles');
   const [warehousesOpen, setWarehousesOpen] = useState(false);
+  // Vaikimisi peidetakse read, mille kõik arvveerud on null või „–“ (kasutaja soov 2026-12-20)
+  const [onlyWithNumbers, setOnlyWithNumbers] = useState(true);
   // Finantsõiguse kadumisel näita alati artikleid (muidu jääks vaade tühjaks)
   const tab = canManageFinance ? selectedTab : 'articles';
 
@@ -118,15 +120,23 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
     void reload();
   }, [reload]);
 
+  // Rida, kus vähemalt üks tabeli arvveerg (hind, laoseis, laoväärtus, plaanitud, kasutatud, kasutusi) pole null
+  const hasNumbers = (m: Article) =>
+    (!isGoods(m.category.group) && !!m.price) ||
+    (isGoods(m.category.group) && (!!m.stockQty || !!m.stockValue)) ||
+    hasQty(m) ||
+    (m.usageCount ?? 0) > 0;
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return articles
       .filter((m) => group === 'all' || m.category.group === group)
       .filter((m) => !categoryId || m.categoryId === categoryId)
       .filter((m) => !priaState || articlePriaMatch(m)?.state === priaState)
+      .filter((m) => !onlyWithNumbers || hasNumbers(m))
       .filter((m) => !q || m.name.toLowerCase().includes(q) || (m.manufacturer ?? '').toLowerCase().includes(q) || (m.composition ?? '').toLowerCase().includes(q) || (m.notes ?? '').toLowerCase().includes(q) || (m.priaKind ?? '').toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, 'et'));
-  }, [articles, group, categoryId, search, priaState]);
+  }, [articles, group, categoryId, search, priaState, onlyWithNumbers]);
 
   const totals = useMemo(() => ({
     stock: sumByUnit(filtered, (m) => (isGoods(m.category.group) ? m.stockQty ?? 0 : null)),
@@ -265,10 +275,6 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
 
             <div className={registerActionsBarClass}>
               <SearchInput className={searchFieldClass} value={search} onChange={setSearch} placeholder="Otsi materjali nime, tootjat või märkust..." aria-label="Otsi materjali nime, tootjat või märkust..." />
-              <FilterClear active={!!warehouseId} onClear={() => setWarehouseId('')}>
-                <FilterSelect ariaLabel="Ladu" value={warehouseId} onChange={setWarehouseId}
-                  options={[{ value: '', label: 'Kõik laod' }, ...warehouseFilterOptions(warehouses, true)]} />
-              </FilterClear>
               <ToggleGroup aria-label="Artikli grupp" value={group} onValueChange={(v) => { setGroup(v as typeof group); setCategoryId(''); }}>
                 <ToggleGroupItem value="all">Kõik ({articles.length})</ToggleGroupItem>
                 {ARTICLE_GROUPS.map((g) => {
@@ -280,6 +286,10 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                   );
                 })}
               </ToggleGroup>
+              <FilterClear active={!!warehouseId} onClear={() => setWarehouseId('')}>
+                <FilterSelect ariaLabel="Ladu" value={warehouseId} onChange={setWarehouseId}
+                  options={[{ value: '', label: 'Kõik laod' }, ...warehouseFilterOptions(warehouses, true)]} />
+              </FilterClear>
               <FilterClear active={!!categoryId} onClear={() => setCategoryId('')}>
                 <FilterSelect ariaLabel="Kategooria" value={categoryId} onChange={setCategoryId}
                   options={[{ value: '', label: 'Kõik kategooriad' }, ...categories.filter((c) => group === 'all' || c.group === group).map((c) => ({ value: c.id, label: c.name }))]} />
@@ -288,6 +298,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                 <FilterSelect ariaLabel="PRIA vaste" value={priaState} onChange={(v) => setPriaState(v as ArticlePriaState | '')}
                   options={[{ value: '', label: 'Kõik PRIA vasted' }, ...(Object.keys(ARTICLE_PRIA_STATE_LABEL) as ArticlePriaState[]).map((s) => ({ value: s, label: ARTICLE_PRIA_STATE_LABEL[s] }))]} />
               </FilterClear>
+              <CheckboxField checked={onlyWithNumbers} onCheckedChange={setOnlyWithNumbers} label="Ainult arvudega read" />
             </div>
 
             <Table scroll="fill" bordered className="[&>tfoot>tr>td]:border-t">
