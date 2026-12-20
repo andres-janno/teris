@@ -21,9 +21,10 @@ interface Props {
   warehouses: Warehouse[];
   articles: Article[];
   onChanged: () => void;
+  onOpenSalesInvoice: (invoiceId: string) => void;
 }
 
-export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onChanged }) => {
+export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onChanged, onOpenSalesInvoice }) => {
   const [docs, setDocs] = useState<StockDocument[]>([]);
   const [filter, setFilter] = useState<StockDocumentFilter>({});
   const [notesQuery, setNotesQuery] = useState('');
@@ -58,6 +59,9 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
   // märkuse otsing tehakse laaditud kannetel (iga klahvivajutus ei käi serveris)
   const q = notesQuery.trim().toLocaleLowerCase('et');
   const shown = q ? docs.filter((d) => (d.notes ?? '').toLocaleLowerCase('et').includes(q)) : docs;
+
+  // müügiarvest loodud kannet muudetakse ainult arve kaudu
+  const edit = (d: StockDocument) => (d.salesInvoiceId ? onOpenSalesInvoice(d.salesInvoiceId) : setForm({ kind: d.kind, initial: d }));
 
   const party = (d: StockDocument) =>
     d.kind === 'RECEIPT' ? d.supplierName ?? '' : d.kind === 'WRITE_OFF' && d.writeOffReason ? WRITE_OFF_REASON_LABEL[d.writeOffReason] : '';
@@ -111,13 +115,13 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
         <TableBody>
           {shown.length === 0 && <TableEmpty colSpan={10}>Laokandeid pole.</TableEmpty>}
           {shown.map((d) => (
-            <TableRow key={d.id} onClick={() => setForm({ kind: d.kind, initial: d })}>
+            <TableRow key={d.id} onClick={() => edit(d)}>
               <TableCell actions pin="start">
-                <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm({ kind: d.kind, initial: d }); }}><Pencil size={14} /></Button>
+                <Button variant="ghost" size="icon-sm" title={d.salesInvoiceId ? 'Muuda müügiarve kaudu' : 'Muuda'} aria-label="Muuda" onClick={(e) => { e.stopPropagation(); edit(d); }}><Pencil size={14} /></Button>
               </TableCell>
               <TableCell>{formatDate(d.date)}</TableCell>
               <TableCell>{STOCK_DOC_KIND_LABEL[d.kind]}</TableCell>
-              <TableCell>{d.documentNo ?? ''}</TableCell>
+              <TableCell>{d.documentNo ?? (d.salesInvoiceNo ? `Müügiarve ${d.salesInvoiceNo}` : '')}</TableCell>
               <TableCell wrap>{party(d)}</TableCell>
               <TableCell numeric>{d.lines.length}</TableCell>
               <TableCell numeric>
@@ -127,7 +131,7 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
               <TableCell wrap>{d.kind === 'TRANSFER' ? `${d.warehouseName} → ${d.toWarehouseName}` : d.warehouseName}</TableCell>
               <TableCell wrap>{d.notes ?? ''}</TableCell>
               <TableCell actions>
-                <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(d); }}><Trash2 size={14} /></Button>
+                {!d.salesInvoiceId && <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(d); }}><Trash2 size={14} /></Button>}
               </TableCell>
             </TableRow>
           ))}

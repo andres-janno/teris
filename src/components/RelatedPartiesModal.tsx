@@ -44,7 +44,7 @@ interface RelatedPartiesModalProps {
   canManageFinance?: boolean; // tunnihinda näeb ja muudab ainult finantsõigusega kasutaja
 }
 
-const ALL_ROLES: PartyRole[] = ['LANDOWNER', 'DRIVER', 'OPERATOR', 'SUPPLIER', 'OTHER'];
+const ALL_ROLES: PartyRole[] = ['LANDOWNER', 'DRIVER', 'OPERATOR', 'SUPPLIER', 'CUSTOMER', 'OTHER'];
 
 export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
   isOpen,
@@ -458,6 +458,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
                   { value: 'DRIVER', label: `👤 Töötajad (${parties.filter(p => p.roles.includes('DRIVER')).length})` },
                   { value: 'OPERATOR', label: `🧑‍🌾 Operaatorid (${parties.filter(p => p.roles.includes('OPERATOR')).length})` },
                   { value: 'SUPPLIER', label: `🚚 Tarnijad (${parties.filter(p => p.roles.includes('SUPPLIER')).length})` },
+                  { value: 'CUSTOMER', label: `🧾 Ostjad (${parties.filter(p => p.roles.includes('CUSTOMER')).length})` },
                   { value: 'OTHER', label: `🤝 Muud seotud isikud (${parties.filter(p => p.roles.includes('OTHER')).length})` }
                 ]}
               />

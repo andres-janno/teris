@@ -94,6 +94,7 @@
 @source '../components/InventoryDialog.tsx';
 @source '../components/StockDocumentDialog.tsx';
 @source '../components/StockDocumentsPanel.tsx';
+@source '../components/SalesInvoicesPanel.tsx';
 @source '../components/WarehousesPanel.tsx';
 @source '../components/HarvestLotDialog.tsx';
 @source '../components/HarvestLotsPanel.tsx';

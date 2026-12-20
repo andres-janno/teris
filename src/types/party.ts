@@ -8,6 +8,7 @@ export type PartyRole =
   | 'DRIVER'         // Töötaja (sh masinajuht)
   | 'OPERATOR'       // Põllu operaator / harija
   | 'SUPPLIER'       // Tarnija (laokannete arvele võtmine)
+  | 'CUSTOMER'       // Ostja (müügiarved)
   | 'OTHER';         // Muu seotud isik (täpsustus märkustes)
 
 export interface RelatedParty {
@@ -58,6 +59,12 @@ export const PARTY_ROLE_CONFIG: Record<PartyRole, { label: string; icon: string;
     icon: '🚚',
     color: '#2563eb',
     tone: 'info'
+  },
+  CUSTOMER: {
+    label: 'Ostja',
+    icon: '🧾',
+    color: '#0f766e',
+    tone: 'success'
   },
   OTHER: {
     label: 'Muu seotud isik',

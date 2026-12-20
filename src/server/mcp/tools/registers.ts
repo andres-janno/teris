@@ -59,7 +59,7 @@ export const registryTools = [
     title: 'Seotud isikud',
     description: 'Isikud ja partnerid: töötajad (DRIVER), maaomanikud (LANDOWNER), operaatorid (OPERATOR), tarnijad (SUPPLIER), muud (OTHER). Finantsõigusega ka pangakonto ja tunnihind.',
     input: {
-      role: z.enum(['LANDOWNER', 'DRIVER', 'OPERATOR', 'SUPPLIER', 'OTHER']).optional().describe('Roll'),
+      role: z.enum(['LANDOWNER', 'DRIVER', 'OPERATOR', 'SUPPLIER', 'CUSTOMER', 'OTHER']).optional().describe('Roll'),
       search: z.string().optional().describe('Nimi või kood (osaline)'),
       limit
     },

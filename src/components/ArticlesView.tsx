@@ -16,6 +16,7 @@ import { warehouseFilterOptions } from './WarehouseOptions';
 import { ArticleStockCard } from './ArticleStockCard';
 import type { Warehouse } from '../types/stock';
 import { StockDocumentsPanel } from './StockDocumentsPanel';
+import { SalesInvoicesPanel } from './SalesInvoicesPanel';
 import { HarvestLotsPanel } from './HarvestLotsPanel';
 import { WarehousesPanel } from './WarehousesPanel';
 
@@ -76,9 +77,10 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
 
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [warehouseId, setWarehouseId] = useState<string>(initialWarehouseId ?? '');
+  const [openInvoiceId, setOpenInvoiceId] = useState<string | null>(null); // laokandelt avatav müügiarve
   const [stockCard, setStockCard] = useState<Article | null>(null);
   const [merge, setMerge] = useState<Article | null>(null);
-  const [selectedTab, setTab] = useState<'articles' | 'documents' | 'lots' | 'warehouses'>('articles');
+  const [selectedTab, setTab] = useState<'articles' | 'documents' | 'sales' | 'lots' | 'warehouses'>('articles');
   // Finantsõiguse kadumisel näita alati artikleid (muidu jääks vaade tühjaks)
   const tab = canManageFinance ? selectedTab : 'articles';
 
@@ -190,13 +192,15 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                   <TabsList>
                     <TabsTrigger value="articles">Artiklid</TabsTrigger>
                     <TabsTrigger value="documents">Laokanded</TabsTrigger>
+                    <TabsTrigger value="sales">Müügiarved</TabsTrigger>
                     <TabsTrigger value="lots">Saagipartiid</TabsTrigger>
                     <TabsTrigger value="warehouses">Laod</TabsTrigger>
                   </TabsList>
                 </Tabs>
               </div>
             )}
-            {tab === 'documents' && canManageFinance && <StockDocumentsPanel warehouses={warehouses} articles={articles} onChanged={() => void reload()} />}
+            {tab === 'documents' && canManageFinance && <StockDocumentsPanel warehouses={warehouses} articles={articles} onChanged={() => void reload()} onOpenSalesInvoice={(id) => { setOpenInvoiceId(id); setTab('sales'); }} />}
+            {tab === 'sales' && canManageFinance && <SalesInvoicesPanel articles={articles} warehouses={warehouses} openInvoiceId={openInvoiceId} onOpenInvoiceConsumed={() => setOpenInvoiceId(null)} onChanged={() => void reload()} />}
             {tab === 'lots' && canManageFinance && <HarvestLotsPanel warehouses={warehouses} articles={articles} onChanged={() => void reload()} />}
             {tab === 'warehouses' && canManageFinance && <WarehousesPanel warehouses={warehouses} onChanged={() => { reloadWarehouses(); void reload(); }} />}
             {tab === 'articles' && (<>
