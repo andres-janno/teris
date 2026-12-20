@@ -214,7 +214,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
   const handleExportCsv = () => {
     const round2csv = (v: number | null) => (v == null ? '' : Math.round(v * 100) / 100);
     const esc = (v: string | number | undefined | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const headers = ['Nr', 'Põld', 'PRIA massiiv', `Pindala ${selectedYear} (ha)`, 'Kultuur', 'Sort', 'Planeeritud (t/ha)', 'Saada (t)', 'Saadud (t)', 'Tegelik (t/ha)', 'Omandisuhe',
+    const headers = ['Nr', 'Põld', 'PRIA massiiv', `Pindala ${selectedYear} (ha)`, 'Kultuur', 'Sort', 'Planeeritud (t/ha)', 'Saak (t)', 'Saadud (t)', 'Tegelik (t/ha)', 'Omandisuhe',
       'Oma maa (ha)', 'Rendimaa (ha)', 'Omanik / rendileandja', 'Katastriüksused', 'Maamaks (€/a)', 'Rent (€/a)', 'Operaator', ...RESTRICTION_CSV_HEADERS];
     const lines = filteredRows.map((r) => [
       esc(r.field.num), esc(r.field.name), esc(r.field.fieldCode), r.rec.areaHa ?? '',
@@ -356,7 +356,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                   <TableHead>Kultuur {selectedYear}</TableHead>
                   <TableHead>Sort</TableHead>
                   <TableHead numeric title="Planeeritud saagiootus (t/ha)">Planeeritud, t/ha</TableHead>
-                  <TableHead numeric title="Oodatav saak: planeeritud t/ha × pindala">Saada, t</TableHead>
+                  <TableHead numeric title="Oodatav saak: planeeritud t/ha × pindala">Saak, t</TableHead>
                   <TableHead numeric title="Koristatud tonnid koristuskannetest (kaalumata vili selgub pärast kaalumist)">Saadud, t</TableHead>
                   <TableHead numeric title="Tegelik koristatud saagikus (t/ha)">Tegelik, t/ha</TableHead>
                   {weatherEnabled && <TableHead numeric title="Temperatuurisumma külvist koristuseni (kultuuri baastemperatuuriga)">GDD</TableHead>}
