@@ -1,6 +1,6 @@
 // src/components/ArticlesView.tsx — laoarvestus täislehena: artiklid, laokanded, laod
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Package, Plus, Download, Pencil, Trash2, Calendar, Lock, GitMerge, Tags, Link2 } from 'lucide-react';
+import { Package, Plus, Download, Pencil, Trash2, Calendar, Lock, GitMerge, Tags, Link2, Warehouse as WarehouseIcon } from 'lucide-react';
 import { api } from '../services/api';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { ArticleFormDialog } from './ArticleFormDialog';
@@ -22,7 +22,7 @@ import { WarehousesPanel } from './WarehousesPanel';
 
 import { formatQty } from '../services/units';
 import { articlePriaMatch, ARTICLE_PRIA_STATE_LABEL, type ArticlePriaState } from '../services/articlePria';
-import { Badge, type BadgeTone, Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, PageHeader } from './ui';
+import { Badge, type BadgeTone, Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, PageHeader, Dialog, DialogBody, DialogContent, DialogHeader } from './ui';
 import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellBadgeClass, overuseClass, stockQtyClass, cellSubClass } from './ui/variants';
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
 
@@ -80,7 +80,8 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
   const [openInvoiceId, setOpenInvoiceId] = useState<string | null>(null); // laokandelt avatav müügiarve
   const [stockCard, setStockCard] = useState<Article | null>(null);
   const [merge, setMerge] = useState<Article | null>(null);
-  const [selectedTab, setTab] = useState<'articles' | 'documents' | 'sales' | 'lots' | 'warehouses'>('articles');
+  const [selectedTab, setTab] = useState<'articles' | 'documents' | 'sales' | 'lots'>('articles');
+  const [warehousesOpen, setWarehousesOpen] = useState(false);
   // Finantsõiguse kadumisel näita alati artikleid (muidu jääks vaade tühjaks)
   const tab = canManageFinance ? selectedTab : 'articles';
 
@@ -187,22 +188,34 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
         <div className={boardBodyClass}>
           <div className={boardContentClass}>
             {canManageFinance && (
-              <div className="mb-3">
+              <div className="mb-3 flex items-end justify-between gap-3">
                 <Tabs activationMode="manual" value={tab} onValueChange={(next) => setTab(next as typeof selectedTab)}>
                   <TabsList>
                     <TabsTrigger value="articles">Artiklid</TabsTrigger>
                     <TabsTrigger value="documents">Laokanded</TabsTrigger>
-                    <TabsTrigger value="sales">Müügiarved</TabsTrigger>
                     <TabsTrigger value="lots">Saagipartiid</TabsTrigger>
-                    <TabsTrigger value="warehouses">Laod</TabsTrigger>
+                    <TabsTrigger value="sales">Müügiarved</TabsTrigger>
                   </TabsList>
                 </Tabs>
+                <Button type="button" size="sm" onClick={() => setWarehousesOpen(true)} title="Ava ladude register">
+                  <WarehouseIcon size={14} />
+                  <span>Laod</span>
+                </Button>
               </div>
             )}
             {tab === 'documents' && canManageFinance && <StockDocumentsPanel warehouses={warehouses} articles={articles} onChanged={() => void reload()} onOpenSalesInvoice={(id) => { setOpenInvoiceId(id); setTab('sales'); }} />}
             {tab === 'sales' && canManageFinance && <SalesInvoicesPanel articles={articles} warehouses={warehouses} openInvoiceId={openInvoiceId} onOpenInvoiceConsumed={() => setOpenInvoiceId(null)} onChanged={() => void reload()} />}
             {tab === 'lots' && canManageFinance && <HarvestLotsPanel warehouses={warehouses} articles={articles} onChanged={() => void reload()} />}
-            {tab === 'warehouses' && canManageFinance && <WarehousesPanel warehouses={warehouses} onChanged={() => { reloadWarehouses(); void reload(); }} />}
+            {warehousesOpen && canManageFinance && (
+              <Dialog open onOpenChange={(open) => { if (!open) setWarehousesOpen(false); }}>
+                <DialogContent size="xl">
+                  <DialogHeader icon={<WarehouseIcon size={20} />} title="Laod" description="Laod ja põllu laod koos asukohaga" />
+                  <DialogBody className="min-h-105 gap-3">
+                    <WarehousesPanel warehouses={warehouses} onChanged={() => { reloadWarehouses(); void reload(); }} />
+                  </DialogBody>
+                </DialogContent>
+              </Dialog>
+            )}
             {tab === 'articles' && (<>
             <div className={registerHeaderControlsClass}>
               <div className={yearSelectorGroupClass}>
