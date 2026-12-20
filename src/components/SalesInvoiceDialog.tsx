@@ -137,6 +137,8 @@ const SalesInvoiceForm: React.FC<Omit<Props, 'initial'> & { invoice: SalesInvoic
   const setRow = (i: number, patch: Partial<Row>) => setRows((prev) => prev.map((r, j) => {
     if (j !== i) return r;
     const next = { ...r, ...patch };
+    // Salvestatud omahind ja kate kehtivad vana rea kohta: muutes kogust, summat, artiklit või ladu peidetakse need kuni salvestamiseni
+    if ('quantity' in patch || 'amount' in patch || 'articleId' in patch || 'warehouseId' in patch) next.saved = false;
     if (('quantity' in patch || 'unitPrice' in patch) && !('amount' in patch) && (!next.amountManual || next.amount == null) && next.quantity != null && next.unitPrice != null) {
       next.amount = round2(next.quantity * next.unitPrice);
       next.amountManual = false;

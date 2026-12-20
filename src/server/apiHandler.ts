@@ -1671,6 +1671,9 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
     if (pathname.startsWith('/api/parties/') && method === 'DELETE') {
       const id = pathname.replace('/api/parties/', '');
       if (denyDelete(req, res, await prisma.relatedParty.findUnique({ where: { id }, select: { createdBy: true } }))) return;
+      if (await prisma.salesInvoice.count({ where: { buyerId: id } })) {
+        return json(res, { error: 'Osapoolel on müügiarveid — kustuta enne arved' }, 409);
+      }
       await prisma.relatedParty.delete({ where: { id } });
       return json(res, { success: true, id });
     }

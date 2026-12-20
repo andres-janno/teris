@@ -46,9 +46,10 @@ interface Props {
   canSeeMoney: boolean;
   onClose: () => void;
   onChanged?: () => void;
+  onOpenSalesInvoice?: (invoiceId: string) => void; // müügiarvest loodud laokanne avatakse arve kaudu
 }
 
-export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initialWh, warehouses, articles, canSeeMoney, onClose, onChanged }) => {
+export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initialWh, warehouses, articles, canSeeMoney, onClose, onChanged, onOpenSalesInvoice }) => {
   const [warehouseId, setWarehouseId] = useState(initialWh);
   const [data, setData] = useState<ArticleMovements | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +82,10 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
 
   const openDocument = async (id: string) => {
     try {
-      setEditingDoc(await api.getStockDocument(id));
+      const doc = await api.getStockDocument(id);
+      // Müügiarvest loodud kannet saab muuta ainult arve kaudu
+      if (doc.salesInvoiceId && onOpenSalesInvoice) onOpenSalesInvoice(doc.salesInvoiceId);
+      else setEditingDoc(doc);
     } catch (err) {
       alertDialog(err instanceof Error ? err.message : 'Laokande laadimine ebaõnnestus');
     }

@@ -86,13 +86,15 @@ export const SalesInvoicesPanel: React.FC<Props> = ({ openInvoiceId, onOpenInvoi
       i.invoiceNo, formatDate(i.date), i.dueDate ? formatDate(i.dueDate) : '', i.buyerName, i.articleNames.join(', '),
       i.quantities.map((q) => `${formatQty(q.qty)} ${q.unit}`).join('; '), i.totalNet, i.contractNo ?? '', i.factoringContractNo ?? '', i.notes ?? ''
     ].map(csvCell).join(','));
-    const csvContent = 'data:text/csv;charset=utf-8,﻿' + [headers.map(csvCell).join(','), ...rows].join('\n');
+    const blob = new Blob(['﻿' + [headers.map(csvCell).join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodeURI(csvContent));
-    link.setAttribute('download', 'teris_muugiarved.csv');
+    link.href = url;
+    link.download = 'teris_muugiarved.csv';
     document.body.appendChild(link);
     link.click();
     link.remove();
+    URL.revokeObjectURL(url);
   };
 
   return (

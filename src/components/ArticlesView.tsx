@@ -396,6 +396,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
           canSeeMoney={canManageFinance}
           onClose={() => setStockCard(null)}
           onChanged={() => void reload()}
+          onOpenSalesInvoice={(id) => { setStockCard(null); setOpenInvoiceId(id); setTab('sales'); }}
         />
       )}
 
