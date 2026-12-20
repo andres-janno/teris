@@ -261,7 +261,9 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
           // Tarnija ja dokumendi nr on ostuinfo — ainult finantsõigusega
           const moneyPart = stockCardFinanceFields(finance, { cost, documentNo: l.document.documentNo, supplierName: l.document.supplier?.name ?? null });
           rows.push({ ...base, ...moneyPart, source: 'DOCUMENT', documentId: l.documentId, documentKind: l.document.kind,
-            writeOffReason: l.document.writeOffReason, shortageQty: l.shortageQty });
+            writeOffReason: l.document.writeOffReason, shortageQty: l.shortageQty,
+            // Ülekanne: lähtelaos füüsiliselt puudunud kogus; ülejäänud shortageQty on olemas, kuid hindamata
+            ...(m.kind === 'TRANSFER' ? { missingQty: o?.missingQty ?? 0 } : {}) });
         } else if (type === 'weigh' || type === 'lotcost') {
           const l = type === 'weigh' ? weighById.get(lineId)! : lotCostById.get(lineId)!;
           rows.push({ ...base, ...stockCardFinanceFields(finance, { cost }), source: 'HARVEST_LOT', lotId: l.lot.id, lotName: l.lot.name, lotMovement: type === 'weigh' ? 'WEIGHING' : 'COST' });

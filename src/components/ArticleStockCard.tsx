@@ -160,7 +160,12 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
                   <TableCell wrap>
                     {m.awaitsWeighing && <Badge tone="warning" className={cellBadgeLeadClass} title="Sama vili on kaalutud tonnidena juba laos või alles kaalumata: ära liida punkreid tonnidele">ootab kaalumist</Badge>}
                     {describe(m)}
-                    {!!m.shortageQty && <span className={overuseClass}> · puudu {fmtQty(m.shortageQty)}</span>}
+                    {!!m.missingQty && <span className={overuseClass} title="Lähtelaos polnud ülekande kuupäeval nii palju kaupa"> · puudu {fmtQty(m.missingQty)}</span>}
+                    {!!m.shortageQty && m.shortageQty > (m.missingQty ?? 0) && (
+                      <span className={tableMutedClass} title="Kaup oli lähtelaos olemas, kuid ilma hinnata (nt inventuuriga leitud või kaalutud saak): ülekande maksumus jääb tühjaks">
+                        {' · '}hindamata {fmtQty(m.shortageQty - (m.missingQty ?? 0))}
+                      </span>
+                    )}
                   </TableCell>
                   {!warehouseId && <TableCell wrap>{m.kind === 'TRANSFER' ? `${m.warehouseName} → ${m.toWarehouseName}` : m.warehouseName}</TableCell>}
                   <TableCell numeric>{m.areaHa != null ? fmtQty(m.areaHa) : ''}</TableCell>

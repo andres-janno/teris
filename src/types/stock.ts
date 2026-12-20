@@ -98,7 +98,8 @@ export interface StockMovement {
   documentNo?: string | null;
   supplierName?: string | null;
   writeOffReason?: WriteOffReason | null;
-  shortageQty?: number | null;
+  shortageQty?: number | null; // ülekanne: hinnata kogus (puudunud + hindamata partii)
+  missingQty?: number; // ülekanne: lähtelaos füüsiliselt puudunud kogus
   countedQty?: number; // inventuur: tegelik seis
   entryId?: string;
   fieldName?: string;

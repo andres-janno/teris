@@ -125,7 +125,7 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
               <TableCell wrap>{party(d)}</TableCell>
               <TableCell numeric>{d.lines.length}</TableCell>
               <TableCell numeric>
-                {d.hasShortage && <Badge tone="danger" className={cellBadgeLeadClass} title="Ülekandel on puudujääk: osa kogusest polnud lähtelaos hinnaga olemas, maksumus jääb tühjaks">puudujääk</Badge>}
+                {d.hasShortage && <Badge tone="warning" className={cellBadgeLeadClass} title="Osa ülekantud kogusest polnud lähtelaos hinnaga: maksumus jääb tühjaks">hindamata</Badge>}
                 {fmtEur(d.total)}{d.hasUnpriced && <span className={tableMutedClass} title="Osa ridu on hindamata"> *</span>}
               </TableCell>
               <TableCell wrap>{d.kind === 'TRANSFER' ? `${d.warehouseName} → ${d.toWarehouseName}` : d.warehouseName}</TableCell>
