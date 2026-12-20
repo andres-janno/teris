@@ -53,6 +53,8 @@ export interface StockDocument {
   documentNo: string | null;
   writeOffReason: WriteOffReason | null;
   notes: string | null;
+  salesInvoiceId: string | null; // kanne on loodud müügiarvest — muudetav ainult arve kaudu
+  salesInvoiceNo: string | null;
   total: number;
   hasUnpriced: boolean;
   hasShortage: boolean; // ülekanne, millel mõni rida võttis rohkem kui lähtelaos hinnaga oli

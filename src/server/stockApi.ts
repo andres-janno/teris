@@ -28,6 +28,7 @@ const DOC_INCLUDE = {
   warehouse: { select: { name: true } },
   toWarehouse: { select: { name: true } },
   supplier: { select: { name: true } },
+  salesInvoice: { select: { id: true, invoiceNo: true } },
   lines: { orderBy: { sortOrder: 'asc' as const }, include: { article: { select: { name: true, unit: true } } } }
 };
 
@@ -47,6 +48,7 @@ function documentDto(d: any) {
     toWarehouseId: d.toWarehouseId, toWarehouseName: d.toWarehouse?.name ?? null,
     supplierId: d.supplierId, supplierName: d.supplier?.name ?? null,
     documentNo: d.documentNo, writeOffReason: d.writeOffReason, notes: d.notes,
+    salesInvoiceId: d.salesInvoice?.id ?? null, salesInvoiceNo: d.salesInvoice?.invoiceNo ?? null,
     total: Math.round(total * 100) / 100,
     hasUnpriced: d.kind === 'INVENTORY' ? lines.some(unpricedInventory) : d.kind !== 'RECEIPT' && lines.some((l: any) => l.fifoCost === null),
     hasShortage: d.kind === 'TRANSFER' && lines.some((l: any) => (l.shortageQty ?? 0) > 0),
@@ -326,6 +328,13 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
   }
   if ((pathname === '/api/stock/documents' && method === 'POST') || (pathname.startsWith('/api/stock/documents/') && method === 'PUT')) {
     const id = method === 'PUT' ? idOf('/api/stock/documents/') : null;
+    if (id) {
+      const linked = await prisma.stockDocument.findUnique({ where: { id }, select: { salesInvoice: { select: { invoiceNo: true } } } });
+      if (linked?.salesInvoice) {
+        json(res, { error: `Kanne on loodud müügiarvest ${linked.salesInvoice.invoiceNo} — muuda või kustuta müügiarve` }, 409);
+        return true;
+      }
+    }
     const parsed = parseStockDocument(await parseBody(req));
     if (!parsed.ok) {
       json(res, { error: parsed.error }, 400);
@@ -351,6 +360,11 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
   }
   if (pathname.startsWith('/api/stock/documents/') && method === 'DELETE') {
     const id = idOf('/api/stock/documents/');
+    const linked = await prisma.stockDocument.findUnique({ where: { id }, select: { salesInvoice: { select: { invoiceNo: true } } } });
+    if (linked?.salesInvoice) {
+      json(res, { error: `Kanne on loodud müügiarvest ${linked.salesInvoice.invoiceNo} — muuda või kustuta müügiarve` }, 409);
+      return true;
+    }
     try {
       await tenantTransaction((tx) => deleteStockDocument(tx, id), { timeout: 60000 });
       json(res, { success: true, id });
