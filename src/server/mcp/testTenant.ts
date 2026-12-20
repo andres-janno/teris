@@ -38,6 +38,7 @@ export async function createTestTenant(suffix: string, opts: { modules?: License
       await prisma.fieldSeason.deleteMany({});
       await prisma.field.deleteMany({});
       await prisma.season.deleteMany({});
+      await prisma.salesInvoice.deleteMany({});
       await prisma.stockDocument.deleteMany({});
       await prisma.relatedParty.deleteMany({});
       await prisma.articleStock.deleteMany({});

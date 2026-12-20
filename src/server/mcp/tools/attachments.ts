@@ -24,7 +24,7 @@ export const attachmentTools = [
     title: 'Manused (pildid ja PDF-id)',
     description: 'Mullaproovide, põllutööde kannete (sh seire), masinate, haakeriistade, artiklite (nt väetise sertifikaat, analüüsi protokoll, tootekaart) ja laokannete (nt tarne saateleht või analüüs; ainult finantsõigusega) külge lisatud pildid ja PDF-id: id, omanik, failinimi, tüüp (image/pdf), kirjeldus, pildistamise aeg, asukoht (lat/lng, kui pildil on) ja hasText (PDF-ist on tekst loetav). Sisu avab get_attachment. Filtrid: ownerType, owner (mullaproovi number/nimi, masina/haakeriista/artikli nimi), article (artikli nimi: artikli enda ja selle artikliga laokannete manused — kasuta, kui on vaja kandel kasutatud materjali dokumente), field (põld), from/to (pp.kk.aaaa; pildi võtmise või lisamise aeg), kind.',
     input: {
-      ownerType: z.enum(ATTACHMENT_OWNER_TYPES).optional().describe('Omaniku liik: soilSample, workEntry, vehicle, implement, article, stockDocument'),
+      ownerType: z.enum(ATTACHMENT_OWNER_TYPES).optional().describe('Omaniku liik: soilSample, workEntry, vehicle, implement, article, stockDocument, salesInvoice'),
       owner: z.string().optional().describe('Mullaproovi number või nimi, masina, haakeriista või artikli nimi (osaline)'),
       article: z.string().optional().describe('Artikli nimi (osaline või täpne): artikli enda manused ja nende laokannete manused, mille ridadel see artikkel on'),
       field: z.string().optional().describe('Põllu nimi või number (mullaproovid ja kanded sellel põllul)'),
@@ -135,12 +135,12 @@ export const attachmentTools = [
   defineTool({
     name: 'create_attachment_upload_link',
     title: 'Faili lisamise link',
-    description: `Loob lühiajalise (${UPLOAD_LINK_TTL_MS / 60000} min) lingi, millega kasutaja lisab faili (PDF kuni 20 MB; JPEG/PNG/WebP pilt kuni 8 MB) ühe kirje külge: kanne (workEntry, id list_work_entries / create_work_entry), laokanne (stockDocument, documentId list_stock_movements / create_stock_receipt / create_stock_inventory; ainult finantsõigusega), mullaproov (soilSample, id list_soil_samples), masin (vehicle), haakeriist (implement) või artikkel (article) — viimased ka nime järgi (owner). AI ise faili üles laadida ei saa: anna link kasutajale — ta avab selle ja valib faili (võib mitu). Kui klient saab käivitada käske, saab faili saata ka otse: curl -F file=@<fail> -F description=<tekst> <link>. Pärast lisamist näeb faili list_attachments / get_attachment. Pildi EXIF-asukohta ja võtmisaega link ei loe — põllupildid lisa rakenduses.`,
+    description: `Loob lühiajalise (${UPLOAD_LINK_TTL_MS / 60000} min) lingi, millega kasutaja lisab faili (PDF kuni 20 MB; JPEG/PNG/WebP pilt kuni 8 MB) ühe kirje külge: kanne (workEntry, id list_work_entries / create_work_entry), laokanne (stockDocument, documentId list_stock_movements / create_stock_receipt / create_stock_inventory; ainult finantsõigusega), müügiarve (salesInvoice, id list_sales_invoices / save_sales_invoice; ainult finantsõigusega), mullaproov (soilSample, id list_soil_samples), masin (vehicle), haakeriist (implement) või artikkel (article) — viimased ka nime järgi (owner). AI ise faili üles laadida ei saa: anna link kasutajale — ta avab selle ja valib faili (võib mitu). Kui klient saab käivitada käske, saab faili saata ka otse: curl -F file=@<fail> -F description=<tekst> <link>. Pärast lisamist näeb faili list_attachments / get_attachment. Pildi EXIF-asukohta ja võtmisaega link ei loe — põllupildid lisa rakenduses.`,
     readOnly: false,
     when: (ctx: McpContext) => !ctx.license.readOnly && !!ctx.keyId,
     input: {
-      ownerType: z.enum(ATTACHMENT_OWNER_TYPES).describe('Kirje liik: workEntry, stockDocument, soilSample, vehicle, implement, article'),
-      ownerId: z.string().max(64).optional().describe('Kirje id (kanne, laokanne, mullaproov; masin/haakeriist/artikkel võib olla ka nimega owner)'),
+      ownerType: z.enum(ATTACHMENT_OWNER_TYPES).describe('Kirje liik: workEntry, stockDocument, salesInvoice, soilSample, vehicle, implement, article'),
+      ownerId: z.string().max(64).optional().describe('Kirje id (kanne, laokanne, müügiarve, mullaproov; masin/haakeriist/artikkel võib olla ka nimega owner)'),
       owner: z.string().max(200).optional().describe('Masina, haakeriista või artikli nimi; mullaproovi number'),
       description: z.string().max(500).optional().describe('Faili kirjeldus (nt "Arve 77, Testväetis OÜ"); kasutaja saab lehel muuta')
     },

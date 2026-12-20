@@ -57,7 +57,7 @@ export const registryTools = [
   defineTool({
     name: 'list_related_parties',
     title: 'Seotud isikud',
-    description: 'Isikud ja partnerid: töötajad (DRIVER), maaomanikud (LANDOWNER), operaatorid (OPERATOR), tarnijad (SUPPLIER), muud (OTHER). Finantsõigusega ka pangakonto ja tunnihind.',
+    description: 'Isikud ja partnerid: töötajad (DRIVER), maaomanikud (LANDOWNER), operaatorid (OPERATOR), tarnijad (SUPPLIER), ostjad (CUSTOMER), muud (OTHER). Finantsõigusega ka pangakonto ja tunnihind.',
     input: {
       role: z.enum(['LANDOWNER', 'DRIVER', 'OPERATOR', 'SUPPLIER', 'CUSTOMER', 'OTHER']).optional().describe('Roll'),
       search: z.string().optional().describe('Nimi või kood (osaline)'),

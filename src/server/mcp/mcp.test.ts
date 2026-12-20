@@ -1,6 +1,7 @@
 // MCP otspunkt päris HTTP serveriga (juhuslik port) ja SDK kliendiga; ajutised ettevõtted live-andmebaasis.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -424,6 +425,67 @@ describe('mahakandmine ja ülekanne', () => {
     expect(gone.isError).toBe(true);
     const levels = (await call(W.plainKey, 'list_stock_levels', { warehouse: 'Rõngu' })).data.rows;
     expect(levels).toHaveLength(0);
+  });
+});
+
+describe('müügiarved', () => {
+  let S: TestTenant;
+  let attachmentId = '';
+  const invoice = { invoiceNo: 'MA-1', date: '05.08.2026', buyer: 'Kevili', warehouse: 'Põhiladu', lines: [{ article: 'Ammooniumnitraat', quantity: 2, unitPrice: 300, amount: 600 }] };
+  beforeAll(async () => {
+    S = await createTestTenant('s');
+    await runAsTenant(S.tenantId, async () => {
+      await prisma.relatedParty.create({ data: { name: 'Kevili', code: '11107675', roles: ['CUSTOMER'] } });
+      const att = await prisma.attachment.create({
+        data: {
+          articleId: S.ids.articleId, kind: 'PDF', fileName: 'arve.pdf', mimeType: 'application/pdf', sizeBytes: 1, storageKey: `test/${S.tenantId}/arve.pdf`,
+          pdfText: readFileSync(new URL('../../services/salesInvoicePdf/__fixtures__/kevili-OA-057291.txt', import.meta.url), 'utf8')
+        }
+      });
+      attachmentId = att.id;
+    });
+  }, 60_000);
+  afterAll(async () => { await S?.cleanup(); });
+
+  it('töötaja ei näe müügiarve tööriistu ega saa neid kutsuda', async () => {
+    const plain = await connect(S.plainKey);
+    const names = (await plain.listTools()).tools.map((t) => t.name);
+    await plain.close();
+    expect(names.filter((n) => /sales_invoice/.test(n))).toEqual([]);
+    const r = await call(S.plainKey, 'save_sales_invoice', invoice);
+    expect(r.isError).toBe(true);
+  });
+
+  it('save_sales_invoice → list_sales_invoices leiab arve; get_sales_invoice arve numbri järgi', async () => {
+    const saved = await call(S.financeKey, 'save_sales_invoice', invoice);
+    expect(saved.isError).toBe(false);
+    expect(saved.data.invoice).toMatchObject({ invoiceNo: 'MA-1', buyer: 'Kevili', totalNet: 600 });
+    const list = (await call(S.financeKey, 'list_sales_invoices', { buyer: 'Kevili', query: 'MA-1' })).data;
+    expect(list.total).toBe(1);
+    expect(list.rows[0]).toMatchObject({ invoiceNo: 'MA-1', totalNet: 600, articles: ['Ammooniumnitraat'] });
+    const got = (await call(S.financeKey, 'get_sales_invoice', { invoiceNo: 'MA-1' })).data;
+    expect(got.lines[0]).toMatchObject({ article: 'Ammooniumnitraat', quantity: 2, amount: 600 });
+    expect(got.id).toBe(saved.data.invoice.id);
+    const dup = await call(S.financeKey, 'save_sales_invoice', invoice);
+    expect(dup.isError).toBe(true);
+    expect(dup.text).toContain('juba sisestatud');
+  });
+
+  it('create_sales_invoice_from_pdf: ilma confirm-ita ei loo arvet, näitab puuduolevat; confirm keeldub puuduva korral', async () => {
+    const before = (await call(S.financeKey, 'list_sales_invoices')).data.total;
+    const dry = await call(S.financeKey, 'create_sales_invoice_from_pdf', { attachmentId, confirm: false });
+    expect(dry.isError).toBe(false);
+    expect(dry.data.saved).toBe(false);
+    expect(dry.data.proposal.lines.length).toBeGreaterThan(0);
+    expect(dry.data.missing.join(' ')).toContain('ladu');
+    expect(dry.data.attachmentNote).toContain('jääb');
+    expect((await call(S.financeKey, 'list_sales_invoices')).data.total).toBe(before);
+    const refused = await call(S.financeKey, 'create_sales_invoice_from_pdf', { attachmentId, confirm: true });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain('puudu');
+    expect((await call(S.financeKey, 'list_sales_invoices')).data.total).toBe(before);
+    const plain = await call(S.plainKey, 'create_sales_invoice_from_pdf', { attachmentId, confirm: false });
+    expect(plain.isError).toBe(true);
   });
 });
 
