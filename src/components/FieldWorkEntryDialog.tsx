@@ -838,7 +838,10 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
                   showTotals
                   showBunkers
                   bunkersRequired={!manual}
-                  tonnesText={manual ? undefined : (entry?.harvest?.tonnes ?? entry?.harvestTonnes ?? 0) > 0 ? `${formatQty(entry!.harvest?.tonnes ?? entry!.harvestTonnes ?? 0)} t` : 'kaalumata'}
+                  tonnesText={manual ? undefined
+                    // käsitsi tonnidega salvestatud kandel on tonnid käsitsi arv; punkrite järgi arvutatakse need alles salvestamisel
+                    : entry?.harvestTonnesManual ? 'arvutatakse salvestamisel'
+                    : (entry?.harvest?.tonnes ?? entry?.harvestTonnes ?? 0) > 0 ? `${formatQty(entry!.harvest?.tonnes ?? entry!.harvestTonnes ?? 0)} t` : 'kaalumata'}
                 />
               </section>
             )}
