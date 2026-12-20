@@ -135,6 +135,13 @@ describe('checkMutationRequest', () => {
     expect(checkMutationRequest(r, allowed)).toBe('bad-content-type');
     expect(checkMutationRequest({ ...r, path: '/api/attachments', origin: 'https://kuri.ee' }, allowed)).toBe('bad-origin');
   });
+  it('application/pdf on lubatud ainult müügiarve PDF-i tuvastusel', () => {
+    const r = { method: 'POST', origin: allowed[0], contentType: 'application/pdf', hasBody: true };
+    expect(checkMutationRequest({ ...r, path: '/api/sales-invoices/parse-pdf' }, allowed)).toBe('ok');
+    expect(checkMutationRequest({ ...r, path: '/api/seasons' }, allowed)).toBe('bad-content-type');
+    expect(checkMutationRequest(r, allowed)).toBe('bad-content-type');
+    expect(checkMutationRequest({ ...r, path: '/api/sales-invoices/parse-pdf', origin: 'https://kuri.ee' }, allowed)).toBe('bad-origin');
+  });
 });
 
 describe('allowedDuringForcedPasswordChange', () => {

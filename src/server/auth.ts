@@ -136,7 +136,9 @@ export function checkMutationRequest(
   const type = (r.contentType ?? '').toLowerCase();
   // Failide üleslaadimine on ainus multipart-teekond; päritolu kontrollitakse ikka
   const upload = method === 'POST' && r.path === '/api/attachments' && type.startsWith('multipart/form-data');
-  if (r.hasBody && !type.startsWith('application/json') && !upload) return 'bad-content-type';
+  // Müügiarve PDF-i andmete tuvastus saadab PDF-i toorkehana
+  const pdf = method === 'POST' && r.path === '/api/sales-invoices/parse-pdf' && type.startsWith('application/pdf');
+  if (r.hasBody && !type.startsWith('application/json') && !upload && !pdf) return 'bad-content-type';
   return 'ok';
 }
 
