@@ -18,7 +18,7 @@ Esimesest etapist jääb välja:
 | Otsus | Valik |
 |---|---|
 | Mõju laole | Arve loob ja hoiab enda müügi mahakandmist (WRITE_OFF, põhjus SOLD) |
-| Andmemudel | Eraldi müügiarve koos ridadega; laokanne on arve küljes (sama muster nagu GrainLoad → StockDocument) |
+| Andmemudel | Eraldi müügiarve koos ridadega; arve laokanded viitavad arvele (üks kanne lao ja suuna kohta) |
 | PDF | Igal ostjal oma lugeja, vorm tuntakse tekstist ära; esimesena Kevili ostuarve (OA-…) |
 | Põllu tulu | Hiljem, eraldi etapp |
 | Nähtavus | Finantsjuht ja admin (nagu laokanded ja saagipartiid) |
@@ -36,7 +36,7 @@ Esimesest etapist jääb välja:
 - `warehouseId`: vaikimisi ladu, millest maha kantakse.
 - `creditOfId`: viide algsele arvele, kui see on kreeditarve.
 - `notes`: märkus.
-- `stockDocumentId`: arve loodud mahakandmine (unikaalne). Arve kustutamine kustutab ka kande.
+- Arve laokanded on seotud laokande poolelt: `StockDocument.salesInvoiceId` (onDelete Cascade). Üks arve võib anda mitu kannet, üks lao ja suuna kohta.
 - Tavalised tenantId, createdAt/updatedAt ja createdBy/updatedBy väljad, RLS nagu teistel tabelitel.
 
 **SalesInvoiceLine** (arve rida)
@@ -59,14 +59,12 @@ Esimesest etapist jääb välja:
 ## Seos laoga
 
 - Salvestamisel luuakse või uuendatakse arve kuupäevaga mahakandmine põhjusega „müük“. Kande dokumendinumber on arve number.
-- Iga kogusega rida, mille artikkel on laokaup, annab mahakandmise rea oma lao kohta. Kui arve ridadel on mitu ladu, tekib iga lao kohta eraldi mahakandmine. Seetõttu on arvel kannete seos 1:N: `stockDocumentId` asemel on laokandel `salesInvoiceId`.
+- Iga kogusega rida, mille artikkel on laokaup, annab mahakandmise rea oma lao kohta. Kui arve ridadel on mitu ladu, tekib iga lao kohta eraldi mahakandmine.
 - Negatiivse kogusega read lähevad eraldi arvele võtmise kandele (tagastus).
 - FIFO omahind tuleb mahakandmise realt. Arve vaade näitab iga rea juures summat, omahinda ja katet ning arve kohta kokku.
 - Laoseis võib minna miinusesse nagu praegu. Artiklil kuvatakse tavaline laoseisu hoiatus.
 - Arvest tehtud laokanne on laokannete sakis näha, aga seal seda muuta ega kustutada ei saa. Muutmise nupp avab müügiarve.
 - Arve muutmine ehitab tema laokanded uuesti üles ja FIFO arvutatakse ümber. Arve kustutamine kustutab ka tema laokanded.
-
-> Täpsustus andmemudeli juurde: kuna ühel arvel võib olla mitu ladu, on seos laokande poolel (`StockDocument.salesInvoiceId`, onDelete Cascade), mitte arve väljana `stockDocumentId`. Arve päises `stockDocumentId` välja ei ole.
 
 ## Koormaga sidumine
 
