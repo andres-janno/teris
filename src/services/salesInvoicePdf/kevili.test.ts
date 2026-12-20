@@ -35,3 +35,25 @@ describe('Kevili ostuarve', () => {
     expect(parseInvoicePdfText('juhuslik tekst')).toBeNull();
   });
 });
+
+describe('Kevili ostuarve hinnalisaga (raps, 5 arvu real)', () => {
+  const raps = readFileSync(new URL('./__fixtures__/kevili-OA-058763.txt', import.meta.url), 'utf8');
+  it('loeb 5 rida: hind on hinnalisaga hind, mitte baashind', () => {
+    const p = parseKeviliInvoice(raps)!;
+    expect(p).toMatchObject({ invoiceNo: 'OA-058763', date: '2026-08-17', dueDate: '2027-04-14', totalNet: 52124.08, vat: 12509.78, totalGross: 64633.86 });
+    expect(p.lines.map((l) => [l.buyerCode, l.quantity, l.unitPrice, l.amount, l.waybillNo])).toEqual([
+      ['07RAPS', 28.28, 520.9, 14730.94, 'LOI2630849'],
+      ['07RAPS', 21.72, 515.59, 11198.66, 'LOI2633771'],
+      ['07RAPS', 5.555, 545.67, 3031.19, 'LOI2633771'],
+      ['07RAPS', 28.7, 562.31, 16138.16, 'LOI2651568'],
+      ['07RAPS', 12.857, 546.4, 7025.13, 'LOI2662441']
+    ]);
+    expect(p.lines[3].description).toContain('OSL-111387'); // tarne nr enne lehepiiri, rida pärast
+    expect(Math.round(p.lines.reduce((s, l) => s + l.amount, 0) * 100) / 100).toBe(p.totalNet);
+  });
+});
+
+it('murtud „Netokaal“ rida liidetakse kirjeldusse', () => {
+  const raps = readFileSync(new URL('./__fixtures__/kevili-OA-058763.txt', import.meta.url), 'utf8');
+  expect(parseKeviliInvoice(raps)!.lines[1].description).toContain('Netokaal 22,696');
+});

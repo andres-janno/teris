@@ -11,7 +11,9 @@ function isoDate(s: string): string {
   return m ? `20${m[3]}-${m[2]}-${m[1]}` : s;
 }
 
-const ROW = /^(\d{2}[A-ZÕÄÖÜ][A-ZÕÄÖÜ0-9]*(?: [IVX]+)?) (.+?) (tonn|kg|t|tk|l) (\d[\d ]*,\d+) (\d[\d ]*,\d+) (\d[\d ]*,\d+) (\d[\d ]*,\d+)$/;
+// Arvud: Kogus, Baashind, [Hinnalisa], Hind, Summa — hinnalisa veerg on tühi (nisu) või täidetud (raps).
+// Reas tuhandete eraldajat pole (14730,94), seega iga arv on üks tühikuta sõna.
+const ROW = /^(\d{2}[A-ZÕÄÖÜ][A-ZÕÄÖÜ0-9]*(?: [IVX]+)?) (.+?) (tonn|kg|t|tk|l) ((?:\d+,\d+ ){3,4}\d+,\d+)$/;
 
 /** Loeb Kevili ostuarve (OA-…) PDF-ist välja võetud teksti. null = pole Kevili vorm. */
 export function parseKeviliInvoice(text: string): PdfInvoiceProposal | null {
@@ -50,7 +52,9 @@ export function parseKeviliInvoice(text: string): PdfInvoiceProposal | null {
   let tarne: string | null = null;
   const flush = () => {
     if (!cur) return;
-    const [, code, desc, unit, qty, , price, amount] = cur.m;
+    const [, code, desc, unit, numbers] = cur.m;
+    const nums = numbers.split(' ');
+    const qty = nums[0], price = nums[nums.length - 2], amount = nums[nums.length - 1];
     const description = [desc, cur.tarne, ...cur.extra].filter(Boolean).join(' ').trim();
     lines.push({
       buyerCode: code, description, unit: unit === 'tonn' ? 't' : unit,
@@ -72,7 +76,9 @@ export function parseKeviliInvoice(text: string): PdfInvoiceProposal | null {
     if (!cur) continue;
     const wb = /^(LOI\d+)$/.exec(l);
     if (wb) { cur.waybill ??= wb[1]; continue; }
-    if (/^(DAP Hind\b|Hinnalisa\b)/.test(l)) cur.extra.push(l);
+    if (/^(DAP Hind\b|Hinnalisa\b)/.test(l)) { cur.extra.push(l); continue; }
+    // Kitsas veerg murrab „Netokaal 28,28“ kahele reale: liida arv eelmise külge.
+    if (/^\d+(,\d+)?$/.test(l) && /Netokaal$/.test(cur.extra.at(-1) ?? '')) cur.extra[cur.extra.length - 1] += ` ${l}`;
   }
   flush();
   if (lines.length === 0) return null;
