@@ -18,7 +18,7 @@ import {
   Alert, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogForm, DialogHeader, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
   DateInput, Field, FormGrid, Input, NumberInput, Select, Textarea
 } from './ui';
-import { tableMutedClass } from './ui/variants';
+import { stockDocAmountClass, stockDocQtyClass, tableMutedClass } from './ui/variants';
 
 const fmtEur = (n: number) => n.toLocaleString('et-EE', { style: 'currency', currency: 'EUR' });
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -317,7 +317,7 @@ const SalesInvoiceForm: React.FC<Omit<Props, 'initial'> & { invoice: SalesInvoic
                           options={[{ value: '', label: '– vali –' }, ...articleOptions.map((a) => ({ value: a.id, label: a.name }))]} />
                       </TableCell>
                       <TableCell>
-                        <Input size="sm" aria-label="Kirjeldus" className="min-w-40" value={r.description} onChange={(e) => setRow(i, { description: e.target.value })} />
+                        <Input size="sm" aria-label="Kirjeldus" className="min-w-40 w-full" value={r.description} onChange={(e) => setRow(i, { description: e.target.value })} />
                       </TableCell>
                       <TableCell>{r.waybillNo ?? ''}</TableCell>
                       <TableCell>
@@ -325,14 +325,14 @@ const SalesInvoiceForm: React.FC<Omit<Props, 'initial'> & { invoice: SalesInvoic
                           options={[{ value: '', label: 'Arve ladu' }, ...warehouseOptions(activeWarehouses)]} />
                       </TableCell>
                       <TableCell numeric>
-                        <NumberInput size="sm" className="num w-28" aria-label="Kogus" decimals={3} end={art?.unit ?? ''} value={r.quantity} onChange={(n) => setRow(i, { quantity: n })} />
+                        <NumberInput size="sm" className={`num ${stockDocQtyClass}`} aria-label="Kogus" decimals={3} end={art?.unit ?? ''} value={r.quantity} onChange={(n) => setRow(i, { quantity: n })} />
                       </TableCell>
                       <TableCell numeric>
-                        <NumberInput size="sm" className="num w-24" aria-label="Hind" decimals={4} value={r.unitPrice} onChange={(n) => setRow(i, { unitPrice: n })} />
+                        <NumberInput size="sm" className={`num ${stockDocAmountClass}`} aria-label="Hind" decimals={4} value={r.unitPrice} onChange={(n) => setRow(i, { unitPrice: n })} />
                       </TableCell>
                       <TableCell numeric>
                         <span onKeyDown={showCost ? undefined : tabToAddRow(i)}>
-                          <NumberInput size="sm" className="num w-28" aria-label="Summa" decimals={2} value={r.amount} onChange={(n) => setRow(i, { amount: n, amountManual: true })} />
+                          <NumberInput size="sm" className={`num ${stockDocAmountClass}`} aria-label="Summa" decimals={2} value={r.amount} onChange={(n) => setRow(i, { amount: n, amountManual: true })} />
                         </span>
                       </TableCell>
                       {showCost && (
