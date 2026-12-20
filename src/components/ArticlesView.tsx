@@ -31,6 +31,21 @@ const hasQty = (m: Article) => !!(m.plannedQty || m.usedQty);
 const PRIA_TONE: Record<ArticlePriaState, BadgeTone> = { linked: 'success', inactive: 'warning', notNeeded: 'neutral', missing: 'danger' };
 const diffQty = (m: Article) => Math.round(((m.plannedQty ?? 0) - (m.usedQty ?? 0)) * 100) / 100;
 
+/** Kogused ühikute kaupa (t ja punker ei liitu); nullid jäetakse välja, suurim ees. */
+function sumByUnit(rows: Article[], pick: (m: Article) => number | null): { unit: string; qty: number }[] {
+  const by = new Map<string, number>();
+  for (const m of rows) {
+    const v = pick(m);
+    if (v != null) by.set(m.unit, (by.get(m.unit) ?? 0) + v);
+  }
+  return [...by].map(([unit, qty]) => ({ unit, qty: Math.round(qty * 100) / 100 })).filter((x) => x.qty !== 0)
+    .sort((a, b) => Math.abs(b.qty) - Math.abs(a.qty));
+}
+
+const UnitTotals: React.FC<{ totals: { unit: string; qty: number }[] }> = ({ totals }) =>
+  totals.length === 0 ? <strong>–</strong>
+    : <>{totals.map((t) => <div key={t.unit}><strong>{formatQty(t.qty)} {t.unit}</strong></div>)}</>;
+
 interface ArticlesViewProps {
   selectedYear: number;
   onSelectYear: (year: number) => void;
@@ -109,6 +124,14 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
       .filter((m) => !q || m.name.toLowerCase().includes(q) || (m.manufacturer ?? '').toLowerCase().includes(q) || (m.composition ?? '').toLowerCase().includes(q) || (m.notes ?? '').toLowerCase().includes(q) || (m.priaKind ?? '').toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, 'et'));
   }, [articles, group, categoryId, search, priaState]);
+
+  const totals = useMemo(() => ({
+    stock: sumByUnit(filtered, (m) => (isGoods(m.category.group) ? m.stockQty ?? 0 : null)),
+    planned: sumByUnit(filtered, (m) => (hasQty(m) ? m.plannedQty ?? 0 : null)),
+    used: sumByUnit(filtered, (m) => (hasQty(m) ? m.usedQty ?? 0 : null)),
+    diff: sumByUnit(filtered, (m) => (hasQty(m) ? diffQty(m) : null)),
+    usage: filtered.reduce((acc, m) => acc + (m.usageCount ?? 0), 0)
+  }), [filtered]);
 
   const totalStockValue = useMemo(() => {
     const sum = filtered.reduce((acc, m) => acc + (isGoods(m.category.group) ? (m.stockValue ?? 0) : 0), 0);
@@ -326,13 +349,18 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                   </TableRow>
                 ))}
               </TableBody>
-              {canManageFinance && filtered.length > 0 && (
+              {filtered.length > 0 && (
                 <TableFooter sticky>
                   <TableRow>
                     <TableCell actions pin="start" className="z-3!" />
-                    <TableCell colSpan={8}><strong>Kokku</strong></TableCell>
-                    <TableCell numeric><strong>{fmtEur(totalStockValue)}</strong></TableCell>
-                    <TableCell colSpan={5} />
+                    <TableCell colSpan={canManageFinance ? 7 : 6}><strong>Kokku</strong></TableCell>
+                    <TableCell numeric><UnitTotals totals={totals.stock} /></TableCell>
+                    {canManageFinance && <TableCell numeric><strong>{fmtEur(totalStockValue)}</strong></TableCell>}
+                    {canManageFinance && <TableCell />}
+                    <TableCell numeric><UnitTotals totals={totals.planned} /></TableCell>
+                    <TableCell numeric><UnitTotals totals={totals.used} /></TableCell>
+                    <TableCell numeric><UnitTotals totals={totals.diff} /></TableCell>
+                    <TableCell numeric><strong>{totals.usage}</strong></TableCell>
                     <TableCell actions className="z-3!" />
                   </TableRow>
                 </TableFooter>
