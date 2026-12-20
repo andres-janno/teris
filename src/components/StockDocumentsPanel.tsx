@@ -11,7 +11,7 @@ import type { Article } from '../types/fieldWork';
 import type { RelatedParty } from '../types/party';
 import type { StockDocument, StockDocumentFilter, StockDocumentKind, Warehouse } from '../types/stock';
 import { STOCK_DOC_KIND_LABEL, WRITE_OFF_REASON_LABEL } from '../types/stock';
-import { Badge, Button, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, DateInput, FilterClear, FilterSelect } from './ui';
+import { Badge, Button, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, DateInput, FilterClear, FilterSelect, SearchInput } from './ui';
 import { registerActionsBarClass, registerIoButtonsClass, tableMutedClass, cellBadgeLeadClass } from './ui/variants';
 
 const fmtEur = (n: number) => n.toLocaleString('et-EE', { style: 'currency', currency: 'EUR' });
@@ -26,6 +26,7 @@ interface Props {
 export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onChanged }) => {
   const [docs, setDocs] = useState<StockDocument[]>([]);
   const [filter, setFilter] = useState<StockDocumentFilter>({});
+  const [notesQuery, setNotesQuery] = useState('');
   const [suppliers, setSuppliers] = useState<RelatedParty[]>([]);
   const [form, setForm] = useState<{ kind: StockDocumentKind; initial: StockDocument | null } | null>(null);
   const canTransfer = warehouses.filter((w) => w.isActive).length >= 2;
@@ -54,6 +55,10 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
     }
   };
 
+  // märkuse otsing tehakse laaditud kannetel (iga klahvivajutus ei käi serveris)
+  const q = notesQuery.trim().toLocaleLowerCase('et');
+  const shown = q ? docs.filter((d) => (d.notes ?? '').toLocaleLowerCase('et').includes(q)) : docs;
+
   const party = (d: StockDocument) =>
     d.kind === 'RECEIPT' ? d.supplierName ?? '' : d.kind === 'WRITE_OFF' && d.writeOffReason ? WRITE_OFF_REASON_LABEL[d.writeOffReason] : '';
 
@@ -79,6 +84,7 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
         <FilterClear active={!!filter.to} onClear={() => setFilter({ ...filter, to: '' })}>
           <DateInput value={filter.to ?? ''} onChange={(v) => setFilter({ ...filter, to: v })} />
         </FilterClear>
+        <SearchInput className="w-56" value={notesQuery} onChange={setNotesQuery} placeholder="Otsi märkusest…" aria-label="Otsi märkusest" />
         <div className={registerIoButtonsClass}>
           <Button variant="primary" size="sm" onClick={() => setForm({ kind: 'RECEIPT', initial: null })}><PackagePlus size={14} /><span>Arvele võtmine</span></Button>
           <Button size="sm" onClick={() => setForm({ kind: 'WRITE_OFF', initial: null })}><PackageMinus size={14} /><span>Mahakandmine</span></Button>
@@ -93,25 +99,24 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
             <TableHead actions pin="start"><span className="sr-only">Muuda</span></TableHead>
             <TableHead>Kuupäev</TableHead>
             <TableHead>Liik</TableHead>
-            <TableHead>Märkus</TableHead>
             <TableHead>Dokument</TableHead>
             <TableHead>Osapool</TableHead>
             <TableHead numeric>Ridu</TableHead>
             <TableHead numeric>Summa</TableHead>
             <TableHead>Ladu</TableHead>
+            <TableHead>Märkus</TableHead>
             <TableHead actions><span className="sr-only">Kustuta</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {docs.length === 0 && <TableEmpty colSpan={10}>Laokandeid pole.</TableEmpty>}
-          {docs.map((d) => (
+          {shown.length === 0 && <TableEmpty colSpan={10}>Laokandeid pole.</TableEmpty>}
+          {shown.map((d) => (
             <TableRow key={d.id} onClick={() => setForm({ kind: d.kind, initial: d })}>
               <TableCell actions pin="start">
                 <Button variant="ghost" size="icon-sm" title="Muuda" aria-label="Muuda" onClick={(e) => { e.stopPropagation(); setForm({ kind: d.kind, initial: d }); }}><Pencil size={14} /></Button>
               </TableCell>
               <TableCell>{formatDate(d.date)}</TableCell>
               <TableCell>{STOCK_DOC_KIND_LABEL[d.kind]}</TableCell>
-              <TableCell wrap>{d.notes ?? ''}</TableCell>
               <TableCell>{d.documentNo ?? ''}</TableCell>
               <TableCell wrap>{party(d)}</TableCell>
               <TableCell numeric>{d.lines.length}</TableCell>
@@ -120,6 +125,7 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
                 {fmtEur(d.total)}{d.hasUnpriced && <span className={tableMutedClass} title="Osa ridu on hindamata"> *</span>}
               </TableCell>
               <TableCell wrap>{d.kind === 'TRANSFER' ? `${d.warehouseName} → ${d.toWarehouseName}` : d.warehouseName}</TableCell>
+              <TableCell wrap>{d.notes ?? ''}</TableCell>
               <TableCell actions>
                 <Button variant="danger-ghost" size="icon-sm" title="Kustuta" aria-label="Kustuta" onClick={(e) => { e.stopPropagation(); void remove(d); }}><Trash2 size={14} /></Button>
               </TableCell>
