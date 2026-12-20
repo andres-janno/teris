@@ -123,7 +123,7 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
     const range = { gte: new Date(tallinnDayStartIso(from)), lt: new Date(tallinnDayStartIso(to, 1)) };
     const rows = await prisma.attachment.findMany({
       // Artikli ja laokande dokumendid pole põlluga seotud: kaardil neid ei näidata
-      where: { kind: 'IMAGE', location: { not: Prisma.DbNull }, articleId: null, stockDocumentId: null, OR: [{ takenAt: range }, { takenAt: null, createdAt: range }] },
+      where: { kind: 'IMAGE', location: { not: Prisma.DbNull }, articleId: null, stockDocumentId: null, salesInvoiceId: null, OR: [{ takenAt: range }, { takenAt: null, createdAt: range }] },
       include: OWNER_LABEL_INCLUDE,
       orderBy: [{ takenAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
       take: MAP_LIMIT
@@ -153,8 +153,8 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
   const part = m[2] as 'file' | 'thumb' | undefined;
 
   if (part && method === 'GET') {
-    const row = await prisma.attachment.findUnique({ where: { id }, select: { storageKey: true, mimeType: true, fileName: true, hasThumbnail: true, stockDocumentId: true } });
-    if (!row || (part === 'thumb' && !row.hasThumbnail) || (row.stockDocumentId && !financeOk)) {
+    const row = await prisma.attachment.findUnique({ where: { id }, select: { storageKey: true, mimeType: true, fileName: true, hasThumbnail: true, stockDocumentId: true, salesInvoiceId: true } });
+    if (!row || (part === 'thumb' && !row.hasThumbnail) || ((row.stockDocumentId || row.salesInvoiceId) && !financeOk)) {
       json(res, { error: NOT_FOUND }, 404);
       return true;
     }
@@ -168,8 +168,8 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
       json(res, { error: parsed.error }, 400);
       return true;
     }
-    const found = await prisma.attachment.findUnique({ where: { id }, select: { id: true, stockDocumentId: true } });
-    if (!found || (found.stockDocumentId && !financeOk)) {
+    const found = await prisma.attachment.findUnique({ where: { id }, select: { id: true, stockDocumentId: true, salesInvoiceId: true } });
+    if (!found || ((found.stockDocumentId || found.salesInvoiceId) && !financeOk)) {
       json(res, { error: NOT_FOUND }, 404);
       return true;
     }
@@ -179,8 +179,8 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
   }
 
   if (pathname.startsWith('/api/attachments/') && method === 'DELETE' && !part) {
-    const row = await prisma.attachment.findUnique({ where: { id }, select: { id: true, createdBy: true, stockDocumentId: true } });
-    if (!row || (row.stockDocumentId && !financeOk)) {
+    const row = await prisma.attachment.findUnique({ where: { id }, select: { id: true, createdBy: true, stockDocumentId: true, salesInvoiceId: true } });
+    if (!row || ((row.stockDocumentId || row.salesInvoiceId) && !financeOk)) {
       json(res, { error: NOT_FOUND }, 404);
       return true;
     }

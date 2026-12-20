@@ -15,7 +15,8 @@ export const OWNER_LABEL_INCLUDE = {
   vehicle: { select: { name: true } },
   implement: { select: { name: true } },
   article: { select: { name: true } },
-  stockDocument: { select: { kind: true, date: true, documentNo: true, supplier: { select: { name: true } } } }
+  stockDocument: { select: { kind: true, date: true, documentNo: true, supplier: { select: { name: true } } } },
+  salesInvoice: { select: { invoiceNo: true } }
 } satisfies Prisma.AttachmentInclude;
 
 export type LabelRow = Prisma.AttachmentGetPayload<{ include: typeof OWNER_LABEL_INCLUDE }>;
@@ -26,7 +27,7 @@ export function stockDocumentLabel(d: { kind: string; date: Date; documentNo: st
     .filter(Boolean).join(' · ');
 }
 
-export function ownerLabelOf(row: Pick<LabelRow, 'soilSample' | 'workEntry' | 'vehicle' | 'implement' | 'article' | 'stockDocument'>): string {
+export function ownerLabelOf(row: Pick<LabelRow, 'soilSample' | 'workEntry' | 'vehicle' | 'implement' | 'article' | 'stockDocument'> & { salesInvoice?: { invoiceNo: string } | null }): string {
   if (row.soilSample) return `Mullaproov · ${row.soilSample.sampleName ?? row.soilSample.sampleNumber} · ${row.soilSample.year}`;
   if (row.workEntry) {
     const w = row.workEntry.fieldWork;
@@ -36,5 +37,6 @@ export function ownerLabelOf(row: Pick<LabelRow, 'soilSample' | 'workEntry' | 'v
   if (row.implement) return `Haakeriist · ${row.implement.name}`;
   if (row.article) return `Artikkel · ${row.article.name}`;
   if (row.stockDocument) return stockDocumentLabel(row.stockDocument);
+  if (row.salesInvoice) return `Müügiarve ${row.salesInvoice.invoiceNo}`;
   return 'Manus';
 }

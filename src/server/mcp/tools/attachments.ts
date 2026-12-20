@@ -41,7 +41,7 @@ export const attachmentTools = [
       const and: Prisma.AttachmentWhereInput[] = [];
       if (a.kind) and.push({ kind: a.kind === 'pdf' ? 'PDF' : 'IMAGE' });
       if (a.ownerType) and.push({ [OWNER_COLUMN[a.ownerType]]: { not: null } });
-      if (!finance) and.push({ stockDocumentId: null });
+      if (!finance) and.push({ stockDocumentId: null, salesInvoiceId: null });
       if (a.article) {
         const articles = await prisma.article.findMany({ select: { id: true, name: true } });
         const hit = pickOne('Artikkel', a.article, articles.map((x) => ({ id: x.id, label: x.name, keys: [x.name] })));
@@ -109,7 +109,7 @@ export const attachmentTools = [
     },
     run: async (a, ctx) => {
       const row = await prisma.attachment.findUnique({ where: { id: a.id } });
-      if (!row || (row.stockDocumentId && !canSeeFinance(ctx))) throw new ToolInputError('Manust ei leitud');
+      if (!row || ((row.stockDocumentId || row.salesInvoiceId) && !canSeeFinance(ctx))) throw new ToolInputError('Manust ei leitud');
       if (row.kind === 'IMAGE') {
         const tooBig = row.sizeBytes > MAX_IMAGE_BYTES_FOR_AI;
         if (tooBig && !row.hasThumbnail) throw new ToolInputError('Pilt on AI jaoks liiga suur');
@@ -170,6 +170,14 @@ export const attachmentTools = [
           if (!row) throw new ToolInputError(`Kirjet id-ga ${a.ownerId} ei leitud`);
           id = a.ownerId;
           label = ownerLabelOf({ ...none, [a.ownerType]: row } as Parameters<typeof ownerLabelOf>[0]);
+          break;
+        }
+        case 'salesInvoice': {
+          if (!a.ownerId) throw new ToolInputError('Anna müügiarve id');
+          const row = await prisma.salesInvoice.findUnique({ where: { id: a.ownerId }, select: OWNER_LABEL_INCLUDE.salesInvoice.select });
+          if (!row) throw new ToolInputError(`Müügiarvet id-ga ${a.ownerId} ei leitud`);
+          id = a.ownerId;
+          label = ownerLabelOf({ ...none, salesInvoice: row });
           break;
         }
         case 'soilSample': {

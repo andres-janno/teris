@@ -8,6 +8,7 @@ import type { PointOfInterest } from '../types/poi';
 import type { RelatedParty } from '../types/party';
 import type { Crop, GrainMergePreview } from '../types/crop';
 import type { SoilSample, SoilGeometry } from '../types/soilSample';
+import type { PdfParseResult, SalesInvoiceDto, SalesInvoiceFilter, SalesInvoiceInput } from '../types/salesInvoice';
 import type { AttachmentDto, AttachmentOwnerRef, LinkedAttachmentDto, MapPhotoDto } from './attachmentTypes';
 import type { PreparedUpload } from './attachmentFiles';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
@@ -984,6 +985,29 @@ export const api = {
     return jsonOrThrow(
       await apiFetch(id ? `/api/stock/documents/${encodeURIComponent(id)}` : '/api/stock/documents', jsonInit(id ? 'PUT' : 'POST', input)),
       'Laokande salvestamine ebaõnnestus'
+    );
+  },
+  async getSalesInvoices(f: SalesInvoiceFilter = {}): Promise<SalesInvoiceDto[]> {
+    const q = new URLSearchParams(Object.entries(f).filter(([, v]) => !!v) as [string, string][]);
+    return jsonOrThrow(await apiFetch(`/api/sales-invoices?${q}`), 'Müügiarvete laadimine ebaõnnestus');
+  },
+  async getSalesInvoice(id: string): Promise<SalesInvoiceDto> {
+    return jsonOrThrow(await apiFetch(`/api/sales-invoices/${encodeURIComponent(id)}`), 'Müügiarve laadimine ebaõnnestus');
+  },
+  async saveSalesInvoice(input: SalesInvoiceInput, id?: string): Promise<SalesInvoiceDto> {
+    return jsonOrThrow(
+      await apiFetch(id ? `/api/sales-invoices/${encodeURIComponent(id)}` : '/api/sales-invoices', jsonInit(id ? 'PUT' : 'POST', input)),
+      'Müügiarve salvestamine ebaõnnestus'
+    );
+  },
+  async deleteSalesInvoice(id: string): Promise<void> {
+    await jsonOrThrow(await apiFetch(`/api/sales-invoices/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Müügiarve kustutamine ebaõnnestus');
+  },
+  /** Loeb PDF-ist arve ettepaneku (midagi ei salvestata); keha on toores PDF. */
+  async parseSalesInvoicePdf(file: File): Promise<PdfParseResult> {
+    return jsonOrThrow(
+      await apiFetch('/api/sales-invoices/parse-pdf', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file }),
+      'PDF-i lugemine ebaõnnestus'
     );
   },
   async deleteStockDocument(id: string): Promise<void> {

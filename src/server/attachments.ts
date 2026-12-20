@@ -13,7 +13,7 @@ import { UploadError, type ParsedUpload } from './attachmentUpload.ts';
 
 export const OWNER_COLUMN = {
   soilSample: 'soilSampleId', workEntry: 'workEntryId', vehicle: 'vehicleId', implement: 'implementId',
-  article: 'articleId', stockDocument: 'stockDocumentId'
+  article: 'articleId', stockDocument: 'stockDocumentId', salesInvoice: 'salesInvoiceId'
 } as const satisfies Record<AttachmentOwnerType, string>;
 
 export const FINANCE_OWNER_MESSAGE = 'Laokannete manused on nähtavad ainult finantsjuhile ja adminile';
@@ -22,7 +22,7 @@ export const ATTACHMENT_INCLUDE = { createdByUser: { select: { displayName: true
 export type AttachmentRow = Prisma.AttachmentGetPayload<{ include: typeof ATTACHMENT_INCLUDE }>;
 type Viewer = { username: string; isAdmin: boolean } | null;
 
-type OwnerColumns = 'soilSampleId' | 'workEntryId' | 'vehicleId' | 'implementId' | 'articleId' | 'stockDocumentId';
+type OwnerColumns = 'soilSampleId' | 'workEntryId' | 'vehicleId' | 'implementId' | 'articleId' | 'stockDocumentId' | 'salesInvoiceId';
 
 export function ownerRefOf(row: Pick<AttachmentRow, OwnerColumns>): AttachmentOwnerRef {
   if (row.soilSampleId !== null) return { type: 'soilSample', id: row.soilSampleId };
@@ -30,6 +30,7 @@ export function ownerRefOf(row: Pick<AttachmentRow, OwnerColumns>): AttachmentOw
   if (row.vehicleId !== null) return { type: 'vehicle', id: row.vehicleId };
   if (row.articleId !== null) return { type: 'article', id: row.articleId };
   if (row.stockDocumentId !== null) return { type: 'stockDocument', id: row.stockDocumentId };
+  if (row.salesInvoiceId !== null) return { type: 'salesInvoice', id: row.salesInvoiceId };
   return { type: 'implement', id: row.implementId as string };
 }
 
@@ -71,6 +72,7 @@ export async function ownerExists(owner: AttachmentOwnerRef): Promise<boolean> {
     case 'implement': return !!(await prisma.implement.findUnique({ where: { id: owner.id as string }, select }));
     case 'article': return !!(await prisma.article.findUnique({ where: { id: owner.id as string }, select }));
     case 'stockDocument': return !!(await prisma.stockDocument.findUnique({ where: { id: owner.id as string }, select }));
+    case 'salesInvoice': return !!(await prisma.salesInvoice.findUnique({ where: { id: owner.id as string }, select }));
   }
 }
 
@@ -82,6 +84,7 @@ function ownerData(o: AttachmentOwnerRef): Pick<Prisma.AttachmentUncheckedCreate
     case 'implement': return { implementId: o.id as string };
     case 'article': return { articleId: o.id as string };
     case 'stockDocument': return { stockDocumentId: o.id as string };
+    case 'salesInvoice': return { salesInvoiceId: o.id as string };
   }
 }
 

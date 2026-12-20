@@ -14,6 +14,7 @@ import { handleReleaseNotesApi, handleReleaseNoteUnsubscribe } from './releaseNo
 import { handleFieldWorks } from './fieldWorks.ts';
 import { handleArticleCategories } from './articleCategories.ts';
 import { handleStock } from './stockApi.ts';
+import { handleSalesInvoices } from './salesInvoiceApi.ts';
 import { handleHarvestLots } from './harvestLotApi.ts';
 import { previewGrainMerge, applyGrainMerge } from './harvestGrainMerge.ts';
 import { entryYieldSeasonIds, lockedYieldSeasonIds, lotYieldSeasonIds, refreshEntryYields } from './harvestYield.ts';
@@ -490,6 +491,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
     if (await handleArticleCategories(req, res, pathname, method)) return;
     if (await handleFieldWorks(req, res, pathname, method, url)) return;
     if (await handleStock(req, res, pathname, method, url)) return;
+    if (await handleSalesInvoices(req, res, pathname, method, url)) return;
     if (await handleHarvestLots(req, res, pathname, method, url)) return;
     if (await handleTrips(req, res, pathname, method, url)) return;
     if (await handleWeather(req, res, pathname, method, url)) return;
