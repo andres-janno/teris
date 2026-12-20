@@ -13,7 +13,7 @@ import { tallinnDayStartIso } from '../services/attachmentMeta.ts';
 import { resolveStoragePath, thumbKeyFor } from './attachmentStorage.ts';
 import { UploadError, discardUpload, parseUpload, type ParsedUpload } from './attachmentUpload.ts';
 import {
-  ATTACHMENT_INCLUDE, FINANCE_OWNER_MESSAGE, OWNER_COLUMN, attachmentDto, canAccessOwnerType, contentDisposition, createAttachment, ownerRefOf, parseAttachmentPatch
+  ATTACHMENT_INCLUDE, financeMessageFor, OWNER_COLUMN, attachmentDto, canAccessOwnerType, contentDisposition, createAttachment, ownerRefOf, parseAttachmentPatch
 } from './attachments.ts';
 import { OWNER_LABEL_INCLUDE, ownerLabelOf, stockDocumentLabel } from './attachmentLabels.ts';
 
@@ -60,7 +60,7 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
     return true;
   }
   const viewer = { username: user.username, isAdmin: user.isAdmin };
-  const financeOk = canAccessOwnerType(user, 'stockDocument');
+  const financeOk = canAccessOwnerType(user, 'stockDocument') && canAccessOwnerType(user, 'salesInvoice'); // finantsomanike õigus on ühine (ownerNeedsFinance)
 
   if (pathname === '/api/attachments' && method === 'POST') {
     let upload: ParsedUpload | null = null;
@@ -84,7 +84,7 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
       return true;
     }
     if (!canAccessOwnerType(user, type)) {
-      json(res, { error: FINANCE_OWNER_MESSAGE }, 403);
+      json(res, { error: financeMessageFor(type) }, 403);
       return true;
     }
     const rows = await prisma.attachment.findMany({ where: { [OWNER_COLUMN[type]]: id }, orderBy: [{ createdAt: 'asc' }], include: ATTACHMENT_INCLUDE });
@@ -100,7 +100,7 @@ export async function handleAttachments(req: IncomingMessage, res: ServerRespons
       return true;
     }
     if (!canAccessOwnerType(user, 'stockDocument')) {
-      json(res, { error: FINANCE_OWNER_MESSAGE }, 403);
+      json(res, { error: financeMessageFor('stockDocument') }, 403);
       return true;
     }
     const rows = await prisma.attachment.findMany({

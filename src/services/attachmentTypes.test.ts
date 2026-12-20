@@ -41,6 +41,7 @@ describe('omanik', () => {
   it('mullaproovi id on positiivne täisarv, teistel turvaline sõne', () => {
     expect(parseOwnerId('soilSample', '12')).toBe(12);
     expect(parseOwnerId('soilSample', 7)).toBe(7);
+    expect(parseOwnerId('salesInvoice', 'clx1abc23def')).toBe('clx1abc23def');
     expect(parseOwnerId('soilSample', '0')).toBeNull();
     expect(parseOwnerId('soilSample', '1.5')).toBeNull();
     expect(parseOwnerId('soilSample', 'abc')).toBeNull();

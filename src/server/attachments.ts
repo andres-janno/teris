@@ -17,6 +17,9 @@ export const OWNER_COLUMN = {
 } as const satisfies Record<AttachmentOwnerType, string>;
 
 export const FINANCE_OWNER_MESSAGE = 'Laokannete manused on nähtavad ainult finantsjuhile ja adminile';
+export const SALES_INVOICE_OWNER_MESSAGE = 'Müügiarved on nähtavad ainult finantsjuhile ja adminile';
+/** Finantsõiguse puudumise teade omaniku tüübi järgi. */
+export const financeMessageFor = (type: AttachmentOwnerType): string => (type === 'salesInvoice' ? SALES_INVOICE_OWNER_MESSAGE : FINANCE_OWNER_MESSAGE);
 
 export const ATTACHMENT_INCLUDE = { createdByUser: { select: { displayName: true, username: true } } } satisfies Prisma.AttachmentInclude;
 export type AttachmentRow = Prisma.AttachmentGetPayload<{ include: typeof ATTACHMENT_INCLUDE }>;
@@ -136,7 +139,7 @@ export async function createAttachment(
 ): Promise<AttachmentDto> {
   const fields = parseUploadFields(upload.fields);
   if ('error' in fields) throw new UploadError(fields.error);
-  if (!canAccessOwnerType(user, fields.owner.type)) throw new UploadError(FINANCE_OWNER_MESSAGE, 403);
+  if (!canAccessOwnerType(user, fields.owner.type)) throw new UploadError(financeMessageFor(fields.owner.type), 403);
   if (!upload.file) throw new UploadError('Fail puudub');
   if (upload.file.size === 0) throw new UploadError('Fail on tühi');
   const mime = sniffMime(upload.file.head);

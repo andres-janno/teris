@@ -133,7 +133,9 @@ describe('arve ring', () => {
     expect((await call(FIN, 'GET', '/api/sales-invoices/olematu')).status).toBe(404);
   });
   it('manus: töötaja 403, finantsjuht 200', async () => {
-    expect((await attach(WORKER, id)).status).toBe(403);
+    const denied = await attach(WORKER, id);
+    expect(denied.status).toBe(403);
+    expect(denied.json).toEqual({ error: 'Müügiarved on nähtavad ainult finantsjuhile ja adminile' });
     const ok = await attach(FIN, id);
     expect(ok.status).toBe(200);
     expect(ok.json).toMatchObject({ ownerType: 'salesInvoice', ownerId: id });
@@ -157,6 +159,10 @@ describe('parse-pdf', () => {
   it('üle piiri keha annab 413', async () => {
     const big = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(MAX_PDF_BYTES + 1)]);
     expect((await call(FIN, 'POST', '/api/sales-invoices/parse-pdf', undefined, { data: big, type: 'application/pdf' })).status).toBe(413);
+  });
+  it('rikutud PDF (%PDF-garbage) annab NO_TEXT, mitte 500', async () => {
+    const r = await call(FIN, 'POST', '/api/sales-invoices/parse-pdf', undefined, { data: Buffer.from('%PDF-garbage'), type: 'application/pdf' });
+    expect(r).toEqual({ status: 200, json: { ok: false, reason: 'NO_TEXT' } });
   });
   it('tundmatu vormingu PDF annab ettepaneku asemel põhjuse ega salvesta midagi', async () => {
     const r = await call(FIN, 'POST', '/api/sales-invoices/parse-pdf', undefined, { data: buildPdf('Suvaline tekst'), type: 'application/pdf' });

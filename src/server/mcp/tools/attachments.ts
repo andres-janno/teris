@@ -6,7 +6,7 @@ import { prisma } from '../../db.ts';
 import { canSeeFinance, defineTool, ToolContent, type McpContext } from '../context.ts';
 import { fieldLabel, fmtDateTime, limitRows, parseDateInput, pickOne, ToolInputError } from '../format.ts';
 import { ATTACHMENT_OWNER_TYPES, isGeoPoint, ownerNeedsFinance } from '../../../services/attachmentTypes.ts';
-import { OWNER_COLUMN, ownerRefOf } from '../../attachments.ts';
+import { OWNER_COLUMN, ownerRefOf, SALES_INVOICE_OWNER_MESSAGE } from '../../attachments.ts';
 import { tallinnDayStartIso } from '../../../services/attachmentMeta.ts';
 import { OWNER_LABEL_INCLUDE, ownerLabelOf } from '../../attachmentLabels.ts';
 import { resolveStoragePath, thumbKeyFor } from '../../attachmentStorage.ts';
@@ -35,7 +35,7 @@ export const attachmentTools = [
     },
     run: async (a, ctx) => {
       const finance = canSeeFinance(ctx);
-      if (a.ownerType && ownerNeedsFinance(a.ownerType) && !finance) throw new ToolInputError('Laokannete manused on nähtavad ainult finantsõigusega');
+      if (a.ownerType && ownerNeedsFinance(a.ownerType) && !finance) throw new ToolInputError(a.ownerType === 'salesInvoice' ? `${SALES_INVOICE_OWNER_MESSAGE} (vaja finantsõigust)` : 'Laokannete manused on nähtavad ainult finantsõigusega');
       const from = parseDateInput(a.from, 'from');
       const to = parseDateInput(a.to, 'to');
       const and: Prisma.AttachmentWhereInput[] = [];
@@ -145,7 +145,7 @@ export const attachmentTools = [
       description: z.string().max(500).optional().describe('Faili kirjeldus (nt "Arve 77, Testväetis OÜ"); kasutaja saab lehel muuta')
     },
     run: async (a, ctx) => {
-      if (ownerNeedsFinance(a.ownerType) && !canSeeFinance(ctx)) throw new ToolInputError('Laokannete manuseid saab lisada ainult finantsõigusega');
+      if (ownerNeedsFinance(a.ownerType) && !canSeeFinance(ctx)) throw new ToolInputError(a.ownerType === 'salesInvoice' ? 'Müügiarvete manuseid saab lisada ainult finantsõigusega' : 'Laokannete manuseid saab lisada ainult finantsõigusega');
       if (!secretsKey()) throw new ToolInputError(NO_UPLOAD_SECRET);
       const byName = async (rows: { id: string | number; name: string; extra?: string[] }[], kind: string) => {
         if (a.ownerId) {
