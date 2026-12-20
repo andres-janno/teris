@@ -6,6 +6,7 @@ import { formatDate } from '../services/dateFormat';
 import { formatQty } from '../services/units';
 import { quantitiesByUnit } from '../services/salesInvoiceRules';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
+import { SalesInvoiceDialog } from './SalesInvoiceDialog';
 import type { Article } from '../types/fieldWork';
 import type { RelatedParty } from '../types/party';
 import type { Warehouse } from '../types/stock';
@@ -25,7 +26,7 @@ interface Props {
   onChanged: () => void;           // laoseis muutus (arve salvestati/kustutati)
 }
 
-export const SalesInvoicesPanel: React.FC<Props> = ({ openInvoiceId, onOpenInvoiceConsumed, onChanged, articles }) => {
+export const SalesInvoicesPanel: React.FC<Props> = ({ openInvoiceId, onOpenInvoiceConsumed, onChanged, articles, warehouses }) => {
   const [invoices, setInvoices] = useState<SalesInvoiceDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<SalesInvoiceFilter>({});
@@ -51,9 +52,10 @@ export const SalesInvoicesPanel: React.FC<Props> = ({ openInvoiceId, onOpenInvoi
   }, [filter]);
   useEffect(() => { void reload(); }, [reload]);
 
-  useEffect(() => {
+  const loadBuyers = useCallback(() => {
     api.getParties().then((ps) => setBuyers(ps.filter((p) => p.roles.includes('CUSTOMER')))).catch(() => setBuyers([]));
   }, []);
+  useEffect(() => { loadBuyers(); }, [loadBuyers]);
 
   // laokandelt tulnud arve avamine
   useEffect(() => {
@@ -175,8 +177,16 @@ export const SalesInvoicesPanel: React.FC<Props> = ({ openInvoiceId, onOpenInvoi
         )}
       </Table>
 
-      {/* Müügiarve dialoog (form != null) lisatakse siia järgmises etapis */}
-      {form && null}
+      {form && (
+        <SalesInvoiceDialog
+          initial={form.initial}
+          articles={articles}
+          warehouses={warehouses}
+          buyers={buyers}
+          onClose={() => setForm(null)}
+          onSaved={() => { setForm(null); void reload(); loadBuyers(); onChanged(); }}
+        />
+      )}
     </>
   );
 };
