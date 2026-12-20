@@ -6,6 +6,7 @@ import { json, parseBody } from './http.ts';
 import { sessionUserOf } from './authGate.ts';
 import { parseStockDocument, stockRequiresFinance, stockCardFinanceFields } from './stockRules.ts';
 import { getDefaultWarehouseId, inventoryNotice, loadMovements, saveStockDocument, deleteStockDocument, saveWarehouse, recomputeArticleStock, StockValidationError } from './stock.ts';
+import { salesInvoiceLockMessage } from './salesInvoices.ts';
 import { fifoReplay, movementCost, sortMovements, stockAtDate } from './stockFifo.ts';
 import { workTypeDisplayName } from '../services/workTypeName.ts';
 import { convertQty } from '../services/units.ts';
@@ -329,9 +330,9 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
   if ((pathname === '/api/stock/documents' && method === 'POST') || (pathname.startsWith('/api/stock/documents/') && method === 'PUT')) {
     const id = method === 'PUT' ? idOf('/api/stock/documents/') : null;
     if (id) {
-      const linked = await prisma.stockDocument.findUnique({ where: { id }, select: { salesInvoice: { select: { invoiceNo: true } } } });
-      if (linked?.salesInvoice) {
-        json(res, { error: `Kanne on loodud müügiarvest ${linked.salesInvoice.invoiceNo} — muuda või kustuta müügiarve` }, 409);
+      const locked = await salesInvoiceLockMessage(prisma, id);
+      if (locked) {
+        json(res, { error: locked }, 409);
         return true;
       }
     }
@@ -360,9 +361,9 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
   }
   if (pathname.startsWith('/api/stock/documents/') && method === 'DELETE') {
     const id = idOf('/api/stock/documents/');
-    const linked = await prisma.stockDocument.findUnique({ where: { id }, select: { salesInvoice: { select: { invoiceNo: true } } } });
-    if (linked?.salesInvoice) {
-      json(res, { error: `Kanne on loodud müügiarvest ${linked.salesInvoice.invoiceNo} — muuda või kustuta müügiarve` }, 409);
+    const locked = await salesInvoiceLockMessage(prisma, id);
+    if (locked) {
+      json(res, { error: locked }, 409);
       return true;
     }
     try {

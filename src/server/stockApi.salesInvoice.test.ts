@@ -7,6 +7,7 @@ import { setSessionUserForTest } from './authGate';
 import { saveStockDocument } from './stock';
 import { saveSalesInvoice } from './salesInvoices';
 import { handleStock } from './stockApi';
+import { stockTools } from './mcp/tools/stock';
 
 const T = `test-tenant-stocksalesinv-${process.pid}`;
 const run = <R>(fn: () => Promise<R>): Promise<R> => runAsTenant(T, async () => await fn());
@@ -68,8 +69,8 @@ afterAll(async () => {
   await authDb().tenant.deleteMany({ where: { id: T } });
 });
 
+const MSG = 'Kanne on loodud müügiarvest OA-1 — muuda või kustuta müügiarve';
 describe('arve laokanded', () => {
-  const MSG = 'Kanne on loodud müügiarvest OA-1 — muuda või kustuta müügiarve';
   it('GET annab viite arvele', async () => {
     const r = await call('GET', `/api/stock/documents/${linkedDocId}`);
     expect(r.status).toBe(200);
@@ -92,5 +93,12 @@ describe('arve laokanded', () => {
     const plain = await run(() => prisma.stockDocument.findFirstOrThrow({ where: { salesInvoiceId: null } }));
     const r = await call('GET', `/api/stock/documents/${plain.id}`);
     expect(r.json).toMatchObject({ salesInvoiceId: null, salesInvoiceNo: null });
+  });
+  it('AI ühendus keeldub arve kande muutmisest ja kustutamisest', async () => {
+    const ctx = { user: ADMIN, license: { readOnly: false, modules: [] } } as never;
+    const tool = (name: string) => stockTools.find((x) => x.name === name) as unknown as { run: (a: object, c: never) => Promise<any> };
+    await expect(run(() => tool('update_stock_document').run({ documentId: linkedDocId, notes: 'x' }, ctx))).rejects.toThrow(MSG);
+    await expect(run(() => tool('delete_stock_document').run({ documentId: linkedDocId }, ctx))).rejects.toThrow(MSG);
+    expect(await run(() => prisma.stockDocument.count({ where: { id: linkedDocId } }))).toBe(1);
   });
 });

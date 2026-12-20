@@ -7,6 +7,12 @@ import { isGoods } from '../services/articleRules.ts';
 import { invoiceTotals, loadOversold, quantitiesByUnit, stockPlan } from '../services/salesInvoiceRules.ts';
 import type { SalesInvoiceDto, SalesInvoiceFilter, SalesInvoiceInput, SalesInvoiceLineDto } from '../types/salesInvoice.ts';
 
+/** Müügiarvest loodud laokannet muudetakse ainult arve kaudu: tagastab keelu teate või null. */
+export async function salesInvoiceLockMessage(db: Pick<TxClient, 'stockDocument'>, documentId: string): Promise<string | null> {
+  const linked = await db.stockDocument.findUnique({ where: { id: documentId }, select: { salesInvoice: { select: { invoiceNo: true } } } });
+  return linked?.salesInvoice ? `Kanne on loodud müügiarvest ${linked.salesInvoice.invoiceNo} — muuda või kustuta müügiarve` : null;
+}
+
 export class SalesInvoiceError extends Error {
   readonly status: number;
   constructor(message: string, status = 400) {

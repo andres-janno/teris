@@ -4,6 +4,7 @@ import { prisma, tenantTransaction } from '../../db.ts';
 import { convertQty } from '../../../services/units.ts';
 import { workTypeDisplayName } from '../../../services/workTypeName.ts';
 import { saveStockDocument, deleteStockDocument, inventoryNotice, StockValidationError } from '../../stock.ts';
+import { salesInvoiceLockMessage } from '../../salesInvoices.ts';
 import type { TxClient } from '../../db.ts';
 import type { StockDocumentInput } from '../../stockRules.ts';
 import { defineTool, canSeeFinance, type McpContext } from '../context.ts';
@@ -599,6 +600,8 @@ export const stockTools = [
         include: { lines: { orderBy: { sortOrder: 'asc' }, select: { articleId: true, quantity: true, amount: true, countedQty: true } } }
       });
       if (!old) throw new ToolInputError(`Laokannet "${a.documentId}" ei leitud — id leiad list_stock_movements vastusest (documentId)`);
+      const locked = await salesInvoiceLockMessage(prisma, old.id);
+      if (locked) throw new ToolInputError(locked);
       const kind = old.kind;
       const only = (field: string, kinds: string[]) => { throw new ToolInputError(`${field} sobib ainult kandele ${kinds.join('/')} (see kanne on ${kind})`); };
       if (a.toWarehouse !== undefined && kind !== 'TRANSFER') only('toWarehouse', ['TRANSFER']);
@@ -688,6 +691,8 @@ export const stockTools = [
     input: { documentId: z.string().min(1).describe('Laokande id (documentId)') },
     run: async (a) => {
       const view = await stockDocumentView(prisma, a.documentId);
+      const locked = await salesInvoiceLockMessage(prisma, a.documentId);
+      if (locked) throw new ToolInputError(locked);
       const old = await prisma.stockDocument.findUniqueOrThrow({ where: { id: a.documentId }, select: { date: true, warehouseId: true, toWarehouseId: true, lines: { select: { articleId: true } } } });
       const whIds = [old.warehouseId, old.toWarehouseId].filter((x): x is string => !!x);
       const touches = [...new Set(old.lines.map((l) => l.articleId))].flatMap((articleId) => whIds.map((warehouseId) => ({ articleId, warehouseId })));
