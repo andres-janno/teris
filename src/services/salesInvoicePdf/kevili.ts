@@ -1,4 +1,4 @@
-import type { PdfInvoiceLine, PdfInvoiceProposal } from '../../types/salesInvoice';
+import type { PdfInvoiceLine, PdfInvoiceProposal } from '../../types/salesInvoice.js';
 
 // Eesti kujuga arv: koma on kümnendmärk, tühik (ka nbsp) tuhandete eraldaja.
 function num(s: string): number {

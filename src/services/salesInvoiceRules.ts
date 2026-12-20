@@ -1,5 +1,5 @@
 // src/services/salesInvoiceRules.ts — müügiarve puhtad reeglid (kasutavad server ja klient; ainult tüübiimport)
-import type { SalesInvoiceInput, SalesInvoiceLineInput, UnitQty } from '../types/salesInvoice';
+import type { SalesInvoiceInput, SalesInvoiceLineInput, UnitQty } from '../types/salesInvoice.js';
 
 /** Lubatud ümardusviga koorma müügi ja netokaalu vahel (tonnides). */
 export const LOAD_TOLERANCE_T = 0.005;

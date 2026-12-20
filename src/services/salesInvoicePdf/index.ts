@@ -1,5 +1,5 @@
-import type { PdfInvoiceProposal } from '../../types/salesInvoice';
-import { parseKeviliInvoice } from './kevili';
+import type { PdfInvoiceProposal } from '../../types/salesInvoice.js';
+import { parseKeviliInvoice } from './kevili.js';
 
 const PARSERS: ((text: string) => PdfInvoiceProposal | null)[] = [parseKeviliInvoice];
 
