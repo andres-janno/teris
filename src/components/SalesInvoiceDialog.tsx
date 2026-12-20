@@ -95,7 +95,7 @@ const SalesInvoiceForm: React.FC<Omit<Props, 'initial'> & { invoice: SalesInvoic
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const [creditOptions, setCreditOptions] = useState<{ value: string; label: string }[]>([]);
   // päiseväljad, mida kasutaja on ise muutnud: PDF neid ei kirjuta üle (eeltäidetud vaikeväärtused ei lähe arvesse)
-  const touched = useRef(new Set<string>());
+  const touched = useRef(new Set<string>(invoice ? ['invoiceNo', 'date', 'warehouseId', 'vatRate'] : []));
   const setDate = (v: string) => { touched.current.add('date'); setDateRaw(v); };
   const setWarehouseId = (v: string) => { touched.current.add('warehouseId'); setWarehouseRaw(v); };
   const setVatRate = (v: number | null) => { touched.current.add('vatRate'); setVatRateRaw(v); };
@@ -144,23 +144,29 @@ const SalesInvoiceForm: React.FC<Omit<Props, 'initial'> & { invoice: SalesInvoic
     return next;
   }));
 
+  // viimased oleku väärtused: PDF-i lugemine on asünkroonne, sulundis olev render oleks aegunud
+  const latest = useRef({ rows, invoiceNo, dueDate, buyerId, contractNo, factoringContractNo });
+  latest.current = { rows, invoiceNo, dueDate, buyerId, contractNo, factoringContractNo };
+
   const applyProposal = async (p: EnrichedProposal) => {
+    // Esmalt rea asendamise küsimus: loobumisel ei muudeta midagi
+    if (latest.current.rows.some((r) => !isBlank(r))
+      && !(await confirmDialog('Vormil on juba read. Kas asendan need PDF-i ridadega?'))) return;
+    const cur = latest.current; // pärast ootamist uuesti
     const fill = <T,>(key: string, value: T | null | undefined, current: string, set: (v: T) => void) => {
       if (value == null || (typeof value === 'string' && value === '')) return;
       if (touched.current.has(key) || current !== '') return;
       set(value);
     };
-    if (!invoiceNo.trim()) setInvoiceNo(p.invoiceNo);
+    if (!touched.current.has('invoiceNo') && !cur.invoiceNo.trim()) setInvoiceNo(p.invoiceNo);
     if (!touched.current.has('date') && p.date) setDateRaw(p.date);
-    fill('dueDate', p.dueDate, dueDate, setDueDate);
-    fill('buyerId', p.buyerId, buyerId, setBuyerId);
+    fill('dueDate', p.dueDate, cur.dueDate, setDueDate);
+    fill('buyerId', p.buyerId, cur.buyerId, setBuyerId);
     if (!touched.current.has('warehouseId') && p.warehouseId) setWarehouseRaw(p.warehouseId);
-    fill('contractNo', p.contractNo, contractNo, setContractNo);
-    fill('factoringContractNo', p.factoringContractNo, factoringContractNo, setFactoringContractNo);
+    fill('contractNo', p.contractNo, cur.contractNo, setContractNo);
+    fill('factoringContractNo', p.factoringContractNo, cur.factoringContractNo, setFactoringContractNo);
     if (!touched.current.has('vatRate')) setVatRateRaw(p.vatRate);
 
-    const hasFilled = rows.some((r) => !isBlank(r));
-    if (hasFilled && !(await confirmDialog('Vormil on juba read. Kas asendan need PDF-i ridadega?'))) return;
     setRows(p.lines.length === 0 ? [emptyRow()] : p.lines.map((l) => ({
       articleId: l.articleId ?? '', description: l.description, buyerCode: l.buyerCode, quantity: l.quantity, unitPrice: l.unitPrice, amount: l.amount,
       amountManual: manualAmount(l.quantity, l.unitPrice, l.amount), grainLoadId: l.grainLoadId, warehouseId: l.warehouseId ?? '',
@@ -216,8 +222,13 @@ const SalesInvoiceForm: React.FC<Omit<Props, 'initial'> & { invoice: SalesInvoic
         }))
       };
       const saved = await api.saveSalesInvoice(input, invoice?.id);
-      const { failed } = await attachments.flushTo({ type: 'salesInvoice', id: saved.id });
-      if (failed > 0) await alertDialog(`Arve on salvestatud, aga ${failed} faili jäi üles laadimata. Ava arve uuesti ja lisa need käsitsi.`);
+      // Arve on salvestatud: manuste viga ei tohi näida salvestamise veana ega lubada duplikaadi loomist
+      try {
+        const { failed } = await attachments.flushTo({ type: 'salesInvoice', id: saved.id });
+        if (failed > 0) await alertDialog(`Arve on salvestatud, aga ${failed} faili jäi üles laadimata. Ava arve uuesti ja lisa need käsitsi.`);
+      } catch {
+        await alertDialog('Arve on salvestatud, aga failide üleslaadimine ebaõnnestus. Ava arve uuesti ja lisa failid käsitsi.');
+      }
       onSaved();
     } catch (err) {
       alertDialog(errorText(err, 'Müügiarve salvestamine ebaõnnestus'));
@@ -243,7 +254,7 @@ const SalesInvoiceForm: React.FC<Omit<Props, 'initial'> & { invoice: SalesInvoic
             {pdfNotice && <Alert tone="warning" className="mb-3">{pdfNotice}</Alert>}
             <FormGrid cols={3}>
               <Field label="Arve nr *" htmlFor="si-no">
-                <Input id="si-no" required value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
+                <Input id="si-no" required value={invoiceNo} onChange={(e) => { touched.current.add('invoiceNo'); setInvoiceNo(e.target.value); }} />
               </Field>
               <Field label="Kuupäev *" htmlFor="si-date">
                 <DateInput id="si-date" required value={date} onChange={setDate} />
