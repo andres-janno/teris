@@ -16,12 +16,11 @@ export function normalizePdfText(raw: string): string {
 let timeoutMs = TIMEOUT_MS;
 export function setPdfTimeoutForTests(ms: number | null): void { timeoutMs = ms ?? TIMEOUT_MS; }
 
-async function extract(filePath: string): Promise<string | null> {
+async function extract(data: Uint8Array): Promise<string | null> {
   let task: { destroy: () => Promise<void> } | undefined;
   let timer: NodeJS.Timeout | undefined;
   try {
     const { extractText, getDocumentProxy } = await import('unpdf');
-    const data = new Uint8Array(await readFile(filePath));
     // Kogu töö (parsimine + tekst) on ajapiiri all: rippuv PDF ei jäta järjekorda igaveseks kinni.
     const work = (async () => {
       const pdf = await getDocumentProxy(data);
@@ -43,8 +42,20 @@ async function extract(filePath: string): Promise<string | null> {
   }
 }
 
-export function extractPdfText(filePath: string): Promise<string | null> {
-  const run = chain.then(() => extract(filePath));
+/** PDF baitidest tekst; sama järjekord ja ajapiir mis failil. */
+export function extractPdfTextFromBuffer(data: Uint8Array): Promise<string | null> {
+  const run = chain.then(() => extract(data));
   chain = run.catch(() => undefined);
   return run;
+}
+
+export async function extractPdfText(filePath: string): Promise<string | null> {
+  let data: Uint8Array;
+  try {
+    data = new Uint8Array(await readFile(filePath));
+  } catch (err) {
+    console.error('[pdfText]', err instanceof Error ? err.message : err);
+    return null;
+  }
+  return extractPdfTextFromBuffer(data);
 }
