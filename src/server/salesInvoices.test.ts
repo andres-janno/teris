@@ -85,6 +85,13 @@ describe('müügiarved', () => {
     expect(await qty(s.rongu)).toBe(88);
   });
 
+  it('kreeditarve algne arve peab olema olemas, sama ostjaga ja mitte arve ise', async () => {
+    const other = (await run(() => prisma.relatedParty.create({ data: { name: 'Teine ostja', roles: ['CUSTOMER'] } }))).id;
+    await expect(save(null, inv('KA-3', [{ quantity: -1, amount: -205 }], { creditOfId: first, buyerId: other }))).rejects.toThrow('Kreeditarve ostja peab olema sama');
+    await expect(save(first, inv('OA-1', [{}], { creditOfId: first }))).rejects.toThrow('Arve ei saa olla iseenda kreeditarve');
+    await run(() => prisma.relatedParty.delete({ where: { id: other } }));
+  });
+
   it('raha- ja teenuserida laokannet ei loo', async () => {
     const id = await save(null, inv('OA-2', [{ quantity: null, unitPrice: null, amount: 50 }, { articleId: s.service, quantity: 1, amount: 80 }]));
     expect(await run(() => prisma.stockDocument.count({ where: { salesInvoiceId: id } }))).toBe(0);

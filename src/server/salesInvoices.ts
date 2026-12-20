@@ -39,8 +39,11 @@ async function assertInput(tx: TxClient, id: string | null, input: SalesInvoiceI
   if (arts.length !== artIds.length) throw new SalesInvoiceError('Artiklit ei leitud');
   const goods = new Map(arts.map((a) => [a.id, isGoods(a.category.group)]));
 
-  if (input.creditOfId && !(await tx.salesInvoice.findUnique({ where: { id: input.creditOfId }, select: { id: true } }))) {
-    throw new SalesInvoiceError('Algset arvet ei leitud');
+  if (input.creditOfId) {
+    if (id && input.creditOfId === id) throw new SalesInvoiceError('Arve ei saa olla iseenda kreeditarve');
+    const original = await tx.salesInvoice.findUnique({ where: { id: input.creditOfId }, select: { buyerId: true } });
+    if (!original) throw new SalesInvoiceError('Algset arvet ei leitud');
+    if (original.buyerId !== input.buyerId) throw new SalesInvoiceError('Kreeditarve ostja peab olema sama, mis algsel arvel');
   }
   const dup = await tx.salesInvoice.findFirst({ where: { buyerId: input.buyerId, invoiceNo: input.invoiceNo, ...(id ? { id: { not: id } } : {}) }, select: { id: true } });
   if (dup) throw new SalesInvoiceError(`Arve ${input.invoiceNo} on selle ostja kohta juba sisestatud`);
@@ -64,6 +67,16 @@ async function assertInput(tx: TxClient, id: string | null, input: SalesInvoiceI
   return goods;
 }
 
+// Kreeditarve sissetuleku kustutamine võib ebaõnnestuda (kaup on juba edasi antud): viga tuleb arusaadava tekstiga
+async function removeStockDocuments(tx: TxClient, docIds: string[]): Promise<void> {
+  try {
+    for (const docId of docIds) await deleteStockDocument(tx, docId);
+  } catch (e) {
+    if (e instanceof StockValidationError) throw new SalesInvoiceError(e.message);
+    throw e;
+  }
+}
+
 export async function saveSalesInvoice(tx: TxClient, id: string | null, input: SalesInvoiceInput): Promise<string> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('sales-invoice:' || current_setting('app.tenant_id')))`;
   if (id && !(await tx.salesInvoice.findUnique({ where: { id }, select: { id: true } }))) throw new SalesInvoiceError('Arvet ei leitud', 404);
@@ -83,7 +96,7 @@ export async function saveSalesInvoice(tx: TxClient, id: string | null, input: S
     await tx.salesInvoiceLine.deleteMany({ where: { invoiceId: id } });
     await tx.salesInvoice.update({ where: { id }, data: { ...header, lines: { create: lines } } });
     const old = await tx.stockDocument.findMany({ where: { salesInvoiceId: id }, select: { id: true } });
-    for (const d of old) await deleteStockDocument(tx, d.id);
+    await removeStockDocuments(tx, old.map((d) => d.id));
   } else {
     invoiceId = (await tx.salesInvoice.create({ data: { ...header, lines: { create: lines } } })).id;
   }
@@ -107,7 +120,7 @@ export async function saveSalesInvoice(tx: TxClient, id: string | null, input: S
 export async function deleteSalesInvoice(tx: TxClient, id: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('sales-invoice:' || current_setting('app.tenant_id')))`;
   const docs = await tx.stockDocument.findMany({ where: { salesInvoiceId: id }, select: { id: true } });
-  for (const d of docs) await deleteStockDocument(tx, d.id);
+  await removeStockDocuments(tx, docs.map((d) => d.id));
   await tx.salesInvoice.delete({ where: { id } });
 }
 
