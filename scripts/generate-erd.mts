@@ -105,13 +105,14 @@ const DOMAINS: Domain[] = [
   {
     title: 'Laoarvestus',
     intro: 'Kulumaterjalide laod, laokanded ja laoseisu koond. Põllutöö kande materjalid kantakse maha kande lao (`WorkEntry.warehouseId`) järgi.',
-    models: ['Warehouse', 'StockDocument', 'StockDocumentLine', 'ArticleStock', 'HarvestLot', 'HarvestLotWeighing', 'HarvestLotWeighingField', 'HarvestLotField', 'GrainLoad', 'HarvestLotCost'],
+    models: ['Warehouse', 'StockDocument', 'StockDocumentLine', 'ArticleStock', 'HarvestLot', 'HarvestLotWeighing', 'HarvestLotWeighingField', 'HarvestLotField', 'GrainLoad', 'HarvestLotCost', 'SalesInvoice', 'SalesInvoiceLine'],
     notes: [
       '`warehouses` — laod; täpselt üks põhiladu (`isDefault`); valikuline seos huvipunktiga (`poiId`).',
       '`stock_documents` / `stock_document_lines` — laokanded: arvele võtmine (summa km-ta), mahakandmine (põhjus), ülekanne (lähte- ja sihtladu). `fifoCost` ja `shortageQty` arvutab süsteem.',
       '`article_stock` — laoseisu koond materjali ja lao kaupa (kogus, väärtus, hindamata kogus); kirjutab ainult ümberarvutus.',
       '`work_entries.warehouseId` — ladu, kust kande materjalid võetakse (tühi = põhiladu).',
       '`harvest_lots` — saagipartii (hooaeg + kultuur + ladu): koristuskanded viitavad partiile (`work_entries.harvestLotId`); `harvest_lot_weighings` — kaalumised (terade lao sissetulek, hindamata); `harvest_lot_costs` — kuivatuskulud (teenus või kaup); suletud partii jaotab punkri kaalu kanderidadele (`harvestTonnesManual` = käsitsi tonnid).',
+      '`sales_invoices` / `sales_invoice_lines` — müügiarved: salvestamine loob laokanded (mahakandmine, `stock_documents.salesInvoiceId`); read võivad viidata Kevili koormale.',
       'FIFO: liikumised arvutatakse iga muudatuse järel materjali kaupa uuesti (`src/server/stock.ts`); põllutöö kande materjalirea `unitPrice` = FIFO hind.'
     ]
   },
@@ -162,6 +163,8 @@ const DESCRIPTIONS: Record<string, string> = {
   HarvestLotCost: 'Partii kuivatuskulu (teenus või kaup)',
   HarvestLotWeighingField: 'Kaalumisel olnud vilja põld (vabatahtlik; mitme põllu koorem punkrite järgi)',
   HarvestLotField: 'Märge „Põld kaalutud“ partiis',
+  SalesInvoice: 'Müügiarve: ostja, ladu, KM määr; salvestamine loob laokanded',
+  SalesInvoiceLine: 'Müügiarve rida: materjal, kogus, hind, summa km-ta; valikuline Kevili koorem',
   GrainLoad: 'Kevili koorem (import): kaalud, niiskus, kvaliteet; seotud kaalumise või ülekandega',
   RelatedParty: 'Seotud isik/ettevõte: töötaja, omanik, operaator, partner',
   User: 'Rakenduse kasutaja (ettevõtte), rollid',
