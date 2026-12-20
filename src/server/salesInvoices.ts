@@ -60,7 +60,7 @@ async function assertInput(tx: TxClient, id: string | null, input: SalesInvoiceI
     const soldOthers = others.reduce((s, l) => s + (l.quantity ?? 0), 0);
     const soldHere = input.lines.filter((l) => l.grainLoadId === loadId).reduce((s, l) => s + (l.quantity ?? 0), 0);
     if (loadOversold(load.netTonnes, soldOthers, soldHere)) {
-      const nos = [...new Set(others.map((l) => l.invoice.invoiceNo))];
+      const nos = [...new Set(others.map((l) => l.invoice.invoiceNo))].sort((a, b) => a.localeCompare(b, 'et'));
       throw new SalesInvoiceError(`Koorem ${load.waybillNo} (${fmtTonnes(load.netTonnes)} t) on juba müüdud arvetel ${nos.join(', ')}`);
     }
   }
