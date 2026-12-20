@@ -56,6 +56,15 @@ export async function changeArticleUnit(tx: TxClient, articleId: string, fromUni
     });
   }
 
+  // Müügiarve read: kogus on artikli ühikus, summa jääb samaks (ühikuhind jagatakse teguriga)
+  const salesLines = await tx.salesInvoiceLine.findMany({ where: { articleId, quantity: { not: null } }, select: { id: true, quantity: true, unitPrice: true } });
+  for (const l of salesLines) {
+    await tx.salesInvoiceLine.update({
+      where: { id: l.id },
+      data: { quantity: scale(l.quantity, factor), unitPrice: l.unitPrice == null ? null : l.unitPrice.div(factor).toDecimalPlaces(4) }
+    });
+  }
+
   await tx.article.update({ where: { id: articleId }, data: { unit: toUnit } });
   await recomputeArticleStock(tx, [articleId]);
 }

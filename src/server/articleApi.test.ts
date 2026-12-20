@@ -115,6 +115,53 @@ describe('artikli asendamine', () => {
   });
 });
 
+describe('artikkel ja müügiarve read', () => {
+  const makeInvoice = async (articleId: string, quantity: number | null, unitPrice: number | null, amount: number) => {
+    const wh = (await prisma.warehouse.findFirst({}))?.id ?? (await prisma.warehouse.create({ data: { name: 'Müügiladu' } })).id;
+    const buyer = await prisma.relatedParty.create({ data: { name: `Ostja ${Math.random()}`, roles: ['CUSTOMER'] } });
+    return prisma.salesInvoice.create({
+      data: { invoiceNo: `AP-${Math.random()}`, date: d('2026-04-01'), buyerId: buyer.id, warehouseId: wh, lines: { create: [{ articleId, quantity, unitPrice, amount }] } },
+      include: { lines: true }
+    });
+  };
+  const cleanup = async () => { await prisma.salesInvoice.deleteMany({}); await prisma.relatedParty.deleteMany({}); };
+
+  it('asendamine viib müügiarve read sihtartiklile ja teisendab koguse ning ühikuhinna', async () => {
+    const [src, tgt] = await run(() => Promise.all([
+      prisma.article.create({ data: { name: 'Müük kg', categoryId: cat.seed, unit: 'kg' } }),
+      prisma.article.create({ data: { name: 'Müük t', categoryId: cat.seed, unit: 't' } })
+    ]));
+    const inv = await run(() => makeInvoice(src.id, 2000, 0.2, 400));
+    const r = await call('POST', `/api/articles/${src.id}/merge`, { targetId: tgt.id });
+    expect(r.status).toBe(200);
+    const line = await run(() => prisma.salesInvoiceLine.findUniqueOrThrow({ where: { id: inv.lines[0].id } }));
+    expect(line.articleId).toBe(tgt.id);
+    expect(line.quantity).toBe(2);
+    expect(Number(line.unitPrice)).toBeCloseTo(200, 4);
+    expect(Number(line.amount)).toBe(400);
+    await run(cleanup);
+  });
+  it('asendamine ei kuku, kui müügiarve rea ühikut ei saa teisendada', async () => {
+    const [src, tgt] = await run(() => Promise.all([
+      prisma.article.create({ data: { name: 'Müük l', categoryId: cat.seed, unit: 'l' } }),
+      prisma.article.create({ data: { name: 'Müük tk', categoryId: cat.seed, unit: 'tk' } })
+    ]));
+    await run(() => makeInvoice(src.id, 3, 10, 30));
+    const r = await call('POST', `/api/articles/${src.id}/merge`, { targetId: tgt.id });
+    expect(r.status).toBe(409);
+    expect(r.json.error).toContain('müügiarve rida');
+    await run(cleanup);
+  });
+  it('kustutamine on keelatud, kui artikkel on müügiarvel (ka ainult rahareana)', async () => {
+    const a = await run(() => prisma.article.create({ data: { name: 'Müük raha', categoryId: cat.otherService, unit: 'h' } }));
+    await run(() => makeInvoice(a.id, null, null, 15));
+    const r = await call('DELETE', `/api/articles/${a.id}`);
+    expect(r.status).toBe(409);
+    expect(r.json.error).toContain('müügiarve real');
+    await run(cleanup);
+  });
+});
+
 describe('teenuse ja kauba vahetus', () => {
   it('kulumaterjalina kasutatavat kaupa ei saa teenuseks muuta', async () => {
     const a = await run(() => prisma.article.create({ data: { name: 'Muu kulu', categoryId: cat.otherConsumable, unit: 'kg' } }));

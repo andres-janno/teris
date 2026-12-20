@@ -83,4 +83,27 @@ describe('changeArticleUnit', () => {
     expect(planLine?.ratePerHa).toBe(500);
     expect(stock?.qty).toBe(4000);
   });
+  it('teisendab müügiarve rea koguse ja ühikuhinna; summa jääb samaks', async () => {
+    await run(async () => {
+      const art = await prisma.article.create({ data: { name: 'Müügiseeme', categoryId: (await prisma.article.findUniqueOrThrow({ where: { id: articleId } })).categoryId, unit: 'kott' } });
+      const buyer = await prisma.relatedParty.create({ data: { name: 'Ostja', roles: ['CUSTOMER'] } });
+      const inv = await prisma.salesInvoice.create({
+        data: {
+          invoiceNo: 'U-1', date: d('2026-04-01'), buyerId: buyer.id, warehouseId: mainWh,
+          lines: { create: [
+            { articleId: art.id, quantity: 4, unitPrice: 100, amount: 400 },
+            { articleId: art.id, quantity: null, unitPrice: null, amount: 50 }
+          ] }
+        }
+      });
+      await tenantTransaction((tx) => changeArticleUnit(tx, art.id, 'kott', 'kg', 500));
+      const lines = await prisma.salesInvoiceLine.findMany({ where: { invoiceId: inv.id }, orderBy: { amount: 'desc' } });
+      expect(lines[0].quantity).toBe(2000);
+      expect(Number(lines[0].unitPrice)).toBeCloseTo(0.2, 4);
+      expect(Number(lines[0].amount)).toBe(400);
+      expect(lines[1].quantity).toBeNull();
+      await prisma.salesInvoice.deleteMany({});
+      await prisma.relatedParty.deleteMany({});
+    });
+  });
 });

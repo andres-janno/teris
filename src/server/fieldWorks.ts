@@ -698,8 +698,11 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
     const isGoods = source.categoryId ? (await prisma.articleCategory.findUnique({ where: { id: source.categoryId }, select: { group: true } }))?.group !== 'SERVICE' : true;
     const lotCostLines = await prisma.harvestLotCost.findMany({ where: { articleId: source.id }, select: { id: true, quantity: true } });
     const convertibleLotCosts = isGoods ? lotCostLines.length : 0;
-    if ((docLines.length || convertibleLotCosts) && convertQty(1, source.unit, target.unit) === null) {
-      const what = [docLines.length ? `${docLines.length} laokande rida` : null, convertibleLotCosts ? `${convertibleLotCosts} kuivatuskulu rida` : null].filter(Boolean).join(' ja ');
+    // Müügiarve read: kogus on artikli laoühikus (raharead ilma koguseta ei vaja teisendust)
+    const salesLines = await prisma.salesInvoiceLine.findMany({ where: { articleId: source.id }, select: { id: true, quantity: true, unitPrice: true } });
+    const convertibleSalesLines = salesLines.filter((l) => l.quantity !== null).length;
+    if ((docLines.length || convertibleLotCosts || convertibleSalesLines) && convertQty(1, source.unit, target.unit) === null) {
+      const what = [docLines.length ? `${docLines.length} laokande rida` : null, convertibleSalesLines ? `${convertibleSalesLines} müügiarve rida` : null, convertibleLotCosts ? `${convertibleLotCosts} kuivatuskulu rida` : null].filter(Boolean).join(' ja ');
       json(res, { error: `Artiklil on ${what} ühikus "${source.unit}", mida ei saa ühikusse "${target.unit}" teisendada.` }, 409);
       return true;
     }
@@ -729,6 +732,19 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
         await tx.harvestLotCost.update({ where: { id: l.id }, data: { articleId: target.id, ...(isGoods ? { quantity: convertQty(l.quantity, source.unit, target.unit)! } : {}) } });
       }
       await tx.harvestLot.updateMany({ where: { articleId: source.id }, data: { articleId: target.id } });
+      // Müügiarve read: kogus teisendatakse, ühikuhind pöördvõrdeliselt (summa jääb samaks)
+      const salesFactor = convertQty(1, source.unit, target.unit);
+      for (const l of salesLines) {
+        await tx.salesInvoiceLine.update({
+          where: { id: l.id },
+          data: {
+            articleId: target.id,
+            ...(l.quantity !== null && salesFactor !== null
+              ? { quantity: convertQty(l.quantity, source.unit, target.unit)!, unitPrice: l.unitPrice == null ? null : l.unitPrice.div(salesFactor).toDecimalPlaces(4) }
+              : {})
+          }
+        });
+      }
       const aliases = [...new Set([...target.aliases, ...source.aliases, nameKey(source.name)])].filter((a) => a !== nameKey(target.name));
       // Sihtmaterjali tühjad PRIA väljad täidetakse asendatava omadest
       await tx.article.update({
@@ -777,20 +793,22 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       return true;
     }
     // Materjal võib olla kasutusel nii kannetes kui ka tööde plaanides (mõlemad keelavad kustutamise)
-    const [usedInEntries, usedInPlans, usedInStock, usedInLots, usedInLotCosts] = await Promise.all([
+    const [usedInEntries, usedInPlans, usedInStock, usedInLots, usedInLotCosts, usedInSales] = await Promise.all([
       prisma.workEntryLine.count({ where: { articleId: id } }),
       prisma.fieldWorkLine.count({ where: { articleId: id } }),
       prisma.stockDocumentLine.count({ where: { articleId: id } }),
       prisma.harvestLot.count({ where: { articleId: id } }),
-      prisma.harvestLotCost.count({ where: { articleId: id } })
+      prisma.harvestLotCost.count({ where: { articleId: id } }),
+      prisma.salesInvoiceLine.count({ where: { articleId: id } })
     ]);
-    if (usedInEntries || usedInPlans || usedInStock || usedInLots || usedInLotCosts) {
+    if (usedInEntries || usedInPlans || usedInStock || usedInLots || usedInLotCosts || usedInSales) {
       const where = [
         usedInEntries ? `${usedInEntries} kandes` : null,
         usedInPlans ? `${usedInPlans} töö plaanis` : null,
         usedInStock ? `${usedInStock} laokandes` : null,
         usedInLots ? `${usedInLots} saagipartiis` : null,
-        usedInLotCosts ? `${usedInLotCosts} partii kuivatuskulus` : null
+        usedInLotCosts ? `${usedInLotCosts} partii kuivatuskulus` : null,
+        usedInSales ? `${usedInSales} müügiarve real` : null
       ].filter(Boolean).join(' ja ');
       json(res, { error: `Artikkel on kasutusel ${where}. Märgi see mitteaktiivseks.` }, 409);
       return true;
