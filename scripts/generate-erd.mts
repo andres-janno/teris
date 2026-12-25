@@ -23,8 +23,11 @@ const DOMAINS: Domain[] = [
   {
     title: 'Põllud, hooajad ja kultuurid',
     intro: 'Põld on püsiv kirje; iga hooaja andmed (pindala, kultuur, piir, saak) on eraldi hooaja põllu kirjes. Katastriüksused seotakse hooaja põlluga koos omandi ja kuludega.',
-    models: ['Season', 'Field', 'FieldSeason', 'CadastralParcel', 'FieldCadastralParcel', 'Crop', 'CropVariety', 'SoilSample'],
-    notes: ['Mullaproovid seotakse põlluga massiivi numbri järgi (`fieldCode`) ja kaardil asukoha järgi, mitte võõrvõtmega.']
+    models: ['Season', 'Field', 'FieldSeason', 'CadastralParcel', 'FieldCadastralParcel', 'Crop', 'CropVariety', 'SoilSample', 'FieldSeasonRestriction'],
+    notes: [
+      'Mullaproovid seotakse põlluga massiivi numbri järgi (`fieldCode`) ja kaardil asukoha järgi, mitte võõrvõtmega.',
+      'Põllupiirangute read (`field_season_restrictions`) kirjutab ainult taustaarvutus `src/server/restrictions/runner.ts`.'
+    ]
   },
   {
     title: 'Põllutööd ja kanded',
@@ -99,7 +102,7 @@ const DOMAINS: Domain[] = [
   {
     title: 'Masinapark, telemeetria ja objektid',
     intro: 'Masinad, haakeriistad ja telemeetriaseadmed. Seadme omand (ettevõttele kuulumise periood) ja paigaldus masinale/haakeriistale on ajaliste kirjetena; telemeetria mõõtmised ise on eraldi telemeetria andmebaasis.',
-    models: ['Vehicle', 'Implement', 'TelemetryDevice', 'DeviceOwnership', 'DeviceAssignment', 'ImplementAssignment', 'PointOfInterest'],
+    models: ['Vehicle', 'Implement', 'TelemetryDevice', 'DeviceOwnership', 'DeviceAssignment', 'ImplementAssignment', 'VehicleTrip', 'VehicleTripField', 'VehicleTripGap', 'TripImportState', 'PointOfInterest'],
     notes: ['Telemeetria (GPS, süüde, kiirus jm) on eraldi TimescaleDB andmebaasis (`measurements`), seotud seadme IMEI kaudu.']
   },
   {
@@ -117,25 +120,72 @@ const DOMAINS: Domain[] = [
     ]
   },
   {
+    title: 'Ilm',
+    intro: 'ERA5-Landi ilmaandmed ruutude (0,1° ruudustik, ~9 km) kaupa. Tabelid `WeatherPoint` ja `WeatherDaily` on **ettevõtteülesed**: neil pole `tenant_id`-d ega RLS-i, sama ruudu põllud kasutavad ühte punkti. Hooaeg seotakse ruuduga (`FieldSeason.weatherPointId`, nullimine kustutamisel), kokkuvõtted arvutatakse päevaandmetest päringu ajal ega salvestu. Tunniprognoos (`WeatherForecastCell`) on samuti ettevõtteülene; pritsimisreeglid ja CDS võti on ettevõttepõhised.',
+    models: ['WeatherPoint', 'WeatherDaily', 'TenantWeatherCredential', 'WeatherForecastCell', 'SprayWeatherRule'],
+    notes: [
+      '**CDS võtme voog:** ilmaandmed on ühised, aga laadimiseks on vaja võtit. Ettevõtte admin salvestab võtme menüüs „Ilmaandmete ühendus“ (`PUT /api/weather/credential`; server kontrollib võtit CDS-is ja salvestab krüpteeritult). Laadija valib punkti jaoks võtme ettevõtete seast, kellel on (a) kehtiv `WEATHER` litsents, (b) selle punktiga seotud hooaegu ja (c) salvestatud võti; järjekord: viimati kasutatud esimesena. 401/403 märgitakse võtme `lastError`-iks ja proovitakse järgmist; edu seab `lastUsedAt`. Kui ühelgi kandidaadil võtit pole, jääb punkti `lastError` = „Ühelgi selle ruudu ettevõttel pole CDS võtit“ ja `failCount` ei kasva. Võtmeid loetakse üle ettevõtete `authDb()` kaudu (BYPASSRLS). Keskkonnamuutuja `CDS_API_KEY` ei kasutata.',
+      '`Crop.gddBaseC` ja `CatalogCrop.gddBaseC` (Float, vaikimisi 5): temperatuurisumma (GDD) baas °C; platvormi kataloogist loodud kultuur pärib selle (nt mais 10).'
+    ]
+  },
+  {
+    title: 'PRIA',
+    intro: 'Põlluraamatu andmevahetus PRIA-ga ja PRIA registrid. Põllud, saatmise seis ja aasta seis on ettevõttepõhised; registrid (taimekaitsevahendid, väetised, sordid, klassifikaatorid) on ettevõtteülesed.',
+    models: ['PriaField', 'PriaActivitySync', 'PriaYearState', 'PriaPlantProtectionProduct', 'PriaPlantProtectionUse', 'PriaFertilizer', 'PriaVariety', 'PriaClassifier', 'PriaRegistrySync'],
+    notes: [
+      'Üks kanne võib PRIA-sse minna mitme osana (`partNo`): väetamisel ja lupjamisel osa materjali kohta, muidu 0. Kande kustutamisel jääb saatmise rida alles (`workEntryId` tühi).',
+      'Registrist kadunud toodet ei kustutata, vaid märgitakse `activeInRegister` = false. Taimekaitsevahendi kasutusalad kirjutab laadija iga kord uuesti (`src/server/pria/registries.ts`).'
+    ]
+  },
+  {
+    title: 'Manused',
+    intro: 'Kõigi manuste ühine tabel. Igal omanikutüübil on oma viiteveerg ja täidetud on täpselt üks (andmebaasi CHECK `attachments_one_owner`). Failid on serveri kettal, tabelis on ainult kirje.',
+    models: ['Attachment'],
+    notes: ['Laokande ja müügiarve manuseid näeb ainult finantsjuht ja admin.']
+  },
+  {
     title: 'Isikud, kasutajad ja tugi',
     intro: 'Seotud isikud (töötajad, omanikud, operaatorid, partnerid) ja rakenduse kasutajad. Tugiligipääs lubab teenusepakkujal ettevõtte andmeid ajutiselt vaadata.',
     models: ['RelatedParty', 'User', 'Session', 'PasswordToken', 'SupportGrant', 'SupportAccessLog', 'ApiKey']
   },
   {
     title: 'Platvorm (teenusepakkuja)',
-    intro: 'Ettevõtted, litsentsid, platvormi kasutajad, algkataloog uue ettevõtte jaoks, abiartiklid ja landing-lehe andmed. Need tabelid ei ole ettevõttepõhised.',
-    models: ['Tenant', 'TenantLicense', 'PlatformUser', 'PlatformSession', 'PlatformAuditLog', 'SupportSession', 'HelpArticle', 'CatalogCrop', 'CatalogCropVariety', 'CatalogWorkType', 'CatalogWorkTemplate', 'CatalogWorkTemplateItem', 'LandingEvent', 'InterestRequest', 'PlatformSetting']
+    intro: 'Ettevõtted, litsentsid, platvormi kasutajad, algkataloog uue ettevõtte jaoks, abiartiklid, väljalasketeated ja landing-lehe andmed. Need tabelid ei ole ettevõttepõhised.',
+    models: ['Tenant', 'TenantLicense', 'PlatformUser', 'PlatformSession', 'PlatformAuditLog', 'SupportSession', 'HelpArticle', 'HelpArticleVersion', 'ReleaseNote', 'ReleaseNoteDelivery', 'CatalogCrop', 'CatalogCropVariety', 'CatalogWorkType', 'CatalogWorkTemplate', 'CatalogWorkTemplateItem', 'LandingEvent', 'InterestRequest', 'PlatformSetting']
   }
 ];
 
 // Tabelite lühikirjeldused (Prismas pole /// kommentaare)
 const DESCRIPTIONS: Record<string, string> = {
+  VehicleTrip: 'Seadme sõit (süüde sisse → välja), tuletatud telemeetriast; põldude ha summa (`areaHa`); muudetav märkus; admin saab sõidu kustutada müraks (`deletedAt`, `deletedBy`) ja taastada, import kustutatud sõitu ei muuda ega loo selle ajale uut',
+  VehicleTripField: 'Sõidu osa ühel põllul (hooajal): põllul oldud aeg, ha haakeriista laiusega põllu piires, kütus põllul ja koos teekütuse osaga; haakeriist teabena (mitte FK)',
+  VehicleTripGap: 'Kahe järjestikuse kustutamata sõidu vahe, kus on jälgimata töö märke (toide < 6 V, seade vaikis, paagitase langes, asukoht hüppas, CAN mootoritunnid kasvasid); võti järgmine sõit (`nextTripId`); tuletatud impordis; kontrolli märge (`reviewedAt`, `reviewedBy`, `reviewNote`) jääb ümberarvutusel alles, kontrollitud vahet ei kustutata',
+  TripImportState: 'Seadme sõitude impordi olek (lõplik kuni, viimane viga, kohtade ja seoste sõrmejälg)',
+  WeatherPoint: 'Ilmaruut: keskpunkt (`lat`, `lon`, unikaalne paar), `hasData` (false = üle vee), laetud vahemik (`loadedFrom`, `loadedUntil`), `finalUntil` (kuni selle päevani andmed lõplikud), laadimise olek (`lastAttemptAt`, `lastSuccessAt`, `lastError`, `failCount`)',
+  TenantWeatherCredential: 'Ettevõtte oma Copernicuse (CDS) API võti: `tenantId` (unikaalne, üks võti ettevõtte kohta), `cdsKeyEnc` (AES-256-GCM, võti `SECRETS_KEY`; kliendile ei tagastata kunagi), `updatedAt`/`updatedBy` (kes ja millal salvestas), `lastUsedAt` (viimane edukas laadimine), `lastError` (viimane 401/403 selle võtmega)',
+  WeatherDaily: 'Punkti päev (võti `pointId` + `date`, Tallinna kalendripäev): `tMin`, `tMax`, `tMean` °C, `precipMm`, `potEvapMm` (Makkinki valem päikesekiirgusest ja keskmisest temperatuurist), `soilMoisture1` (0–7 cm), `soilMoisture2` (7–28 cm), `isFinal` (false = ERA5T esialgne)',
+  FieldSeasonRestriction: 'Hooaja põllu piirang: üks rida liigi kohta; pindala põllu sees (kraavil pikkus), põllu sisse jääv kuju, allikad, arvutamise aeg',
+  WeatherForecastCell: 'Met Norway tunniprognoos 0,05° ruudu kohta (vahemälu): tunnid, aegumine, viimane laadimisviga',
+  SprayWeatherRule: 'Ettevõtte pritsimisreeglid (tuul, puhangud, sademed, temperatuur, niiskus, akna pikkus); rida puudub = vaikeväärtused; muudab ainult admin',
+  PriaField: 'PRIA põld aasta kaupa, toodud PRIA päringust: põllu nr, massiiv, pindala, kultuuri kood, piir',
+  PriaActivitySync: 'Kande osa PRIA-sse saatmise seis: andmevahetuse ID, viimati saadetud sisu, vastus ja vead',
+  PriaYearState: 'Ettevõtte PRIA aasta seis: viimane toomine, ainult PRIA-s olevad tegevused, saatmise lukk',
+  PriaPlantProtectionProduct: 'Taimekaitsevahendite registri toode: reg nr, toimeained, loa lõpp, kas registris kehtiv',
+  PriaPlantProtectionUse: 'Taimekaitsevahendi kasutusala: kultuur, kahjustajad, kulunorm, kordade arv, intervall, ooteaeg, veekaitse puhver',
+  PriaFertilizer: 'Väetiste registri toode: reg nr, liik, N/P/K %',
+  PriaVariety: 'Sordiregistri sort: liik, sordilehe staatus',
+  PriaClassifier: 'PRIA klassifikaatori väärtus (grupp + kood, nt tegevus, väetamise materjal)',
+  PriaRegistrySync: 'Registri laadimise olek allika kaupa: viimane katse ja õnnestumine, ridade arv, viga',
+  Attachment: 'Manus (pilt või PDF) ühel omanikul: mullaproov, kanne, masin, haakeriist, artikkel, laokanne või müügiarve',
+  HelpArticleVersion: 'Juhendi versioon; alles 50 viimast võtme kohta',
+  ReleaseNote: 'Väljalasketeade klientidele: versioon, pealkiri, punktid, olek, e-kirja sihtrühm',
+  ReleaseNoteDelivery: 'Väljalasketeate e-kirja saatmisjärjekord ja logi kasutaja kaupa',
   Season: 'Hooaeg (aasta); lukustatud hooaja andmeid ei muudeta',
-  Field: 'Põld (püsiv): PRIA põllu nr, massiiv, nimi, operaator',
-  FieldSeason: 'Põllu hooaja andmed: pindala, kultuur, sort, piir (GeoJSON), saak, staatus',
+  Field: 'Põld (püsiv): massiiv, nimi; PRIA põllu nr ja operaator = viimase hooaja omad. Identiteet üle aastate = massiiv + kuju kattuvus (`src/services/fieldIdentity.ts`), mitte number/operaator',
+  FieldSeason: 'Põllu hooaja andmed: selle aasta PRIA põllu nr (`num`) ja operaator (`operatorId`), pindala, kultuur, sort, piir (GeoJSON), saak, staatus; `weatherPointId` = lähim ilmaruut (vt [Ilm](#ilm))',
   CadastralParcel: 'Katastriüksus (tunnus, nimi)',
   FieldCadastralParcel: 'Hooaja põllu ja katastriüksuse seos: põllu osa pindala, omand/rent, maamaks, rent',
-  Crop: 'Kultuur (ettevõtte register; PRIA kood, talivili, värv)',
+  Crop: 'Kultuur (ettevõtte register; PRIA kood, talivili, värv, temperatuurisumma baas `gddBaseC`, vaikimisi 5 °C)',
   CropVariety: 'Sort kultuuri all',
   SoilSample: 'Mullaproov (labor, näitajad, lõimis; asukoht punkt/joon)',
   WorkType: 'Töötüüp = PRIA tegevus (29), faas, lühinimi',
@@ -149,7 +199,7 @@ const DESCRIPTIONS: Record<string, string> = {
   WorkTemplateItem: 'Tööde malli rida (kasutuseta)',
   Vehicle: 'Masin (traktor, kombain jm): andmed, amortisatsioon, viimane asukoht, juht',
   Implement: 'Haakeriist (laius, tüüp)',
-  TelemetryDevice: 'Telemeetriaseade (IMEI vms)',
+  TelemetryDevice: 'Telemeetriaseade (IMEI vms); `reportsWhenParked` — saadab ka seisu ajal (sõitude vahedes toite ja vaikimise kontroll)',
   DeviceOwnership: 'Seadme kuulumine ettevõttele ajavahemikus',
   DeviceAssignment: 'Seadme paigaldus masinale/haakeriistale ajavahemikus',
   ImplementAssignment: 'Haakeriista ühendus masinaga ajavahemikus',
@@ -200,12 +250,13 @@ const mermaidType = (f: Field) => (f.kind === 'enum' ? f.type : f.type).replace(
 
 function attributes(m: Model, keysOnly: boolean): string[] {
   const fks = fkFields(m);
+  const isPk = (f: Field) => f.isId || (m.primaryKey?.fields.includes(f.name) ?? false);
   return m.fields
     .filter((f) => f.kind !== 'object')
     .filter((f) => f.name !== 'tenantId' && f.name !== 'createdBy' && f.name !== 'updatedBy')
-    .filter((f) => !keysOnly || f.isId || fks.has(f.name))
+    .filter((f) => !keysOnly || isPk(f) || fks.has(f.name))
     .map((f) => {
-      const keys = [f.isId ? 'PK' : null, fks.has(f.name) ? 'FK' : null, f.isUnique ? 'UK' : null].filter(Boolean).join(',');
+      const keys = [isPk(f) ? 'PK' : null, fks.has(f.name) ? 'FK' : null, f.isUnique ? 'UK' : null].filter(Boolean).join(',');
       // Mermaid ei luba nimes "?"; valikuline väli märgitakse kommentaariga
       const comment = f.isRequired ? '' : ' "valikuline"';
       return `    ${mermaidType(f)}${f.isList ? '[]' : ''} ${f.name}${keys ? ` ${keys}` : ''}${comment}`;

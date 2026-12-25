@@ -1,6 +1,6 @@
 # Andmemudel (ERD)
 
-Genereeritud skriptiga `scripts/generate-erd.mts` failist `prisma/schema.prisma` (2026-11-03). Ära muuda käsitsi — käivita `npx tsx scripts/generate-erd.mts` pärast skeemimuudatust.
+Genereeritud skriptiga `scripts/generate-erd.mts` failist `prisma/schema.prisma` (2026-12-25). Ära muuda käsitsi — käivita `npx tsx scripts/generate-erd.mts` pärast skeemimuudatust.
 
 Millised vaated ja komponendid neid tabeleid loevad ja muudavad, vaata [vaated-ja-andmed.md](vaated-ja-andmed.md).
 
@@ -17,10 +17,12 @@ Millised vaated ja komponendid neid tabeleid loevad ja muudavad, vaata [vaated-j
 4. [Masinapark, telemeetria ja objektid](#masinapark-telemeetria-ja-objektid)
 5. [Laoarvestus](#laoarvestus)
 6. [Ilm](#ilm)
-7. [Isikud, kasutajad ja tugi](#isikud-kasutajad-ja-tugi)
-8. [Platvorm (teenusepakkuja)](#platvorm-teenusepakkuja)
-9. [Kõik seosed (ülevaade)](#kõik-seosed-ülevaade)
-10. [Loendid (enum)](#loendid-enum)
+7. [PRIA](#pria)
+8. [Manused](#manused)
+9. [Isikud, kasutajad ja tugi](#isikud-kasutajad-ja-tugi)
+10. [Platvorm (teenusepakkuja)](#platvorm-teenusepakkuja)
+11. [Kõik seosed (ülevaade)](#kõik-seosed-ülevaade)
+12. [Loendid (enum)](#loendid-enum)
 
 ## Põllud, hooajad ja kultuurid
 
@@ -35,9 +37,11 @@ Põld on püsiv kirje; iga hooaja andmed (pindala, kultuur, piir, saak) on erald
 | `FieldCadastralParcel` | `field_cadastral_parcels` | jah | Hooaja põllu ja katastriüksuse seos: põllu osa pindala, omand/rent, maamaks, rent |
 | `Crop` | `crops` | jah | Kultuur (ettevõtte register; PRIA kood, talivili, värv, temperatuurisumma baas `gddBaseC`, vaikimisi 5 °C) |
 | `CropVariety` | `crop_varieties` | jah | Sort kultuuri all |
-| `SoilSample` | `soil_samples` | jah | Mullaproov (pH, P, K, Ca, Mg, Corg; asukoht) |
+| `SoilSample` | `soil_samples` | jah | Mullaproov (labor, näitajad, lõimis; asukoht punkt/joon) |
+| `FieldSeasonRestriction` | `field_season_restrictions` | jah | Hooaja põllu piirang: üks rida liigi kohta; pindala põllu sees (kraavil pikkus), põllu sisse jääv kuju, allikad, arvutamise aeg |
 
 - Mullaproovid seotakse põlluga massiivi numbri järgi (`fieldCode`) ja kaardil asukoha järgi, mitte võõrvõtmega.
+- Põllupiirangute read (`field_season_restrictions`) kirjutab ainult taustaarvutus `src/server/restrictions/runner.ts`.
 
 ```mermaid
 erDiagram
@@ -69,8 +73,9 @@ erDiagram
     Int id PK
     Int fieldId FK
     Int seasonId FK "valikuline"
-    Int weatherPointId FK "valikuline"
     Int year
+    String num "valikuline"
+    String operatorId FK "valikuline"
     Float areaHa
     Float eligibleAreaHa "valikuline"
     String areaChangeReason "valikuline"
@@ -79,6 +84,8 @@ erDiagram
     String cropColor
     String cropId FK "valikuline"
     String varietyId FK "valikuline"
+    Undersowing undersowing
+    String priaCropName "valikuline"
     Float targetYieldTonsHa "valikuline"
     Float actualYieldTonsHa "valikuline"
     Float workedAreaHa
@@ -90,6 +97,14 @@ erDiagram
     Float perimeterM "valikuline"
     String notes "valikuline"
     Json geometry
+    Int weatherPointId FK "valikuline"
+    String priaFieldId FK "valikuline"
+    PriaLinkMode priaLinkMode "valikuline"
+    Float usableAreaHa "valikuline"
+    DateTime restrictionsComputedAt "valikuline"
+    String restrictionsGeomHash "valikuline"
+    String restrictionsError "valikuline"
+    DateTime restrictionsErrorAt "valikuline"
     DateTime createdAt
     DateTime updatedAt
   }
@@ -130,6 +145,13 @@ erDiagram
     String description "valikuline"
     Boolean isWinterCrop
     Float gddBaseC
+    String priaName "valikuline"
+    Boolean priaUndersowing
+    String priaNameWithoutUndersowing "valikuline"
+    String priaNameWithUndersowing "valikuline"
+    String priaNameWithLegumeUndersowing "valikuline"
+    String harvestGrain "valikuline"
+    String[] pppCropLabels
     DateTime createdAt
     DateTime updatedAt
   }
@@ -143,6 +165,8 @@ erDiagram
     Float recommendedSeedRateKgHa "valikuline"
     Float potentialYieldTonsHa "valikuline"
     String qualityClass "valikuline"
+    String priaName "valikuline"
+    String priaVarietyId FK "valikuline"
     String notes "valikuline"
     Boolean isActive
     DateTime createdAt
@@ -153,8 +177,12 @@ erDiagram
     String sampleNumber
     String fieldCode
     Int year
-    Float lat
-    Float lng
+    String lab
+    String orderNo "valikuline"
+    String sampleName "valikuline"
+    String cropName "valikuline"
+    DateTime sampledAt "valikuline"
+    Json geometry "valikuline"
     Float ph "valikuline"
     Float phosphorus "valikuline"
     Float potassium "valikuline"
@@ -165,12 +193,59 @@ erDiagram
     Float boron "valikuline"
     Float organicCarbon "valikuline"
     Float limeRequirement "valikuline"
+    Float sulphur "valikuline"
+    Float iron "valikuline"
+    Float molybdenum "valikuline"
+    Float sodium "valikuline"
+    Float zinc "valikuline"
+    Float cec "valikuline"
+    Float organicMatter "valikuline"
+    Float sand "valikuline"
+    Float silt "valikuline"
+    Float clay "valikuline"
+    String textureClass "valikuline"
+    Json labRatings "valikuline"
     DateTime createdAt
     DateTime updatedAt
+  }
+  FieldSeasonRestriction {
+    Int id PK
+    Int fieldSeasonId FK
+    RestrictionKind kind
+    Float areaHa
+    Float lengthM "valikuline"
+    Json geometry
+    Json sources
+    DateTime computedAt
   }
   RelatedParty {
     String id PK
     String serviceArticleId FK "valikuline"
+  }
+  WeatherPoint {
+    Int id PK
+  }
+  PriaField {
+    String id PK
+  }
+  PriaVariety {
+    String id PK
+  }
+  VehicleTripField {
+    String id PK
+    String tripId FK
+    Int fieldSeasonId FK
+  }
+  Attachment {
+    String id PK
+    Int soilSampleId FK "valikuline"
+    String workEntryId FK "valikuline"
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String articleId FK "valikuline"
+    String stockDocumentId FK "valikuline"
+    String salesInvoiceId FK "valikuline"
+    String createdById FK "valikuline"
   }
   Article {
     String id PK
@@ -178,6 +253,8 @@ erDiagram
     String cropVarietyId FK "valikuline"
     String cropId FK "valikuline"
     String defaultWarehouseId FK "valikuline"
+    String priaPlantProtectionId FK "valikuline"
+    String priaFertilizerId FK "valikuline"
   }
   WorkTemplate {
     String id PK
@@ -190,32 +267,54 @@ erDiagram
     String finishedById FK "valikuline"
     String plannedWorkerId FK "valikuline"
   }
+  Warehouse {
+    String id PK
+    String poiId FK,UK "valikuline"
+    Int fieldId FK,UK "valikuline"
+  }
   HarvestLot {
     String id PK
+    String bunkerArticleId FK "valikuline"
     Int seasonId FK
     String cropId FK
     String articleId FK
     String warehouseId FK
   }
+  HarvestLotWeighingField {
+    String id PK
+    String weighingId FK
+    Int fieldSeasonId FK
+  }
+  HarvestLotField {
+    String id PK
+    String lotId FK
+    Int fieldSeasonId FK
+  }
   RelatedParty |o--o{ Field : "operator"
   Field ||--o{ FieldSeason : "field"
+  RelatedParty |o--o{ FieldSeason : "operator"
   Season |o--o{ FieldSeason : "season"
-  Crop |o--o{ FieldSeason : "cropEntity"
-  WeatherPoint {
-    Int id PK
-  }
   WeatherPoint |o--o{ FieldSeason : "weatherPoint"
+  Crop |o--o{ FieldSeason : "cropEntity"
   CropVariety |o--o{ FieldSeason : "varietyEntity"
+  PriaField |o--o{ FieldSeason : "priaField"
   FieldSeason ||--o{ FieldCadastralParcel : "fieldSeason"
   CadastralParcel ||--o{ FieldCadastralParcel : "cadastralParcel"
   RelatedParty |o--o{ FieldCadastralParcel : "ownerParty"
   Crop ||--o{ CropVariety : "crop"
+  PriaVariety |o--o{ CropVariety : "priaVariety"
+  FieldSeason ||--o{ FieldSeasonRestriction : "fieldSeason"
+  FieldSeason ||--o{ VehicleTripField : "fieldSeason"
+  SoilSample |o--o{ Attachment : "soilSample"
   CropVariety |o--o{ Article : "cropVariety"
   Crop |o--o{ Article : "crop"
   Crop |o--o{ WorkTemplate : "crop"
   FieldSeason ||--o{ FieldWork : "fieldSeason"
+  Field |o--o| Warehouse : "field"
   Season ||--o{ HarvestLot : "season"
   Crop ||--o{ HarvestLot : "crop"
+  FieldSeason ||--o{ HarvestLotWeighingField : "fieldSeason"
+  FieldSeason ||--o{ HarvestLotField : "fieldSeason"
 ```
 
 ## Põllutööd ja kanded
@@ -298,7 +397,6 @@ erDiagram
     String workerId FK "valikuline"
     Float areaHa "valikuline"
     Float telemetryAreaHa "valikuline"
-    String tripId FK "valikuline"
     Int occurrenceNo "valikuline"
     String vehicleId FK "valikuline"
     String implementId FK "valikuline"
@@ -314,6 +412,12 @@ erDiagram
     String harvestLotId FK "valikuline"
     Boolean harvestTonnesManual
     String warehouseId FK "valikuline"
+    String tripId FK "valikuline"
+    Boolean priaExcluded
+    String priaGrowthStage "valikuline"
+    Boolean priaHighPhosphorus "valikuline"
+    Float priaPhosphorusContent "valikuline"
+    Int priaSoilSampleYear "valikuline"
     WorkSource source
     String createdById FK "valikuline"
     FinanceStatus financeStatus
@@ -343,6 +447,12 @@ erDiagram
     Float nKgHa "valikuline"
     Float pKgHa "valikuline"
     Float kKgHa "valikuline"
+    String warehouseId FK "valikuline"
+    String priaSeedCertificate "valikuline"
+    Boolean priaTreated "valikuline"
+    Boolean priaResown "valikuline"
+    Boolean priaCatchCrop "valikuline"
+    Boolean priaUndersown "valikuline"
     Int sortOrder
   }
   WorkTemplate {
@@ -357,15 +467,17 @@ erDiagram
     String templateId FK
     String workTypeId FK
     Int sortOrder
-    String typicalTiming "valikuline"
     Int plannedCount "valikuline"
   }
   FieldSeason {
     Int id PK
     Int fieldId FK
     Int seasonId FK "valikuline"
+    String operatorId FK "valikuline"
     String cropId FK "valikuline"
     String varietyId FK "valikuline"
+    Int weatherPointId FK "valikuline"
+    String priaFieldId FK "valikuline"
   }
   User {
     String id PK
@@ -380,10 +492,11 @@ erDiagram
     String cropVarietyId FK "valikuline"
     String cropId FK "valikuline"
     String defaultWarehouseId FK "valikuline"
+    String priaPlantProtectionId FK "valikuline"
+    String priaFertilizerId FK "valikuline"
   }
   Vehicle {
     String id PK
-    String assignedDriverId FK "valikuline"
     String serviceArticleId FK "valikuline"
     String fuelArticleId FK "valikuline"
   }
@@ -394,16 +507,37 @@ erDiagram
   Warehouse {
     String id PK
     String poiId FK,UK "valikuline"
+    Int fieldId FK,UK "valikuline"
   }
   HarvestLot {
     String id PK
+    String bunkerArticleId FK "valikuline"
     Int seasonId FK
     String cropId FK
     String articleId FK
     String warehouseId FK
   }
+  VehicleTrip {
+    String id PK
+    String deviceId FK
+  }
   Crop {
     String id PK
+  }
+  Attachment {
+    String id PK
+    Int soilSampleId FK "valikuline"
+    String workEntryId FK "valikuline"
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String articleId FK "valikuline"
+    String stockDocumentId FK "valikuline"
+    String salesInvoiceId FK "valikuline"
+    String createdById FK "valikuline"
+  }
+  PriaActivitySync {
+    String id PK
+    String workEntryId FK "valikuline"
   }
   FieldSeason ||--o{ FieldWork : "fieldSeason"
   WorkType ||--o{ FieldWork : "workType"
@@ -419,13 +553,17 @@ erDiagram
   User |o--o{ WorkEntry : "createdByUser"
   User |o--o{ WorkEntry : "financeConfirmedBy"
   HarvestLot |o--o{ WorkEntry : "harvestLot"
+  VehicleTrip |o--o{ WorkEntry : "trip"
   WorkEntry ||--o{ WorkEntryLine : "entry"
+  Warehouse |o--o{ WorkEntryLine : "warehouse"
   Vehicle |o--o{ WorkEntryLine : "vehicle"
   Implement |o--o{ WorkEntryLine : "implement"
   Article |o--o{ WorkEntryLine : "article"
   Crop |o--o{ WorkTemplate : "crop"
   WorkTemplate ||--o{ WorkTemplateItem : "template"
   WorkType ||--o{ WorkTemplateItem : "workType"
+  WorkEntry |o--o{ Attachment : "workEntry"
+  WorkEntry |o--o{ PriaActivitySync : "workEntry"
 ```
 
 ## Artiklid
@@ -522,6 +660,9 @@ erDiagram
     Float pPct "valikuline"
     Float kPct "valikuline"
     String[] aliases
+    String priaPlantProtectionId FK "valikuline"
+    String priaFertilizerId FK "valikuline"
+    Boolean priaOffRegister
     Boolean isActive
     String notes "valikuline"
     Int stockIssueCount
@@ -531,6 +672,7 @@ erDiagram
   CropVariety {
     String id PK
     String cropId FK
+    String priaVarietyId FK "valikuline"
   }
   Crop {
     String id PK
@@ -538,6 +680,13 @@ erDiagram
   Warehouse {
     String id PK
     String poiId FK,UK "valikuline"
+    Int fieldId FK,UK "valikuline"
+  }
+  PriaPlantProtectionProduct {
+    String id PK
+  }
+  PriaFertilizer {
+    String id PK
   }
   RelatedParty {
     String id PK
@@ -545,13 +694,23 @@ erDiagram
   }
   Vehicle {
     String id PK
-    String assignedDriverId FK "valikuline"
     String serviceArticleId FK "valikuline"
     String fuelArticleId FK "valikuline"
   }
   Implement {
     String id PK
     String serviceArticleId FK "valikuline"
+  }
+  Attachment {
+    String id PK
+    Int soilSampleId FK "valikuline"
+    String workEntryId FK "valikuline"
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String articleId FK "valikuline"
+    String stockDocumentId FK "valikuline"
+    String salesInvoiceId FK "valikuline"
+    String createdById FK "valikuline"
   }
   FieldWorkLine {
     String id PK
@@ -564,6 +723,7 @@ erDiagram
     String vehicleId FK "valikuline"
     String implementId FK "valikuline"
     String articleId FK "valikuline"
+    String warehouseId FK "valikuline"
   }
   StockDocumentLine {
     String id PK
@@ -571,11 +731,12 @@ erDiagram
     String articleId FK
   }
   ArticleStock {
-    String articleId FK
-    String warehouseId FK
+    String articleId PK,FK
+    String warehouseId PK,FK
   }
   HarvestLot {
     String id PK
+    String bunkerArticleId FK "valikuline"
     Int seasonId FK
     String cropId FK
     String articleId FK
@@ -586,20 +747,32 @@ erDiagram
     String lotId FK
     String articleId FK
   }
+  SalesInvoiceLine {
+    String id PK
+    String invoiceId FK
+    String articleId FK
+    String grainLoadId FK "valikuline"
+    String warehouseId FK "valikuline"
+  }
   CropVariety |o--o{ Article : "cropVariety"
   ArticleCategory ||--o{ Article : "category"
   Crop |o--o{ Article : "crop"
   Warehouse |o--o{ Article : "defaultWarehouse"
+  PriaPlantProtectionProduct |o--o{ Article : "priaPlantProtection"
+  PriaFertilizer |o--o{ Article : "priaFertilizer"
   Article |o--o{ RelatedParty : "serviceArticle"
   Article |o--o{ Vehicle : "serviceArticle"
   Article |o--o{ Vehicle : "fuelArticle"
   Article |o--o{ Implement : "serviceArticle"
+  Article |o--o{ Attachment : "article"
   Article |o--o{ FieldWorkLine : "article"
   Article |o--o{ WorkEntryLine : "article"
   Article ||--o{ StockDocumentLine : "article"
   Article ||--o{ ArticleStock : "article"
   Article ||--o{ HarvestLot : "article"
+  Article |o--o{ HarvestLot : "bunkerArticle"
   Article ||--o{ HarvestLotCost : "article"
+  Article ||--o{ SalesInvoiceLine : "article"
 ```
 
 ## Masinapark, telemeetria ja objektid
@@ -638,10 +811,10 @@ erDiagram
     String depreciationMethod "valikuline"
     String regNumber "valikuline"
     String serialNumber "valikuline"
+    Int year "valikuline"
     Float workingWidthM
     String color
     Float fuelCapacityL "valikuline"
-    String assignedDriverId FK "valikuline"
     String serviceArticleId FK "valikuline"
     Decimal hourlyRate "valikuline"
     String fuelArticleId FK "valikuline"
@@ -657,13 +830,14 @@ erDiagram
     String name
     ImplementType type
     String category "valikuline"
-    Float workingWidthM
+    Float workingWidthM "valikuline"
     Float acquisitionCost "valikuline"
     DateTime acquisitionDate "valikuline"
     Float depreciationRate "valikuline"
     String depreciationMethod "valikuline"
     String manufacturer "valikuline"
     String model "valikuline"
+    String regNumber "valikuline"
     String serialNumber "valikuline"
     Int year "valikuline"
     String serviceArticleId FK "valikuline"
@@ -683,6 +857,7 @@ erDiagram
     DateTime acquisitionDate "valikuline"
     DeviceStatus status
     String notes "valikuline"
+    Boolean reportsWhenParked
     DateTime createdAt
     DateTime updatedAt
   }
@@ -718,6 +893,91 @@ erDiagram
     DateTime createdAt
     DateTime updatedAt
   }
+  VehicleTrip {
+    String id PK
+    String deviceId FK
+    DateTime startedAt
+    DateTime endedAt
+    TripStatus status
+    Float startLat
+    Float startLng
+    Json startPlace "valikuline"
+    Float endLat
+    Float endLng
+    Json endPlace "valikuline"
+    Json visits "valikuline"
+    Float distanceKm
+    Float movingMinutes
+    Float idleMinutes
+    Int pauseCount
+    Float pauseMinutes
+    Float maxSpeedKmh "valikuline"
+    Float avgSpeedKmh "valikuline"
+    Float fuelLiters "valikuline"
+    Float fuelLevelStartPct "valikuline"
+    Float fuelLevelEndPct "valikuline"
+    Float engineHoursStart "valikuline"
+    Float engineHoursEnd "valikuline"
+    Float minLat
+    Float minLng
+    Float maxLat
+    Float maxLng
+    Int pointCount
+    Float areaHa "valikuline"
+    Boolean manualImplement
+    String implementId "valikuline"
+    Float widthM "valikuline"
+    String notes "valikuline"
+    DateTime deletedAt "valikuline"
+    String deletedBy "valikuline"
+    DateTime computedAt
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  VehicleTripField {
+    String id PK
+    String tripId FK
+    Int fieldSeasonId FK
+    DateTime arriveAt
+    DateTime leaveAt
+    Float activeMinutes
+    Float areaHa "valikuline"
+    String implementId "valikuline"
+    Float widthM "valikuline"
+    Float fuelFieldL "valikuline"
+    Float fuelSharedL "valikuline"
+    DateTime computedAt
+  }
+  VehicleTripGap {
+    String id PK
+    String deviceId FK
+    String prevTripId FK "valikuline"
+    String nextTripId FK,UK
+    DateTime startedAt
+    DateTime endedAt
+    Float powerLostMinutes "valikuline"
+    Float silentMinutes "valikuline"
+    Float fuelDropPct "valikuline"
+    Float jumpM "valikuline"
+    Float engineHoursGrowth "valikuline"
+    DateTime reviewedAt "valikuline"
+    String reviewedBy "valikuline"
+    String reviewNote "valikuline"
+    DateTime computedAt
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  TripImportState {
+    String deviceId PK,FK
+    DateTime finalizedUntil "valikuline"
+    DateTime lastRunAt "valikuline"
+    String lastError "valikuline"
+    DateTime lastErrorAt "valikuline"
+    String placesFingerprint "valikuline"
+    DateTime placesCheckedAt "valikuline"
+    String assignmentsFingerprint "valikuline"
+    DateTime assignmentsCheckedAt "valikuline"
+  }
   PointOfInterest {
     String id PK
     String name
@@ -728,15 +988,10 @@ erDiagram
     String description "valikuline"
     String capacity "valikuline"
     String contactPerson "valikuline"
-    String contactPartyId FK "valikuline"
     String phone "valikuline"
     String accessNotes "valikuline"
     DateTime createdAt
     DateTime updatedAt
-  }
-  RelatedParty {
-    String id PK
-    String serviceArticleId FK "valikuline"
   }
   Article {
     String id PK
@@ -744,6 +999,29 @@ erDiagram
     String cropVarietyId FK "valikuline"
     String cropId FK "valikuline"
     String defaultWarehouseId FK "valikuline"
+    String priaPlantProtectionId FK "valikuline"
+    String priaFertilizerId FK "valikuline"
+  }
+  FieldSeason {
+    Int id PK
+    Int fieldId FK
+    Int seasonId FK "valikuline"
+    String operatorId FK "valikuline"
+    String cropId FK "valikuline"
+    String varietyId FK "valikuline"
+    Int weatherPointId FK "valikuline"
+    String priaFieldId FK "valikuline"
+  }
+  Attachment {
+    String id PK
+    Int soilSampleId FK "valikuline"
+    String workEntryId FK "valikuline"
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String articleId FK "valikuline"
+    String stockDocumentId FK "valikuline"
+    String salesInvoiceId FK "valikuline"
+    String createdById FK "valikuline"
   }
   WorkEntry {
     String id PK
@@ -753,6 +1031,7 @@ erDiagram
     String implementId FK "valikuline"
     String harvestLotId FK "valikuline"
     String warehouseId FK "valikuline"
+    String tripId FK "valikuline"
     String createdById FK "valikuline"
     String financeConfirmedById FK "valikuline"
   }
@@ -762,31 +1041,33 @@ erDiagram
     String vehicleId FK "valikuline"
     String implementId FK "valikuline"
     String articleId FK "valikuline"
+    String warehouseId FK "valikuline"
   }
   Warehouse {
     String id PK
     String poiId FK,UK "valikuline"
+    Int fieldId FK,UK "valikuline"
   }
-  RelatedParty |o--o{ Vehicle : "assignedDriver"
   Article |o--o{ Vehicle : "serviceArticle"
   Article |o--o{ Vehicle : "fuelArticle"
   Article |o--o{ Implement : "serviceArticle"
   TelemetryDevice ||--o{ DeviceAssignment : "device"
-  TelemetryDevice ||--o{ VehicleTrip : "device"
-  TelemetryDevice ||--o| TripImportState : "device"
-  VehicleTrip ||--o{ VehicleTripField : "trip"
-  VehicleTrip ||--o| VehicleTripGap : "nextTrip"
-  VehicleTrip |o--o{ VehicleTripGap : "prevTrip"
-  TelemetryDevice ||--o{ VehicleTripGap : "device"
-  FieldSeason ||--o{ VehicleTripField : "fieldSeason"
-  VehicleTrip |o--o{ WorkEntry : "trip"
   Vehicle |o--o{ DeviceAssignment : "vehicle"
   Implement |o--o{ DeviceAssignment : "implement"
   Vehicle ||--o{ ImplementAssignment : "vehicle"
   Implement ||--o{ ImplementAssignment : "implement"
-  RelatedParty |o--o{ PointOfInterest : "contactParty"
+  TelemetryDevice ||--o{ VehicleTrip : "device"
+  VehicleTrip ||--o{ VehicleTripField : "trip"
+  FieldSeason ||--o{ VehicleTripField : "fieldSeason"
+  TelemetryDevice ||--o{ VehicleTripGap : "device"
+  VehicleTrip |o--o{ VehicleTripGap : "prevTrip"
+  VehicleTrip ||--o| VehicleTripGap : "nextTrip"
+  TelemetryDevice ||--o| TripImportState : "device"
+  Vehicle |o--o{ Attachment : "vehicle"
+  Implement |o--o{ Attachment : "implement"
   Vehicle |o--o{ WorkEntry : "vehicle"
   Implement |o--o{ WorkEntry : "implement"
+  VehicleTrip |o--o{ WorkEntry : "trip"
   Vehicle |o--o{ WorkEntryLine : "vehicle"
   Implement |o--o{ WorkEntryLine : "implement"
   PointOfInterest |o--o| Warehouse : "poi"
@@ -804,13 +1085,19 @@ Kulumaterjalide laod, laokanded ja laoseisu koond. Põllutöö kande materjalid 
 | `ArticleStock` | `article_stock` | jah | Laoseisu koond materjali ja lao kaupa (kogus, väärtus) |
 | `HarvestLot` | `harvest_lots` | jah | Saagipartii: hooaja ja kultuuri koristuse kaalumine ja kuivatus |
 | `HarvestLotWeighing` | `harvest_lot_weighings` | jah | Partii kaalumine (tonnid, terade lao sissetulek) |
+| `HarvestLotWeighingField` | `harvest_lot_weighing_fields` | jah | Kaalumisel olnud vilja põld (vabatahtlik; mitme põllu koorem punkrite järgi) |
+| `HarvestLotField` | `harvest_lot_fields` | jah | Märge „Põld kaalutud“ partiis |
+| `GrainLoad` | `grain_loads` | jah | Kevili koorem (import): kaalud, niiskus, kvaliteet; seotud kaalumise või ülekandega |
 | `HarvestLotCost` | `harvest_lot_costs` | jah | Partii kuivatuskulu (teenus või kaup) |
+| `SalesInvoice` | `sales_invoices` | jah | Müügiarve: ostja, ladu, KM määr; salvestamine loob laokanded |
+| `SalesInvoiceLine` | `sales_invoice_lines` | jah | Müügiarve rida: materjal, kogus, hind, summa km-ta; valikuline Kevili koorem |
 
 - `warehouses` — laod; täpselt üks põhiladu (`isDefault`); valikuline seos huvipunktiga (`poiId`).
 - `stock_documents` / `stock_document_lines` — laokanded: arvele võtmine (summa km-ta), mahakandmine (põhjus), ülekanne (lähte- ja sihtladu). `fifoCost` ja `shortageQty` arvutab süsteem.
 - `article_stock` — laoseisu koond materjali ja lao kaupa (kogus, väärtus, hindamata kogus); kirjutab ainult ümberarvutus.
 - `work_entries.warehouseId` — ladu, kust kande materjalid võetakse (tühi = põhiladu).
 - `harvest_lots` — saagipartii (hooaeg + kultuur + ladu): koristuskanded viitavad partiile (`work_entries.harvestLotId`); `harvest_lot_weighings` — kaalumised (terade lao sissetulek, hindamata); `harvest_lot_costs` — kuivatuskulud (teenus või kaup); suletud partii jaotab punkri kaalu kanderidadele (`harvestTonnesManual` = käsitsi tonnid).
+- `sales_invoices` / `sales_invoice_lines` — müügiarved: salvestamine loob laokanded (mahakandmine, `stock_documents.salesInvoiceId`); read võivad viidata Kevili koormale.
 - FIFO: liikumised arvutatakse iga muudatuse järel materjali kaupa uuesti (`src/server/stock.ts`); põllutöö kande materjalirea `unitPrice` = FIFO hind.
 
 ```mermaid
@@ -821,6 +1108,7 @@ erDiagram
     Boolean isDefault
     Boolean isActive
     String poiId FK,UK "valikuline"
+    Int fieldId FK,UK "valikuline"
     String notes "valikuline"
     DateTime createdAt
     DateTime updatedAt
@@ -835,6 +1123,7 @@ erDiagram
     String documentNo "valikuline"
     WriteOffReason writeOffReason "valikuline"
     String notes "valikuline"
+    String salesInvoiceId FK "valikuline"
     DateTime createdAt
     DateTime updatedAt
   }
@@ -851,8 +1140,8 @@ erDiagram
     Int sortOrder
   }
   ArticleStock {
-    String articleId FK
-    String warehouseId FK
+    String articleId PK,FK
+    String warehouseId PK,FK
     Float qty
     Decimal value
     Float unpricedQty
@@ -861,12 +1150,17 @@ erDiagram
   HarvestLot {
     String id PK
     String name
+    String grainName "valikuline"
+    String bunkerArticleId FK "valikuline"
     Int seasonId FK
     String cropId FK
     String articleId FK
     String warehouseId FK
     HarvestLotStatus status
     Float bunkerTonnes "valikuline"
+    Float externalBunkers "valikuline"
+    Float externalAreaHa "valikuline"
+    String externalNotes "valikuline"
     DateTime closedAt "valikuline"
     String notes "valikuline"
     DateTime createdAt
@@ -877,7 +1171,40 @@ erDiagram
     String lotId FK
     DateTime date
     Float tonnes
+    String warehouseId FK "valikuline"
     String notes "valikuline"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  HarvestLotWeighingField {
+    String id PK
+    String weighingId FK
+    Int fieldSeasonId FK
+    Float bunkers "valikuline"
+  }
+  HarvestLotField {
+    String id PK
+    String lotId FK
+    Int fieldSeasonId FK
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  GrainLoad {
+    String id PK
+    String waybillNo
+    DateTime date
+    String terminal
+    String vehicleNo "valikuline"
+    String goods
+    String goodsDetail "valikuline"
+    Float grossTonnes "valikuline"
+    Float tareTonnes "valikuline"
+    Float wetTonnes
+    Float netTonnes
+    Float moisturePct "valikuline"
+    Json quality "valikuline"
+    String weighingId FK,UK "valikuline"
+    String stockDocumentId FK,UK "valikuline"
     DateTime createdAt
     DateTime updatedAt
   }
@@ -892,9 +1219,40 @@ erDiagram
     DateTime createdAt
     DateTime updatedAt
   }
+  SalesInvoice {
+    String id PK
+    String invoiceNo
+    DateTime date
+    DateTime dueDate "valikuline"
+    String buyerId FK
+    String contractNo "valikuline"
+    String factoringContractNo "valikuline"
+    Float vatRate
+    String warehouseId FK
+    String creditOfId FK "valikuline"
+    String notes "valikuline"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  SalesInvoiceLine {
+    String id PK
+    String invoiceId FK
+    String articleId FK
+    String description "valikuline"
+    String buyerCode "valikuline"
+    Float quantity "valikuline"
+    Decimal unitPrice "valikuline"
+    Decimal amount
+    String grainLoadId FK "valikuline"
+    String warehouseId FK "valikuline"
+    Int sortOrder
+  }
   PointOfInterest {
     String id PK
-    String contactPartyId FK "valikuline"
+  }
+  Field {
+    Int id PK
+    String operatorId FK "valikuline"
   }
   RelatedParty {
     String id PK
@@ -906,12 +1264,35 @@ erDiagram
     String cropVarietyId FK "valikuline"
     String cropId FK "valikuline"
     String defaultWarehouseId FK "valikuline"
+    String priaPlantProtectionId FK "valikuline"
+    String priaFertilizerId FK "valikuline"
   }
   Season {
     Int id PK
   }
   Crop {
     String id PK
+  }
+  FieldSeason {
+    Int id PK
+    Int fieldId FK
+    Int seasonId FK "valikuline"
+    String operatorId FK "valikuline"
+    String cropId FK "valikuline"
+    String varietyId FK "valikuline"
+    Int weatherPointId FK "valikuline"
+    String priaFieldId FK "valikuline"
+  }
+  Attachment {
+    String id PK
+    Int soilSampleId FK "valikuline"
+    String workEntryId FK "valikuline"
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String articleId FK "valikuline"
+    String stockDocumentId FK "valikuline"
+    String salesInvoiceId FK "valikuline"
+    String createdById FK "valikuline"
   }
   WorkEntry {
     String id PK
@@ -921,13 +1302,24 @@ erDiagram
     String implementId FK "valikuline"
     String harvestLotId FK "valikuline"
     String warehouseId FK "valikuline"
+    String tripId FK "valikuline"
     String createdById FK "valikuline"
     String financeConfirmedById FK "valikuline"
   }
+  WorkEntryLine {
+    String id PK
+    String entryId FK
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String articleId FK "valikuline"
+    String warehouseId FK "valikuline"
+  }
   PointOfInterest |o--o| Warehouse : "poi"
+  Field |o--o| Warehouse : "field"
   Warehouse ||--o{ StockDocument : "warehouse"
   Warehouse |o--o{ StockDocument : "toWarehouse"
   RelatedParty |o--o{ StockDocument : "supplier"
+  SalesInvoice |o--o{ StockDocument : "salesInvoice"
   StockDocument ||--o{ StockDocumentLine : "document"
   Article ||--o{ StockDocumentLine : "article"
   Article ||--o{ ArticleStock : "article"
@@ -935,24 +1327,44 @@ erDiagram
   Season ||--o{ HarvestLot : "season"
   Crop ||--o{ HarvestLot : "crop"
   Article ||--o{ HarvestLot : "article"
+  Article |o--o{ HarvestLot : "bunkerArticle"
   Warehouse ||--o{ HarvestLot : "warehouse"
   HarvestLot ||--o{ HarvestLotWeighing : "lot"
+  Warehouse |o--o{ HarvestLotWeighing : "warehouse"
+  HarvestLotWeighing ||--o{ HarvestLotWeighingField : "weighing"
+  FieldSeason ||--o{ HarvestLotWeighingField : "fieldSeason"
+  HarvestLot ||--o{ HarvestLotField : "lot"
+  FieldSeason ||--o{ HarvestLotField : "fieldSeason"
+  HarvestLotWeighing |o--o| GrainLoad : "weighing"
+  StockDocument |o--o| GrainLoad : "stockDocument"
   HarvestLot ||--o{ HarvestLotCost : "lot"
   Article ||--o{ HarvestLotCost : "article"
+  RelatedParty ||--o{ SalesInvoice : "buyer"
+  Warehouse ||--o{ SalesInvoice : "warehouse"
+  SalesInvoice |o--o| SalesInvoice : "creditOf"
+  SalesInvoice ||--o{ SalesInvoiceLine : "invoice"
+  Article ||--o{ SalesInvoiceLine : "article"
+  GrainLoad |o--o{ SalesInvoiceLine : "grainLoad"
+  Warehouse |o--o{ SalesInvoiceLine : "warehouse"
+  StockDocument |o--o{ Attachment : "stockDocument"
+  SalesInvoice |o--o{ Attachment : "salesInvoice"
   Warehouse |o--o{ Article : "defaultWarehouse"
   Warehouse |o--o{ WorkEntry : "warehouse"
   HarvestLot |o--o{ WorkEntry : "harvestLot"
+  Warehouse |o--o{ WorkEntryLine : "warehouse"
 ```
 
 ## Ilm
 
-ERA5-Landi ilmaandmed ruutude (0,1° ruudustik, ~9 km) kaupa. Tabelid `WeatherPoint` ja `WeatherDaily` on **ettevõtteülesed**: neil pole `tenant_id`-d ega RLS-i, sama ruudu põllud kasutavad ühte punkti. Hooaeg seotakse ruuduga (`FieldSeason.weatherPointId`, nullimine kustutamisel), kokkuvõtted arvutatakse päevaandmetest päringu ajal ega salvestu.
+ERA5-Landi ilmaandmed ruutude (0,1° ruudustik, ~9 km) kaupa. Tabelid `WeatherPoint` ja `WeatherDaily` on **ettevõtteülesed**: neil pole `tenant_id`-d ega RLS-i, sama ruudu põllud kasutavad ühte punkti. Hooaeg seotakse ruuduga (`FieldSeason.weatherPointId`, nullimine kustutamisel), kokkuvõtted arvutatakse päevaandmetest päringu ajal ega salvestu. Tunniprognoos (`WeatherForecastCell`) on samuti ettevõtteülene; pritsimisreeglid ja CDS võti on ettevõttepõhised.
 
 | Mudel | Tabel | Ettevõttepõhine | Sisu |
 |---|---|---|---|
-| `WeatherPoint` | `weather_points` | ei | Ilmaruut: keskpunkt (`lat`, `lon`, unikaalne paar), `hasData` (false = üle vee), laetud vahemik (`loadedFrom`, `loadedUntil`), `finalUntil` (kuni selle päevani andmed lõplikud), laadimise olek (`lastAttemptAt`, `lastSuccessAt`, `lastError`, `failCount`) |
-| `TenantWeatherCredential` | `tenant_weather_credentials` | jah (RLS) | Ettevõtte oma Copernicuse (CDS) API võti: `tenantId` (unikaalne, üks võti ettevõtte kohta), `cdsKeyEnc` (AES-256-GCM, võti `SECRETS_KEY`; kliendile ei tagastata kunagi), `updatedAt`/`updatedBy` (kes ja millal salvestas), `lastUsedAt` (viimane edukas laadimine), `lastError` (viimane 401/403 selle võtmega) |
-| `WeatherDaily` | `weather_daily` | ei | Punkti päev (võti `pointId` + `date`, Tallinna kalendripäev): `tMin`, `tMax`, `tMean` °C, `precipMm`, `potEvapMm` (Makkinki valem päikesekiirgusest ja keskmisest temperatuurist), `soilMoisture1` (0–7 cm), `soilMoisture2` (7–28 cm), `isFinal` (false = ERA5T esialgne) |
+| `WeatherPoint` | `weather_points` | – | Ilmaruut: keskpunkt (`lat`, `lon`, unikaalne paar), `hasData` (false = üle vee), laetud vahemik (`loadedFrom`, `loadedUntil`), `finalUntil` (kuni selle päevani andmed lõplikud), laadimise olek (`lastAttemptAt`, `lastSuccessAt`, `lastError`, `failCount`) |
+| `WeatherDaily` | `weather_daily` | – | Punkti päev (võti `pointId` + `date`, Tallinna kalendripäev): `tMin`, `tMax`, `tMean` °C, `precipMm`, `potEvapMm` (Makkinki valem päikesekiirgusest ja keskmisest temperatuurist), `soilMoisture1` (0–7 cm), `soilMoisture2` (7–28 cm), `isFinal` (false = ERA5T esialgne) |
+| `TenantWeatherCredential` | `tenant_weather_credentials` | jah | Ettevõtte oma Copernicuse (CDS) API võti: `tenantId` (unikaalne, üks võti ettevõtte kohta), `cdsKeyEnc` (AES-256-GCM, võti `SECRETS_KEY`; kliendile ei tagastata kunagi), `updatedAt`/`updatedBy` (kes ja millal salvestas), `lastUsedAt` (viimane edukas laadimine), `lastError` (viimane 401/403 selle võtmega) |
+| `WeatherForecastCell` | `weather_forecast_cells` | – | Met Norway tunniprognoos 0,05° ruudu kohta (vahemälu): tunnid, aegumine, viimane laadimisviga |
+| `SprayWeatherRule` | `spray_weather_rules` | jah | Ettevõtte pritsimisreeglid (tuul, puhangud, sademed, temperatuur, niiskus, akna pikkus); rida puudub = vaikeväärtused; muudab ainult admin |
 
 - **CDS võtme voog:** ilmaandmed on ühised, aga laadimiseks on vaja võtit. Ettevõtte admin salvestab võtme menüüs „Ilmaandmete ühendus“ (`PUT /api/weather/credential`; server kontrollib võtit CDS-is ja salvestab krüpteeritult). Laadija valib punkti jaoks võtme ettevõtete seast, kellel on (a) kehtiv `WEATHER` litsents, (b) selle punktiga seotud hooaegu ja (c) salvestatud võti; järjekord: viimati kasutatud esimesena. 401/403 märgitakse võtme `lastError`-iks ja proovitakse järgmist; edu seab `lastUsedAt`. Kui ühelgi kandidaadil võtit pole, jääb punkti `lastError` = „Ühelgi selle ruudu ettevõttel pole CDS võtit“ ja `failCount` ei kasva. Võtmeid loetakse üle ettevõtete `authDb()` kaudu (BYPASSRLS). Keskkonnamuutuja `CDS_API_KEY` ei kasutata.
 - `Crop.gddBaseC` ja `CatalogCrop.gddBaseC` (Float, vaikimisi 5): temperatuurisumma (GDD) baas °C; platvormi kataloogist loodud kultuur pärib selle (nt mais 10).
@@ -961,8 +1373,8 @@ ERA5-Landi ilmaandmed ruutude (0,1° ruudustik, ~9 km) kaupa. Tabelid `WeatherPo
 erDiagram
   WeatherPoint {
     Int id PK
-    Float lat UK
-    Float lon UK
+    Float lat
+    Float lon
     Boolean hasData "valikuline"
     DateTime loadedFrom "valikuline"
     DateTime loadedUntil "valikuline"
@@ -987,18 +1399,312 @@ erDiagram
   }
   TenantWeatherCredential {
     String id PK
-    String tenantId UK
     String cdsKeyEnc
     DateTime updatedAt
-    String updatedBy "valikuline"
     DateTime lastUsedAt "valikuline"
     String lastError "valikuline"
   }
+  WeatherForecastCell {
+    Int id PK
+    Float lat
+    Float lon
+    DateTime fetchedAt
+    DateTime expiresAt
+    String lastModified "valikuline"
+    Json hours
+    String error "valikuline"
+    DateTime errorAt "valikuline"
+  }
+  SprayWeatherRule {
+    String id PK
+    Float maxWindMs
+    Float maxGustMs
+    Int dryHoursAfter
+    Float minTempC
+    Float maxTempC
+    Float minHumidityPct
+    Int minWindowHours
+    DateTime updatedAt
+  }
   FieldSeason {
     Int id PK
+    Int fieldId FK
+    Int seasonId FK "valikuline"
+    String operatorId FK "valikuline"
+    String cropId FK "valikuline"
+    String varietyId FK "valikuline"
+    Int weatherPointId FK "valikuline"
+    String priaFieldId FK "valikuline"
   }
   WeatherPoint ||--o{ WeatherDaily : "point"
   WeatherPoint |o--o{ FieldSeason : "weatherPoint"
+```
+
+## PRIA
+
+Põlluraamatu andmevahetus PRIA-ga ja PRIA registrid. Põllud, saatmise seis ja aasta seis on ettevõttepõhised; registrid (taimekaitsevahendid, väetised, sordid, klassifikaatorid) on ettevõtteülesed.
+
+| Mudel | Tabel | Ettevõttepõhine | Sisu |
+|---|---|---|---|
+| `PriaField` | `pria_fields` | jah | PRIA põld aasta kaupa, toodud PRIA päringust: põllu nr, massiiv, pindala, kultuuri kood, piir |
+| `PriaActivitySync` | `pria_activity_syncs` | jah | Kande osa PRIA-sse saatmise seis: andmevahetuse ID, viimati saadetud sisu, vastus ja vead |
+| `PriaYearState` | `pria_year_states` | jah | Ettevõtte PRIA aasta seis: viimane toomine, ainult PRIA-s olevad tegevused, saatmise lukk |
+| `PriaPlantProtectionProduct` | `pria_plant_protection_products` | – | Taimekaitsevahendite registri toode: reg nr, toimeained, loa lõpp, kas registris kehtiv |
+| `PriaPlantProtectionUse` | `pria_plant_protection_uses` | – | Taimekaitsevahendi kasutusala: kultuur, kahjustajad, kulunorm, kordade arv, intervall, ooteaeg, veekaitse puhver |
+| `PriaFertilizer` | `pria_fertilizers` | – | Väetiste registri toode: reg nr, liik, N/P/K % |
+| `PriaVariety` | `pria_varieties` | – | Sordiregistri sort: liik, sordilehe staatus |
+| `PriaClassifier` | `pria_classifiers` | – | PRIA klassifikaatori väärtus (grupp + kood, nt tegevus, väetamise materjal) |
+| `PriaRegistrySync` | `pria_registry_syncs` | – | Registri laadimise olek allika kaupa: viimane katse ja õnnestumine, ridade arv, viga |
+
+- Üks kanne võib PRIA-sse minna mitme osana (`partNo`): väetamisel ja lupjamisel osa materjali kohta, muidu 0. Kande kustutamisel jääb saatmise rida alles (`workEntryId` tühi).
+- Registrist kadunud toodet ei kustutata, vaid märgitakse `activeInRegister` = false. Taimekaitsevahendi kasutusalad kirjutab laadija iga kord uuesti (`src/server/pria/registries.ts`).
+
+```mermaid
+erDiagram
+  PriaField {
+    String id PK
+    Int year
+    String exchangeId
+    String fieldNo
+    String blockId "valikuline"
+    Float areaHa
+    String cropCode "valikuline"
+    Json geometry
+    Json raw
+    DateTime fetchedAt
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  PriaActivitySync {
+    String id PK
+    String workEntryId FK "valikuline"
+    Int partNo
+    String exchangeId
+    Int year
+    String priaFieldExchangeId "valikuline"
+    PriaSyncStatus status
+    Json sentPayload "valikuline"
+    String sentHash "valikuline"
+    DateTime sentAt "valikuline"
+    String sentById "valikuline"
+    Json lastResponse "valikuline"
+    Json lastErrors "valikuline"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  PriaYearState {
+    String id PK
+    Int year
+    DateTime fetchedAt
+    String fetchedBy "valikuline"
+    Json priaOnly
+    DateTime sendingSince "valikuline"
+    DateTime updatedAt
+  }
+  PriaPlantProtectionProduct {
+    String id PK
+    String regNo UK
+    String name
+    String kind "valikuline"
+    String activeIngredients "valikuline"
+    Boolean activeInRegister
+    DateTime authorizationEndsAt "valikuline"
+    DateTime inactiveSince "valikuline"
+    DateTime updatedAt
+  }
+  PriaPlantProtectionUse {
+    String id PK
+    String productId FK
+    String cropLabel
+    String eppoCode "valikuline"
+    String pests
+    Float doseMin "valikuline"
+    Float doseMax "valikuline"
+    String unit
+    String place
+    Int maxApplications "valikuline"
+    Int minIntervalDays "valikuline"
+    Int phiDays "valikuline"
+    String restrictions
+    Int waterBufferM "valikuline"
+    Boolean pollinatorNightOnly
+  }
+  PriaFertilizer {
+    String id PK
+    String regNo UK
+    String name
+    String kind "valikuline"
+    String registerType "valikuline"
+    Float nPct "valikuline"
+    Float pPct "valikuline"
+    Float kPct "valikuline"
+    Boolean activeInRegister
+    DateTime updatedAt
+  }
+  PriaVariety {
+    String id PK
+    Int srid UK
+    String name
+    String species "valikuline"
+    String status "valikuline"
+    Boolean activeInRegister
+    DateTime updatedAt
+  }
+  PriaClassifier {
+    String id PK
+    String group
+    String code
+    String name
+    Json extra "valikuline"
+    PriaClassifierSource source
+    DateTime updatedAt
+  }
+  PriaRegistrySync {
+    String source PK
+    DateTime lastAttemptAt "valikuline"
+    DateTime lastSuccessAt "valikuline"
+    Int rowCount
+    String lastError "valikuline"
+    Int unreadFields
+  }
+  WorkEntry {
+    String id PK
+    String fieldWorkId FK
+    String workerId FK "valikuline"
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String harvestLotId FK "valikuline"
+    String warehouseId FK "valikuline"
+    String tripId FK "valikuline"
+    String createdById FK "valikuline"
+    String financeConfirmedById FK "valikuline"
+  }
+  FieldSeason {
+    Int id PK
+    Int fieldId FK
+    Int seasonId FK "valikuline"
+    String operatorId FK "valikuline"
+    String cropId FK "valikuline"
+    String varietyId FK "valikuline"
+    Int weatherPointId FK "valikuline"
+    String priaFieldId FK "valikuline"
+  }
+  CropVariety {
+    String id PK
+    String cropId FK
+    String priaVarietyId FK "valikuline"
+  }
+  Article {
+    String id PK
+    String categoryId FK
+    String cropVarietyId FK "valikuline"
+    String cropId FK "valikuline"
+    String defaultWarehouseId FK "valikuline"
+    String priaPlantProtectionId FK "valikuline"
+    String priaFertilizerId FK "valikuline"
+  }
+  WorkEntry |o--o{ PriaActivitySync : "workEntry"
+  PriaPlantProtectionProduct ||--o{ PriaPlantProtectionUse : "product"
+  PriaField |o--o{ FieldSeason : "priaField"
+  PriaVariety |o--o{ CropVariety : "priaVariety"
+  PriaPlantProtectionProduct |o--o{ Article : "priaPlantProtection"
+  PriaFertilizer |o--o{ Article : "priaFertilizer"
+```
+
+## Manused
+
+Kõigi manuste ühine tabel. Igal omanikutüübil on oma viiteveerg ja täidetud on täpselt üks (andmebaasi CHECK `attachments_one_owner`). Failid on serveri kettal, tabelis on ainult kirje.
+
+| Mudel | Tabel | Ettevõttepõhine | Sisu |
+|---|---|---|---|
+| `Attachment` | `attachments` | jah | Manus (pilt või PDF) ühel omanikul: mullaproov, kanne, masin, haakeriist, artikkel, laokanne või müügiarve |
+
+- Laokande ja müügiarve manuseid näeb ainult finantsjuht ja admin.
+
+```mermaid
+erDiagram
+  Attachment {
+    String id PK
+    Int soilSampleId FK "valikuline"
+    String workEntryId FK "valikuline"
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String articleId FK "valikuline"
+    String stockDocumentId FK "valikuline"
+    String salesInvoiceId FK "valikuline"
+    String kind
+    String fileName
+    String mimeType
+    Int sizeBytes
+    String storageKey UK
+    Boolean hasThumbnail
+    Int width "valikuline"
+    Int height "valikuline"
+    String description "valikuline"
+    DateTime takenAt "valikuline"
+    Json location "valikuline"
+    String pdfText "valikuline"
+    String createdById FK "valikuline"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  SoilSample {
+    Int id PK
+  }
+  WorkEntry {
+    String id PK
+    String fieldWorkId FK
+    String workerId FK "valikuline"
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String harvestLotId FK "valikuline"
+    String warehouseId FK "valikuline"
+    String tripId FK "valikuline"
+    String createdById FK "valikuline"
+    String financeConfirmedById FK "valikuline"
+  }
+  Vehicle {
+    String id PK
+    String serviceArticleId FK "valikuline"
+    String fuelArticleId FK "valikuline"
+  }
+  Implement {
+    String id PK
+    String serviceArticleId FK "valikuline"
+  }
+  Article {
+    String id PK
+    String categoryId FK
+    String cropVarietyId FK "valikuline"
+    String cropId FK "valikuline"
+    String defaultWarehouseId FK "valikuline"
+    String priaPlantProtectionId FK "valikuline"
+    String priaFertilizerId FK "valikuline"
+  }
+  StockDocument {
+    String id PK
+    String warehouseId FK
+    String toWarehouseId FK "valikuline"
+    String supplierId FK "valikuline"
+    String salesInvoiceId FK "valikuline"
+  }
+  SalesInvoice {
+    String id PK
+    String buyerId FK
+    String warehouseId FK
+    String creditOfId FK "valikuline"
+  }
+  User {
+    String id PK
+  }
+  SoilSample |o--o{ Attachment : "soilSample"
+  WorkEntry |o--o{ Attachment : "workEntry"
+  Vehicle |o--o{ Attachment : "vehicle"
+  Implement |o--o{ Attachment : "implement"
+  Article |o--o{ Attachment : "article"
+  StockDocument |o--o{ Attachment : "stockDocument"
+  SalesInvoice |o--o{ Attachment : "salesInvoice"
+  User |o--o{ Attachment : "createdByUser"
 ```
 
 ## Isikud, kasutajad ja tugi
@@ -1045,6 +1751,14 @@ erDiagram
     Boolean mustChangePassword
     Boolean isFinanceManager
     DateTime lastLoginAt "valikuline"
+    DateTime lastSeenReleaseAt "valikuline"
+    Boolean receiveReleaseNotes
+    Boolean morningSummaryEmail
+    String morningSummaryTime
+    Boolean morningSummaryWeekdaysOnly
+    DateTime morningSummarySentOn "valikuline"
+    String personalCode "valikuline"
+    String personalCodeCountry
     DateTime createdAt
     DateTime updatedAt
   }
@@ -1095,10 +1809,22 @@ erDiagram
     String cropVarietyId FK "valikuline"
     String cropId FK "valikuline"
     String defaultWarehouseId FK "valikuline"
+    String priaPlantProtectionId FK "valikuline"
+    String priaFertilizerId FK "valikuline"
   }
   Field {
     Int id PK
     String operatorId FK "valikuline"
+  }
+  FieldSeason {
+    Int id PK
+    Int fieldId FK
+    Int seasonId FK "valikuline"
+    String operatorId FK "valikuline"
+    String cropId FK "valikuline"
+    String varietyId FK "valikuline"
+    Int weatherPointId FK "valikuline"
+    String priaFieldId FK "valikuline"
   }
   FieldCadastralParcel {
     Int id PK
@@ -1106,15 +1832,16 @@ erDiagram
     Int cadastralParcelId FK
     String ownerPartyId FK "valikuline"
   }
-  PointOfInterest {
+  Attachment {
     String id PK
-    String contactPartyId FK "valikuline"
-  }
-  Vehicle {
-    String id PK
-    String assignedDriverId FK "valikuline"
-    String serviceArticleId FK "valikuline"
-    String fuelArticleId FK "valikuline"
+    Int soilSampleId FK "valikuline"
+    String workEntryId FK "valikuline"
+    String vehicleId FK "valikuline"
+    String implementId FK "valikuline"
+    String articleId FK "valikuline"
+    String stockDocumentId FK "valikuline"
+    String salesInvoiceId FK "valikuline"
+    String createdById FK "valikuline"
   }
   FieldWork {
     String id PK
@@ -1131,6 +1858,7 @@ erDiagram
     String implementId FK "valikuline"
     String harvestLotId FK "valikuline"
     String warehouseId FK "valikuline"
+    String tripId FK "valikuline"
     String createdById FK "valikuline"
     String financeConfirmedById FK "valikuline"
   }
@@ -1139,6 +1867,13 @@ erDiagram
     String warehouseId FK
     String toWarehouseId FK "valikuline"
     String supplierId FK "valikuline"
+    String salesInvoiceId FK "valikuline"
+  }
+  SalesInvoice {
+    String id PK
+    String buyerId FK
+    String warehouseId FK
+    String creditOfId FK "valikuline"
   }
   Article |o--o{ RelatedParty : "serviceArticle"
   User ||--o{ Session : "user"
@@ -1147,20 +1882,21 @@ erDiagram
   SupportGrant ||--o{ SupportAccessLog : "grant"
   User ||--o{ ApiKey : "user"
   RelatedParty |o--o{ Field : "operator"
+  RelatedParty |o--o{ FieldSeason : "operator"
   RelatedParty |o--o{ FieldCadastralParcel : "ownerParty"
-  RelatedParty |o--o{ PointOfInterest : "contactParty"
-  RelatedParty |o--o{ Vehicle : "assignedDriver"
+  User |o--o{ Attachment : "createdByUser"
   User |o--o{ FieldWork : "finishedBy"
   RelatedParty |o--o{ FieldWork : "plannedWorker"
   RelatedParty |o--o{ WorkEntry : "worker"
   User |o--o{ WorkEntry : "createdByUser"
   User |o--o{ WorkEntry : "financeConfirmedBy"
   RelatedParty |o--o{ StockDocument : "supplier"
+  RelatedParty ||--o{ SalesInvoice : "buyer"
 ```
 
 ## Platvorm (teenusepakkuja)
 
-Ettevõtted, litsentsid, platvormi kasutajad, algkataloog uue ettevõtte jaoks, abiartiklid ja landing-lehe andmed. Need tabelid ei ole ettevõttepõhised.
+Ettevõtted, litsentsid, platvormi kasutajad, algkataloog uue ettevõtte jaoks, abiartiklid, väljalasketeated ja landing-lehe andmed. Need tabelid ei ole ettevõttepõhised.
 
 | Mudel | Tabel | Ettevõttepõhine | Sisu |
 |---|---|---|---|
@@ -1171,6 +1907,9 @@ Ettevõtted, litsentsid, platvormi kasutajad, algkataloog uue ettevõtte jaoks, 
 | `PlatformAuditLog` | `platform_audit_log` | – | Platvormi tegevuste logi |
 | `SupportSession` | `support_sessions` | – | Tugiligipääsu sessioon |
 | `HelpArticle` | `help_articles` | – | Abiartikkel (kasutusjuhend) |
+| `HelpArticleVersion` | `help_article_versions` | – | Juhendi versioon; alles 50 viimast võtme kohta |
+| `ReleaseNote` | `release_notes` | – | Väljalasketeade klientidele: versioon, pealkiri, punktid, olek, e-kirja sihtrühm |
+| `ReleaseNoteDelivery` | `release_note_deliveries` | – | Väljalasketeate e-kirja saatmisjärjekord ja logi kasutaja kaupa |
 | `CatalogCrop` | `catalog_crops` | – | Algkataloogi kultuur (kopeeritakse uuele ettevõttele) |
 | `CatalogCropVariety` | `catalog_crop_varieties` | – | Algkataloogi sort |
 | `CatalogWorkType` | `catalog_work_types` | – | Algkataloogi töötüüp (PRIA tegevus) |
@@ -1188,6 +1927,7 @@ erDiagram
     String registryCode "valikuline"
     TenantStatus status
     String primaryPartyId "valikuline"
+    BigInt priaClientId "valikuline"
     DateTime createdAt
     DateTime updatedAt
   }
@@ -1238,7 +1978,45 @@ erDiagram
   HelpArticle {
     String key PK
     String html
+    String guideLink "valikuline"
     DateTime updatedAt
+    DateTime createdAt
+  }
+  HelpArticleVersion {
+    Int id PK
+    String key
+    String html
+    String guideLink "valikuline"
+    DateTime createdAt
+  }
+  ReleaseNote {
+    String id PK
+    String version UK
+    String title
+    String summary "valikuline"
+    Json itemsJson
+    Json sourceCommitsJson "valikuline"
+    String fromCommit "valikuline"
+    String toCommit "valikuline"
+    ReleaseNoteStatus status
+    DateTime publishedAt "valikuline"
+    String publishedBy "valikuline"
+    ReleaseNoteAudience emailAudience "valikuline"
+    DateTime emailQueuedAt "valikuline"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  ReleaseNoteDelivery {
+    String id PK
+    String releaseNoteId FK
+    String userId
+    String email
+    String displayName "valikuline"
+    ReleaseNoteDeliveryStatus status
+    String unsubscribeTokenHash UK
+    Int attempts
+    String lastError "valikuline"
+    DateTime sentAt "valikuline"
     DateTime createdAt
   }
   CatalogCrop {
@@ -1253,6 +2031,9 @@ erDiagram
     Float defaultYieldTonsHa "valikuline"
     String description "valikuline"
     Boolean isWinterCrop
+    Float gddBaseC
+    String priaName "valikuline"
+    Boolean priaUndersowing
     DateTime createdAt
     DateTime updatedAt
   }
@@ -1291,7 +2072,6 @@ erDiagram
     String templateId FK
     String catalogWorkTypeId FK
     Int sortOrder
-    String typicalTiming "valikuline"
     Int plannedCount "valikuline"
   }
   LandingEvent {
@@ -1333,6 +2113,7 @@ erDiagram
     DateTime createdAt
   }
   PlatformUser ||--o{ PlatformSession : "platformUser"
+  ReleaseNote ||--o{ ReleaseNoteDelivery : "releaseNote"
   CatalogCrop ||--o{ CatalogCropVariety : "crop"
   CatalogCrop |o--o{ CatalogWorkTemplate : "crop"
   CatalogWorkTemplate ||--o{ CatalogWorkTemplateItem : "template"
@@ -1347,38 +2128,48 @@ Kõik tabelid ja nende seosed ühel skeemil (ilma veergudeta).
 erDiagram
   RelatedParty |o--o{ Field : "operator"
   Field ||--o{ FieldSeason : "field"
+  RelatedParty |o--o{ FieldSeason : "operator"
   Season |o--o{ FieldSeason : "season"
-  Crop |o--o{ FieldSeason : "cropEntity"
   WeatherPoint |o--o{ FieldSeason : "weatherPoint"
-  WeatherPoint ||--o{ WeatherDaily : "point"
+  Crop |o--o{ FieldSeason : "cropEntity"
   CropVariety |o--o{ FieldSeason : "varietyEntity"
+  PriaField |o--o{ FieldSeason : "priaField"
   Article |o--o{ RelatedParty : "serviceArticle"
   FieldSeason ||--o{ FieldCadastralParcel : "fieldSeason"
   CadastralParcel ||--o{ FieldCadastralParcel : "cadastralParcel"
   RelatedParty |o--o{ FieldCadastralParcel : "ownerParty"
-  RelatedParty |o--o{ PointOfInterest : "contactParty"
-  RelatedParty |o--o{ Vehicle : "assignedDriver"
+  FieldSeason ||--o{ FieldSeasonRestriction : "fieldSeason"
   Article |o--o{ Vehicle : "serviceArticle"
   Article |o--o{ Vehicle : "fuelArticle"
   Article |o--o{ Implement : "serviceArticle"
   TelemetryDevice ||--o{ DeviceAssignment : "device"
-  TelemetryDevice ||--o{ VehicleTrip : "device"
-  TelemetryDevice ||--o| TripImportState : "device"
-  VehicleTrip ||--o{ VehicleTripField : "trip"
-  VehicleTrip ||--o| VehicleTripGap : "nextTrip"
-  VehicleTrip |o--o{ VehicleTripGap : "prevTrip"
-  TelemetryDevice ||--o{ VehicleTripGap : "device"
-  FieldSeason ||--o{ VehicleTripField : "fieldSeason"
-  VehicleTrip |o--o{ WorkEntry : "trip"
   Vehicle |o--o{ DeviceAssignment : "vehicle"
   Implement |o--o{ DeviceAssignment : "implement"
+  TelemetryDevice ||--o{ VehicleTrip : "device"
+  VehicleTrip ||--o{ VehicleTripField : "trip"
+  FieldSeason ||--o{ VehicleTripField : "fieldSeason"
+  TelemetryDevice ||--o{ VehicleTripGap : "device"
+  VehicleTrip |o--o{ VehicleTripGap : "prevTrip"
+  VehicleTrip ||--o| VehicleTripGap : "nextTrip"
+  TelemetryDevice ||--o| TripImportState : "device"
   Vehicle ||--o{ ImplementAssignment : "vehicle"
   Implement ||--o{ ImplementAssignment : "implement"
   Crop ||--o{ CropVariety : "crop"
+  PriaVariety |o--o{ CropVariety : "priaVariety"
+  SoilSample |o--o{ Attachment : "soilSample"
+  WorkEntry |o--o{ Attachment : "workEntry"
+  Vehicle |o--o{ Attachment : "vehicle"
+  Implement |o--o{ Attachment : "implement"
+  Article |o--o{ Attachment : "article"
+  StockDocument |o--o{ Attachment : "stockDocument"
+  SalesInvoice |o--o{ Attachment : "salesInvoice"
+  User |o--o{ Attachment : "createdByUser"
   CropVariety |o--o{ Article : "cropVariety"
   ArticleCategory ||--o{ Article : "category"
   Crop |o--o{ Article : "crop"
   Warehouse |o--o{ Article : "defaultWarehouse"
+  PriaPlantProtectionProduct |o--o{ Article : "priaPlantProtection"
+  PriaFertilizer |o--o{ Article : "priaFertilizer"
   Crop |o--o{ WorkTemplate : "crop"
   WorkTemplate ||--o{ WorkTemplateItem : "template"
   WorkType ||--o{ WorkTemplateItem : "workType"
@@ -1396,14 +2187,18 @@ erDiagram
   User |o--o{ WorkEntry : "createdByUser"
   User |o--o{ WorkEntry : "financeConfirmedBy"
   HarvestLot |o--o{ WorkEntry : "harvestLot"
+  VehicleTrip |o--o{ WorkEntry : "trip"
   WorkEntry ||--o{ WorkEntryLine : "entry"
+  Warehouse |o--o{ WorkEntryLine : "warehouse"
   Vehicle |o--o{ WorkEntryLine : "vehicle"
   Implement |o--o{ WorkEntryLine : "implement"
   Article |o--o{ WorkEntryLine : "article"
   PointOfInterest |o--o| Warehouse : "poi"
+  Field |o--o| Warehouse : "field"
   Warehouse ||--o{ StockDocument : "warehouse"
   Warehouse |o--o{ StockDocument : "toWarehouse"
   RelatedParty |o--o{ StockDocument : "supplier"
+  SalesInvoice |o--o{ StockDocument : "salesInvoice"
   StockDocument ||--o{ StockDocumentLine : "document"
   Article ||--o{ StockDocumentLine : "article"
   Article ||--o{ ArticleStock : "article"
@@ -1411,8 +2206,16 @@ erDiagram
   Season ||--o{ HarvestLot : "season"
   Crop ||--o{ HarvestLot : "crop"
   Article ||--o{ HarvestLot : "article"
+  Article |o--o{ HarvestLot : "bunkerArticle"
   Warehouse ||--o{ HarvestLot : "warehouse"
   HarvestLot ||--o{ HarvestLotWeighing : "lot"
+  Warehouse |o--o{ HarvestLotWeighing : "warehouse"
+  HarvestLotWeighing ||--o{ HarvestLotWeighingField : "weighing"
+  FieldSeason ||--o{ HarvestLotWeighingField : "fieldSeason"
+  HarvestLot ||--o{ HarvestLotField : "lot"
+  FieldSeason ||--o{ HarvestLotField : "fieldSeason"
+  HarvestLotWeighing |o--o| GrainLoad : "weighing"
+  StockDocument |o--o| GrainLoad : "stockDocument"
   HarvestLot ||--o{ HarvestLotCost : "lot"
   Article ||--o{ HarvestLotCost : "article"
   User ||--o{ Session : "user"
@@ -1421,10 +2224,21 @@ erDiagram
   SupportGrant ||--o{ SupportAccessLog : "grant"
   User ||--o{ PasswordToken : "user"
   PlatformUser ||--o{ PlatformSession : "platformUser"
+  ReleaseNote ||--o{ ReleaseNoteDelivery : "releaseNote"
   CatalogCrop ||--o{ CatalogCropVariety : "crop"
   CatalogCrop |o--o{ CatalogWorkTemplate : "crop"
   CatalogWorkTemplate ||--o{ CatalogWorkTemplateItem : "template"
   CatalogWorkType ||--o{ CatalogWorkTemplateItem : "workType"
+  WeatherPoint ||--o{ WeatherDaily : "point"
+  WorkEntry |o--o{ PriaActivitySync : "workEntry"
+  PriaPlantProtectionProduct ||--o{ PriaPlantProtectionUse : "product"
+  RelatedParty ||--o{ SalesInvoice : "buyer"
+  Warehouse ||--o{ SalesInvoice : "warehouse"
+  SalesInvoice |o--o| SalesInvoice : "creditOf"
+  SalesInvoice ||--o{ SalesInvoiceLine : "invoice"
+  Article ||--o{ SalesInvoiceLine : "article"
+  GrainLoad |o--o{ SalesInvoiceLine : "grainLoad"
+  Warehouse |o--o{ SalesInvoiceLine : "warehouse"
 ```
 
 ## Loendid (enum)
@@ -1436,12 +2250,15 @@ erDiagram
 | `VehicleType` | `TRACTOR`, `COMBINE`, `SPRAYER`, `SPREADER`, `TRUCK`, `ATV`, `LOADER` |
 | `ImplementType` | `CULTIVATOR`, `SEEDER`, `SPRAYER`, `HEADER`, `DISC_HARROW`, `PLOW`, `MOWER`, `TRAILER`, `FERTILIZER_SPREADER`, `ROLLER`, `OTHER` |
 | `DeviceStatus` | `WORKING`, `MOVING`, `STOPPED`, `IDLING`, `OFFLINE` |
-| `OwnershipType` | `OWNED`, `RENTED` |
+| `OwnershipType` | `OWNED`, `RENTED`, `UNKNOWN` |
 | `PartyType` | `PERSON`, `LEGAL_ENTITY` |
-| `PartyRole` | `LANDOWNER`, `DRIVER`, `OPERATOR`, `SUPPLIER`, `OTHER` |
+| `PartyRole` | `LANDOWNER`, `DRIVER`, `OPERATOR`, `SUPPLIER`, `CUSTOMER`, `OTHER` |
+| `RestrictionKind` | `WATER_PROTECTION`, `FERTILIZER_PPP_BAN`, `UNPROTECTED_GROUNDWATER`, `KARST`, `DRAINAGE_AREA`, `DITCH` |
 | `DeviceConnectivity` | `CELLULAR`, `EYE_SENSOR` |
 | `DeviceIdentifierKind` | `IMEI`, `MAC` |
+| `TripStatus` | `ACTIVE`, `CLOSED` |
 | `CropGroup` | `CEREAL`, `OILSEED`, `LEGUME`, `FORAGE_GRASS`, `FALLOW`, `OTHER` |
+| `Undersowing` | `NONE`, `OTHER`, `LEGUME` |
 | `WorkPhase` | `PREPARATION`, `SOWING`, `CARE`, `HARVEST` |
 | `WorkRepeatMode` | `ONCE`, `UP_TO`, `INTERVAL` |
 | `FieldWorkStatus` | `PLANNED`, `IN_PROGRESS`, `DONE` |
@@ -1449,10 +2266,16 @@ erDiagram
 | `FinanceStatus` | `PENDING`, `CONFIRMED`, `CHANGED` |
 | `WorkSource` | `MANUAL`, `PRIA_IMPORT` |
 | `ArticleGroup` | `SERVICE`, `CONSUMABLE`, `PRODUCE`, `OTHER_GOODS` |
-| `ArticleSystemKind` | `LABOR_TIME`, `MACHINE_TIME`, `IMPLEMENT_TIME`, `DRYING_TIME`, `SEED`, `FERTILIZER`, `PLANT_PROTECTION`, `FUEL`, `DRYING_OIL`, `GRAIN` |
+| `ArticleSystemKind` | `LABOR_TIME`, `MACHINE_TIME`, `IMPLEMENT_TIME`, `DRYING_TIME`, `SEED`, `FERTILIZER`, `PLANT_PROTECTION`, `FUEL`, `DRYING_OIL`, `GRAIN`, `BUNKERS` |
 | `StockDocumentKind` | `RECEIPT`, `WRITE_OFF`, `TRANSFER`, `INVENTORY` |
 | `WriteOffReason` | `SPOILED`, `INVENTORY`, `SOLD`, `OTHER` |
 | `HarvestLotStatus` | `OPEN`, `CLOSED` |
 | `TenantStatus` | `ACTIVE`, `SUSPENDED` |
 | `LicenseModule` | `TELEMETRY`, `SATELLITE`, `WEATHER` |
+| `ReleaseNoteStatus` | `DRAFT`, `PUBLISHED`, `ARCHIVED` |
+| `ReleaseNoteAudience` | `ALL_ACTIVE_USERS`, `TENANT_ADMINS` |
+| `ReleaseNoteDeliveryStatus` | `PENDING`, `SENT`, `FAILED` |
 | `InterestStatus` | `NEW`, `CONTACTED`, `CLOSED` |
+| `PriaLinkMode` | `AUTO`, `CONFIRMED`, `MANUAL` |
+| `PriaSyncStatus` | `SENDING`, `SENT`, `ERROR`, `PENDING_DELETE`, `DELETED` |
+| `PriaClassifierSource` | `SEED`, `PRIA` |
