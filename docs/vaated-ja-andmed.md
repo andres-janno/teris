@@ -239,15 +239,16 @@ flowchart LR
   FTV --> SSU["SoilSampleUploadModal"]
   FTV --> FBU["FieldBookUploadModal"]
   FED --> A1["POST /api/master-fields"]
-  FUM --> A1
-  FUM --> A5["POST /api/master-fields/replace-year"]
+  FUM --> A5["POST /api/master-fields/import"]
   FTV --> A2["DELETE /api/master-fields/id"]
   SSU --> A3["POST /api/soil-samples/import"]
   FBU --> A4["POST /api/field-book/import"]
   A1 -->|RCU| T1["Field, FieldSeason"]
   A1 -->|RC| T3["Season"]
   A1 -->|CUD| T4["CadastralParcel, FieldCadastralParcel"]
-  A5 -->|D| T2["FieldSeason ja alamkirjed"]
+  A5 -->|RCU| T1
+  A5 -->|RC| T3
+  A5 -->|D asendamisel| T2["FieldSeason ja alamkirjed"]
   A2 -->|D| T1
   A2 -->|D kaskaad| T5["FieldSeason, FieldWork jt"]
   A3 -->|CU| T6["SoilSample"]
@@ -264,8 +265,8 @@ flowchart LR
 | `FieldsTableView` | näitab põlde valitud hooaja andmetega, sh saagikus, saadud tonnid ja piirangud | — (käivituse andmed) | `Field` R, `FieldSeason` R, `FieldSeasonRestriction` R, `FieldCadastralParcel` R, `RelatedParty` R, `Crop` R, `WorkEntry` R |
 | `FieldsTableView` (ilmamoodul) | temperatuurisumma ja sademete veerud | `GET /api/weather/seasons` | `FieldSeason` R, `WeatherPoint` R, `WeatherDaily` R, `Crop` R, `FieldWork` R, `WorkEntry` R |
 | `FieldsTableView` | kontrollib kandeid ja plaanitud töid; kandega põldu ei kustutata, muidu küsib kinnitust (looja või admin) | `GET /api/master-fields/:id/delete-check`, `DELETE /api/master-fields/:id` | `Field` RD, `FieldSeason` R, `FieldWork` R, `WorkEntry` R; kaskaad: `FieldSeason` D, `FieldCadastralParcel` D, `FieldSeasonRestriction` D, `FieldWork` D, `FieldWorkLine` D, `VehicleTripField` D, `HarvestLotField` D, `HarvestLotWeighingField` D; nullimine: `Warehouse` U |
-| `FieldUploadModal` (admin) | impordib PRIA põldude SHP-faili valitud aastasse; vaste olemasoleva põlluga massiivi ja kuju järgi | `POST /api/master-fields` (massiiv), seejärel `GET /api/master-fields`, `GET /api/seasons` | `Field` RCU, `FieldSeason` RCU, `Season` RC, `Crop` R, `CropVariety` R, `FieldCadastralParcel` RU, `RelatedParty` R, `WorkEntry` R, `WorkEntryLine` R |
-| `FieldUploadModal` (valik „Asenda“) | eemaldab failist puuduvate põldude selle aasta kirjed sama operaatori piires; töödega kirjed jäävad | `POST /api/master-fields/replace-year` | `Season` R, `Field` R, `FieldSeason` RD, `FieldWork` R; kaskaad: `FieldCadastralParcel` D, `FieldSeasonRestriction` D, `VehicleTripField` D, `HarvestLotField` D, `HarvestLotWeighingField` D |
+| `FieldUploadModal` (admin) | impordib PRIA põldude SHP-faili valitud aastasse; vaste olemasoleva põlluga massiivi ja kuju järgi; lukus hooaega ei impordita, salvestub tervikuna või üldse mitte | `POST /api/master-fields/import`, seejärel `GET /api/master-fields`, `GET /api/seasons` | `Field` RCU, `FieldSeason` RCU, `Season` RC, `Crop` R, `CropVariety` R, `FieldCadastralParcel` RU, `RelatedParty` R, `WorkEntry` R, `WorkEntryLine` R |
+| `FieldUploadModal` (valik „Asenda“) | eemaldab failist puuduvate põldude selle aasta kirjed sama operaatori piires; töödega kirjed jäävad | `POST /api/master-fields/import` (`replace`, samas tehingus) | `Season` R, `Field` R, `FieldSeason` RD, `FieldWork` R; kaskaad: `FieldCadastralParcel` D, `FieldSeasonRestriction` D, `VehicleTripField` D, `HarvestLotField` D, `HarvestLotWeighingField` D |
 | `SoilSampleUploadModal` (admin) | impordib mullaproovid (PMK ZIP või Yara/Kevili CSV) | `POST /api/soil-samples/import`, seejärel `GET /api/soil-samples` | `SoilSample` RCU, `Season` C, `Attachment` R (arv) |
 | `FieldBookUploadModal` (admin) | impordib e-PRIA põlluraamatu: tööd, kanded, artiklid, soovi korral puuduvad teostajad; saagid ja kuupäevad hooajale; arvutab laoseisu uuesti | `POST /api/field-book/import`, seejärel `GET /api/master-fields`, `GET /api/seasons`, `GET /api/parties` | `Season` RC, `Field` R, `FieldSeason` RU, `RelatedParty` RC, `WorkType` RC, `ArticleCategory` RC, `Article` RCU, `PriaClassifier` RC, `FieldWork` RCU, `FieldWorkLine` RC, `WorkEntry` RC, `WorkEntryLine` RCU, `Warehouse` RCU, `ArticleStock` CD, `StockDocument` R, `StockDocumentLine` RU, `HarvestLot` R, `HarvestLotWeighing` R, `HarvestLotCost` RU |
 
@@ -936,8 +937,8 @@ Ettevõtte API. Iga sisselogitud päring loeb lisaks `Session`, `Tenant` ja `Ten
 | `POST /api/seasons` | `Season` | C: `Season`; U: `Season` | upsert aasta järgi; sulgemise aeg ja sulgeja serverist |
 | `POST /api/seasons/:year/fields` | `Season`, `Field`, `FieldSeason`, `FieldCadastralParcel` | C: `Season`, `FieldSeason`, `FieldCadastralParcel` | kopeerib põllu viimase varasema aasta kirje; lukus aasta → 403 |
 | `GET /api/master-fields` | `Field`, `FieldSeason`, `FieldSeasonRestriction`, `FieldCadastralParcel`, `CadastralParcel`, `RelatedParty`, `FieldWork`, `WorkEntry`, `WorkEntryLine`, `Season` | — | koos saadud tonnide ja saagikuse päritoluga |
-| `POST /api/master-fields` | `Field`, `FieldSeason`, `Season`, `Crop`, `CropVariety`, `FieldCadastralParcel`, `RelatedParty`, `WorkEntry`, `WorkEntryLine` | C: `Field`, `FieldSeason`, `Season`, `CadastralParcel`, `FieldCadastralParcel`; U: `Field`, `FieldSeason`, `CadastralParcel`, `FieldCadastralParcel`; D: `FieldCadastralParcel` | massiiv = PRIA import (ainult admin, ilma tehinguta ja lukukontrollita); üksik põld: lukus aasta → 403, üks tehing; katastriseosed asendatakse ainult siis, kui klient need saatis |
-| `POST /api/master-fields/replace-year` | `Season`, `FieldSeason`, `Field`, `FieldWork` | D: `FieldSeason`; kaskaad D: `FieldCadastralParcel`, `FieldSeasonRestriction`, `VehicleTripField`, `HarvestLotField`, `HarvestLotWeighingField` | ainult admin; töödega kirjed jäävad; lukus aasta → 403 |
+| `POST /api/master-fields` | `Field`, `FieldSeason`, `Season`, `Crop`, `CropVariety`, `FieldCadastralParcel`, `RelatedParty`, `WorkEntry`, `WorkEntryLine` | C: `Field`, `FieldSeason`, `Season`, `CadastralParcel`, `FieldCadastralParcel`; U: `Field`, `FieldSeason`, `CadastralParcel`, `FieldCadastralParcel`; D: `FieldCadastralParcel` | üks põld; lukus aasta → 403, üks tehing; katastriseosed asendatakse ainult siis, kui klient need saatis |
+| `POST /api/master-fields/import` | `Field`, `FieldSeason`, `Season`, `Crop`, `CropVariety`, `FieldCadastralParcel`, `RelatedParty`, `FieldWork`, `WorkEntry`, `WorkEntryLine` | C: `Field`, `FieldSeason`, `Season`; U: `Field`, `FieldSeason`, `FieldCadastralParcel`; D: `FieldSeason`; kaskaad D: `FieldCadastralParcel`, `FieldSeasonRestriction`, `VehicleTripField`, `HarvestLotField`, `HarvestLotWeighingField` | PRIA põldude import; ainult admin; üks aasta ja üks tehing; lukus aasta → 403; kustutab ainult asendamisel, töödega kirjed jäävad |
 | `GET /api/master-fields/:id/delete-check` | `FieldSeason`, `FieldWork`, `WorkEntry` | — | kanded aastate kaupa ja plaanitud tööde arv |
 | `DELETE /api/master-fields/:id` | `Field`, `FieldSeason`, `FieldWork`, `WorkEntry` | D: `Field`; kaskaad D: `FieldSeason`, `FieldCadastralParcel`, `FieldSeasonRestriction`, `FieldWork`, `FieldWorkLine`, `VehicleTripField`, `HarvestLotField`, `HarvestLotWeighingField`; nullimine U: `Warehouse` | looja või admin; kandega põld → 409 |
 | `GET /api/poi` | `PointOfInterest`, `Warehouse` | — |  |

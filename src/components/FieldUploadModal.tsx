@@ -160,7 +160,7 @@ export const FieldUploadModal: React.FC<FieldUploadModalProps> = ({
 
   const handleConfirmImport = async () => {
     if (parsedPreview) {
-      if (replacePlan && importYearLocked) return;
+      if (importYearLocked) return;
       if (replacePlan && (replacePlan.removed.length || replacePlan.skipped.length)) {
         const text = `Hooajast ${importYear} eemaldatakse ${replacePlan.removed.length} põllu hooaja kirje (põllud ise ja teiste aastate kirjed jäävad alles)`
           + (replacePlan.skipped.length ? `; ${replacePlan.skipped.length} põldu jäetakse alles, sest neil on töid` : '')
@@ -268,24 +268,24 @@ export const FieldUploadModal: React.FC<FieldUploadModalProps> = ({
                 />
               </Field>
 
-              {replacePlan && (
-                <Alert tone={importYearLocked ? 'error' : 'neutral'} className="my-2 flex-col items-stretch gap-1">
-                  {importYearLocked ? (
-                    <span>Hooaeg {importYear} on lukus — asendamine pole võimalik.</span>
-                  ) : (
-                    <>
-                      <span>
-                        Hooaeg {importYear} muutub faili sisuks{operatorId ? ' valitud operaatori põldudel' : ' operaatorita põldudel'}.
-                        {' '}Failis puuduvatelt põldudelt eemaldatakse selle aasta kirje: <strong>{replacePlan.removed.length}</strong>
-                        {replacePlan.skipped.length > 0 && <>; töödega jäetakse alles: <strong>{replacePlan.skipped.length}</strong></>}
-                      </span>
-                      {replacePlan.removed.length > 0 && (
-                        <span className={hintTextClass}>Eemaldatakse: {replacePlan.removed.map(fieldLabel).join(', ')}</span>
-                      )}
-                      {replacePlan.skipped.length > 0 && (
-                        <span className={hintTextClass}>Jäetakse alles (töid): {replacePlan.skipped.map((r) => `${fieldLabel(r)} (${r.works})`).join(', ')}</span>
-                      )}
-                    </>
+              {importYearLocked && (
+                <Alert tone="error" className="my-2">
+                  <span>Hooaeg {importYear} on lukus — põlde ei saa importida.</span>
+                </Alert>
+              )}
+
+              {replacePlan && !importYearLocked && (
+                <Alert tone="neutral" className="my-2 flex-col items-stretch gap-1">
+                  <span>
+                    Hooaeg {importYear} muutub faili sisuks{operatorId ? ' valitud operaatori põldudel' : ' operaatorita põldudel'}.
+                    {' '}Failis puuduvatelt põldudelt eemaldatakse selle aasta kirje: <strong>{replacePlan.removed.length}</strong>
+                    {replacePlan.skipped.length > 0 && <>; töödega jäetakse alles: <strong>{replacePlan.skipped.length}</strong></>}
+                  </span>
+                  {replacePlan.removed.length > 0 && (
+                    <span className={hintTextClass}>Eemaldatakse: {replacePlan.removed.map(fieldLabel).join(', ')}</span>
+                  )}
+                  {replacePlan.skipped.length > 0 && (
+                    <span className={hintTextClass}>Jäetakse alles (töid): {replacePlan.skipped.map((r) => `${fieldLabel(r)} (${r.works})`).join(', ')}</span>
                   )}
                 </Alert>
               )}
@@ -314,7 +314,7 @@ export const FieldUploadModal: React.FC<FieldUploadModalProps> = ({
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Loobu</Button>
           {parsedPreview && (
-            <Button variant="primary" onClick={handleConfirmImport} disabled={!!replacePlan && importYearLocked}>
+            <Button variant="primary" onClick={handleConfirmImport} disabled={importYearLocked}>
               <Check size={16} />
               <span>Lisa {parsedPreview.features.length} põldu hooaega {importYear}</span>
             </Button>

@@ -255,25 +255,24 @@ export const api = {
     return res.json();
   },
 
-  // Massiivi (import) korral tagastab server salvestatud põldude ID-d (ids) samas järjekorras.
-  async saveMasterFields(fields: MasterField | MasterField[]): Promise<{ success: boolean; count: number; ids?: number[] }> {
+  async saveMasterField(field: MasterField): Promise<{ success: boolean; count: number }> {
     const res = await apiFetch('/api/master-fields', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(fields)
+      body: JSON.stringify(field)
     });
     if (!res.ok) throw await apiErrorOf(res, 'Põllu salvestamine ebaõnnestus');
     return res.json();
   },
 
-  // PRIA impordi "Asenda": eemaldab aasta kirje ulatusse jäävatelt põldudelt, mida failis polnud.
-  async replaceFieldYear(year: number, operatorId: string | undefined, keepFieldIds: number[]): Promise<YearReplacementPlan> {
-    const res = await apiFetch('/api/master-fields/replace-year', {
+  // PRIA põldude import ühte hooaega (kõik või mitte midagi); replace eemaldab failist puuduvate põldude aasta kirjed.
+  async importMasterFields(input: { year: number; fields: MasterField[]; replace: boolean; operatorId?: string }): Promise<{ count: number; ids: number[]; replaced: YearReplacementPlan | null }> {
+    const res = await apiFetch('/api/master-fields/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ year, operatorId: operatorId ?? null, keepFieldIds })
+      body: JSON.stringify({ ...input, operatorId: input.operatorId ?? null })
     });
-    if (!res.ok) throw await apiErrorOf(res, 'Põldude asendamine ebaõnnestus');
+    if (!res.ok) throw await apiErrorOf(res, 'Põldude import ebaõnnestus');
     return res.json();
   },
 

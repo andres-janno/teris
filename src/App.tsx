@@ -1527,7 +1527,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     // Kohe kuvatakse muudatus; pärast salvestust laetakse serveri seis
     setMasterFields((prev) => prev.map((f) => (f === field || String(f.id) === String(field.id) ? updated : f)));
     api
-      .saveMasterFields({ ...field, ...fieldData, history: mergedSeason ? [mergedSeason] : [] })
+      .saveMasterField({ ...field, ...fieldData, history: mergedSeason ? [mergedSeason] : [] })
       .catch((err) => {
         if (!isLicenseError(err)) alertDialog(err instanceof Error ? err.message : 'Põllu salvestamine ebaõnnestus');
       })
@@ -1610,9 +1610,9 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
   // PRIA SHP import
   const handleFieldsImported = async (importedCollection: FieldCollection, replace: boolean, importOperatorId?: string, importYear: number = selectedYear) => {
-    // Lukus aasta asendamisest keeldutakse tervikuna (server kontrollib samuti)
-    if (replace && seasons.find((x) => x.year === importYear)?.isLocked) {
-      void alertDialog(`Hooaeg ${importYear} on lukus — põlde ei saa asendada.`);
+    // Lukus aastasse ei impordita (server kontrollib samuti)
+    if (seasons.find((x) => x.year === importYear)?.isLocked) {
+      void alertDialog(`Hooaeg ${importYear} on lukus — põlde ei saa importida.`);
       return;
     }
     const existingMaxId = Math.max(0, ...masterFields.map((f) => Number(f.id) || 0));
@@ -1682,34 +1682,21 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     // toodud aastate kaupa. Kohalikku kuvatavat seisu muudame alles pärast
     // kinnitust, et ebaõnnestunud/korduvad katsed ei jätaks duplikaate.
     const importedYearOnly = newMasterFields.map((f) => ({ ...f, history: f.history.slice(0, 1) }));
-    let savedIds: number[];
+    let replaceMessage: string | null = null;
     try {
-      const saved = await api.saveMasterFields(importedYearOnly);
-      savedIds = saved.ids ?? [];
+      const { replaced } = await api.importMasterFields({ year: importYear, fields: importedYearOnly, replace, operatorId: importOperatorId });
+      if (replaced) {
+        const label = (r: { num: string; name: string }) => `${r.num ? `${r.num} ` : ''}${r.name}`;
+        replaceMessage = `Imporditi ${newMasterFields.length} põldu hooaega ${importYear}.\n\n`
+          + `Eemaldati ${replaced.removed.length} põllu ${importYear}. aasta kirje.`
+          + (replaced.skipped.length
+            ? `\n${replaced.skipped.length} põldu jäeti alles, sest neil on töid: ${replaced.skipped.map((r) => `${label(r)} (${r.works})`).join(', ')}.`
+            : '');
+      }
     } catch (err) {
       console.error('Error saving imported fields to DB:', err);
       if (!isLicenseError(err)) void alertDialog(err instanceof Error ? err.message : 'Põldude import ebaõnnestus');
       return;
-    }
-
-    // "Asenda": alles pärast õnnestunud salvestust eemaldab server failis puudunud
-    // põldude selle aasta kirjed (töödega kirjed jäävad alles).
-    let replaceMessage: string | null = null;
-    if (replace && savedIds.length !== importedYearOnly.length) {
-      // Ilma täieliku ID-loendita ei tea, mis jääb — parem mitte midagi eemaldada
-      replaceMessage = 'Põllud imporditi, kuid server ei tagastanud salvestatud põldude loendit — vanu kirjeid ei eemaldatud.';
-    } else if (replace) {
-      try {
-        const result = await api.replaceFieldYear(importYear, importOperatorId, savedIds);
-        const label = (r: { num: string; name: string }) => `${r.num ? `${r.num} ` : ''}${r.name}`;
-        replaceMessage = `Imporditi ${newMasterFields.length} põldu hooaega ${importYear}.\n\n`
-          + `Eemaldati ${result.removed.length} põllu ${importYear}. aasta kirje.`
-          + (result.skipped.length
-            ? `\n${result.skipped.length} põldu jäeti alles, sest neil on töid: ${result.skipped.map((r) => `${label(r)} (${r.works})`).join(', ')}.`
-            : '');
-      } catch (err) {
-        replaceMessage = `Põllud imporditi, kuid vanade kirjete eemaldamine ebaõnnestus: ${err instanceof Error ? err.message : 'tundmatu viga'}`;
-      }
     }
 
     // Uued põllud said andmebaasist oma ID ja asendamine eemaldas kirjeid — alati serveri seis.

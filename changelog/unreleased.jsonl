@@ -1,0 +1,1 @@
+{"commit":"3985cae","date":"2026-12-25","type":"FIX","area":"Põllud","text":"PRIA põldude import ei muuda enam lukus hooaega ning salvestub tervikuna või üldse mitte – vea korral ei jää osa põlde poolikult imporditud."}

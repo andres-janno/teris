@@ -686,16 +686,10 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
 
     if (pathname === '/api/master-fields' && method === 'POST') {
       const body = await parseBody(req);
-      // Massiline salvestus (massiiv) = PRIA import — ainult adminile. Üksiku põllu muutmine on kõigile.
-      if (Array.isArray(body)) {
-        if (!isAdmin(req)) return json(res, { error: IMPORT_FORBIDDEN }, 403);
-        const ids: number[] = [];
-        for (const item of body) ids.push((await saveMasterFieldItem(item, prisma as unknown as TxClient)).id);
-        return json(res, { success: true, count: body.length, ids });
-      }
+      if (Array.isArray(body)) return json(res, { error: 'Põldude import on muutunud — laadi leht uuesti' }, 400);
 
       // Üksik põld: lukus hooaja kirjet ei muudeta; kontroll ja kirjutamine ühes tehingus.
-      const years = (Array.isArray(body.history) ? body.history : []).map((h: any) => Number(h?.year));
+      const years = (Array.isArray(body?.history) ? body.history : []).map((h: any) => Number(h?.year));
       const lockedYear = await tenantTransaction(async (tx) => {
         const locked = years.length
           ? await tx.season.findFirst({ where: { year: { in: years }, isLocked: true }, select: { year: true } })
@@ -708,35 +702,40 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
       return json(res, { success: true, count: 1 });
     }
 
-    // PRIA impordi "Asenda": pärast impordi salvestust eemaldatakse aasta kirje ulatusse jäävatelt
-    // põldudelt, mida failis polnud (keepFieldIds = impordi salvestatud põllud). Põld ise ja teised
-    // aastad jäävad; töödega hooaja kirjet ei eemaldata (skipped). Lukus aasta → keeldutakse.
-    if (pathname === '/api/master-fields/replace-year' && method === 'POST') {
+    // PRIA põldude import ühte hooaega: lukukontroll, salvestus ja soovi korral asendamine ühes tehingus
+    // (kõik või mitte midagi). Asendamine eemaldab aasta kirje ulatusse jäävatelt põldudelt, mida failis
+    // polnud; põld ise ja teised aastad jäävad, töödega hooaja kirjet ei eemaldata (skipped).
+    if (pathname === '/api/master-fields/import' && method === 'POST') {
       if (!isAdmin(req)) return json(res, { error: IMPORT_FORBIDDEN }, 403);
       const body = await parseBody(req);
       const year = Number(body?.year);
+      const fields: any[] = Array.isArray(body?.fields) ? body.fields : [];
       const operatorId: string | null = body?.operatorId ? String(body.operatorId) : null;
-      const keepFieldIds = Array.isArray(body?.keepFieldIds) ? body.keepFieldIds.map(Number) : null;
       if (!isSeasonYear(year)) return json(res, { error: 'Vigane aasta' }, 400);
-      if (!keepFieldIds || keepFieldIds.some((n: number) => !Number.isInteger(n))) return json(res, { error: 'keepFieldIds peab olema põllu ID-de massiiv' }, 400);
+      if (!fields.length) return json(res, { error: 'Imporditavaid põlde pole' }, 400);
+      if (fields.some((f) => !Array.isArray(f?.history) || f.history.length !== 1 || Number(f.history[0]?.year) !== year)) {
+        return json(res, { error: `Igal põllul peab olema täpselt üks kirje hooaja ${year} kohta` }, 400);
+      }
       const result = await tenantTransaction(async (tx) => {
         if (await tx.season.findFirst({ where: { year, isLocked: true }, select: { id: true } })) return null;
+        const ids: number[] = [];
+        for (const f of fields) ids.push((await saveMasterFieldItem(f, tx)).id);
+        if (body.replace !== true) return { ids, replaced: null };
         const seasons = await tx.fieldSeason.findMany({
           where: { year },
-          select: { id: true, fieldId: true, num: true, operatorId: true, _count: { select: { fieldWorks: true } }, field: { select: { num: true, name: true } } }
+          select: { fieldId: true, num: true, operatorId: true, _count: { select: { fieldWorks: true } }, field: { select: { num: true, name: true } } }
         });
         // Ulatus = selle aasta operaator (operaator võib aastati muutuda)
-        const plan = planYearReplacement(
+        const replaced = planYearReplacement(
           seasons.map((s) => ({ id: s.fieldId, num: s.num ?? s.field.num, name: s.field.name, operatorId: s.operatorId, history: [{ year, worksCount: s._count.fieldWorks }] })),
-          year, operatorId, keepFieldIds
+          year, operatorId, ids
         );
-        const removeIds = new Set(plan.removed.map((r) => r.fieldId));
         // Kaskaad eemaldab ka hooaja katastriüksuste seosed
-        await tx.fieldSeason.deleteMany({ where: { year, fieldId: { in: [...removeIds] } } });
-        return plan;
-      });
-      if (!result) return json(res, { error: `Hooaeg ${year} on lukus — põlde ei asendatud` }, 403);
-      return json(res, result);
+        await tx.fieldSeason.deleteMany({ where: { year, fieldId: { in: replaced.removed.map((r) => Number(r.fieldId)) } } });
+        return { ids, replaced };
+      }, { timeout: 120_000 }); // sadu põlde, iga põllu kohta mitu päringut
+      if (!result) return json(res, { error: `Hooaeg ${year} on lukus — põlde ei imporditud` }, 403);
+      return json(res, { success: true, count: result.ids.length, ...result });
     }
 
     // Kustutamise eelkontroll: kandeid ja planeeritud töid hooaegade kaupa
