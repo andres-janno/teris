@@ -275,7 +275,7 @@ export const FieldUploadModal: React.FC<FieldUploadModalProps> = ({
               )}
 
               {replacePlan && !importYearLocked && (
-                <Alert tone="neutral" className="my-2 flex-col items-stretch gap-1">
+                <Alert className="my-2 flex-col items-stretch gap-1">
                   <span>
                     Hooaeg {importYear} muutub faili sisuks{operatorId ? ' valitud operaatori põldudel' : ' operaatorita põldudel'}.
                     {' '}Failis puuduvatelt põldudelt eemaldatakse selle aasta kirje: <strong>{replacePlan.removed.length}</strong>
