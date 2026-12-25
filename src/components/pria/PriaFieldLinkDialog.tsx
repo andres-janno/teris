@@ -9,8 +9,8 @@ import { ShapePreview } from './ShapePreview';
 
 const MODE_LABEL = { AUTO: 'automaatne', CONFIRMED: 'kinnitatud', MANUAL: 'käsitsi' } as const;
 
-export function PriaFieldLinkDialog({ open, year, onOpenChange, onChanged }: {
-  open: boolean; year: number; onOpenChange: (open: boolean) => void; onChanged: () => void;
+export function PriaFieldLinkDialog({ open, year, canEdit, onOpenChange, onChanged }: {
+  open: boolean; year: number; canEdit: boolean; onOpenChange: (open: boolean) => void; onChanged: () => void;
 }) {
   const [data, setData] = useState<PriaFieldLinks | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +46,7 @@ export function PriaFieldLinkDialog({ open, year, onOpenChange, onChanged }: {
 
   if (!open) return null;
   const seasons = data?.seasons ?? [];
+  const editable = canEdit && data?.locked === false;
   const unlinked = seasons.filter((s) => !s.priaFieldId);
   const toConfirm = unlinked.filter((s) => suggestionBySeason.has(s.seasonId));
   const manual = unlinked.filter((s) => !suggestionBySeason.has(s.seasonId));
@@ -60,6 +61,7 @@ export function PriaFieldLinkDialog({ open, year, onOpenChange, onChanged }: {
         <DialogBody>
           {error && <Alert tone="error"><span>{error}</span></Alert>}
           {!data && !error && <p className="text-sm text-muted-foreground">Laadin…</p>}
+          {data && !editable && <Alert><span>{data.locked ? `Hooaeg ${year} on lukus — põldude sidumist ei saa muuta.` : 'Põlde saab PRIA põldudega siduda ainult admin.'}</span></Alert>}
           {data && priaByIdEmpty(data) && <Alert tone="warning"><span>PRIA põlde pole veel toodud: vajuta enne „Too PRIA andmed“.</span></Alert>}
 
           {toConfirm.length > 0 && (
@@ -74,7 +76,7 @@ export function PriaFieldLinkDialog({ open, year, onOpenChange, onChanged }: {
                     <div className="min-w-0 flex-1 text-sm">
                       {s.fieldName}{s.num ? ` (nr ${s.num})` : ''} ↔ PRIA põld {p?.fieldNo ?? '–'}, kattuvus <span className="num">{Math.round(sg.overlap * 100)} %</span>
                     </div>
-                    <Button size="sm" variant="primary" disabled={busy} onClick={() => void change(s.seasonId, sg.priaFieldId, 'CONFIRMED')}>Kinnita</Button>
+                    <Button size="sm" variant="primary" disabled={busy || !editable} onClick={() => void change(s.seasonId, sg.priaFieldId, 'CONFIRMED')}>Kinnita</Button>
                   </div>
                 );
               })}
@@ -88,9 +90,9 @@ export function PriaFieldLinkDialog({ open, year, onOpenChange, onChanged }: {
                 <div key={s.seasonId} className="flex items-center gap-3">
                   <ShapePreview teris={s.geometry} pria={picked[s.seasonId] ? priaById.get(picked[s.seasonId])?.geometry : null} />
                   <div className="min-w-0 flex-1 text-sm">{s.fieldName}{s.num ? ` (nr ${s.num})` : ''} · <span className="num">{formatQty(s.areaHa)}</span> ha</div>
-                  <Select className="w-64" value={picked[s.seasonId] ?? ''} onValueChange={(v) => setPicked((p) => ({ ...p, [s.seasonId]: v }))} placeholder="Vali PRIA põld"
+                  <Select className="w-64" disabled={!editable} value={picked[s.seasonId] ?? ''} onValueChange={(v) => setPicked((p) => ({ ...p, [s.seasonId]: v }))} placeholder="Vali PRIA põld"
                     options={freePria.map((p) => ({ value: p.id, label: `${p.fieldNo} · ${formatQty(p.areaHa)} ha${p.blockId ? ` · massiiv ${p.blockId}` : ''}` }))} />
-                  <Button size="sm" variant="primary" disabled={busy || !picked[s.seasonId]} onClick={() => void change(s.seasonId, picked[s.seasonId], 'MANUAL')}>Seo</Button>
+                  <Button size="sm" variant="primary" disabled={busy || !editable || !picked[s.seasonId]} onClick={() => void change(s.seasonId, picked[s.seasonId], 'MANUAL')}>Seo</Button>
                 </div>
               ))}
             </section>
@@ -103,7 +105,7 @@ export function PriaFieldLinkDialog({ open, year, onOpenChange, onChanged }: {
                 <div key={s.seasonId} className="flex items-center gap-3 text-sm">
                   <div className="min-w-0 flex-1">{s.fieldName}{s.num ? ` (nr ${s.num})` : ''} ↔ PRIA põld {priaById.get(s.priaFieldId!)?.fieldNo ?? '–'}</div>
                   {s.linkMode && <Badge>{MODE_LABEL[s.linkMode]}</Badge>}
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void change(s.seasonId, null, 'MANUAL')}>Eemalda seos</Button>
+                  <Button size="sm" variant="ghost" disabled={busy || !editable} onClick={() => void change(s.seasonId, null, 'MANUAL')}>Eemalda seos</Button>
                 </div>
               ))}
             </section>

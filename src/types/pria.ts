@@ -14,6 +14,7 @@ export type PriaFieldLinks = {
   seasons: { seasonId: number; fieldName: string; num: string | null; fieldCode: string; areaHa: number; geometry: GeoJSON.Geometry; priaFieldId: string | null; linkMode: 'AUTO' | 'CONFIRMED' | 'MANUAL' | null }[];
   priaFields: { id: string; fieldNo: string; blockId: string | null; areaHa: number; geometry: GeoJSON.Geometry }[];
   suggestions: { seasonId: number; priaFieldId: string; overlap: number; sameNumber: boolean }[];
+  locked: boolean; // hooaeg on lukus: sidumist muuta ei saa
 };
 export type PriaRegistryKind = 'PLANT_PROTECTION' | 'FERTILIZER' | 'VARIETY';
 export type PriaRegistryItem = { id: string; name: string; regNo: string; detail: string; active: boolean };

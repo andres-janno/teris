@@ -309,7 +309,7 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <PriaFieldLinkDialog open={linkOpen} year={year} onOpenChange={setLinkOpen} onChanged={() => void loadOverview()} />
+      <PriaFieldLinkDialog open={linkOpen} year={year} canEdit={user.isAdmin} onOpenChange={setLinkOpen} onChanged={() => void loadOverview()} />
       <PersonalCodeDialog open={codeOpen} onOpenChange={setCodeOpen} masked={user.personalCodeMasked} country={user.personalCodeCountry}
         onSaved={(masked, country) => { onUserChange({ ...user, personalCodeMasked: masked, personalCodeCountry: country }); void loadAccess(); }} />
     </div>

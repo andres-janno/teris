@@ -112,9 +112,10 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   if (pathname === '/api/pria/field-links' && method === 'GET') {
     const year = yearOf(url.searchParams.get('year'));
     if (!year) return fail(res, 'Aasta puudub', 400);
-    const [seasons, priaFields] = await Promise.all([
+    const [seasons, priaFields, lockedSeason] = await Promise.all([
       prisma.fieldSeason.findMany({ where: { year }, include: { field: { select: { name: true, fieldCode: true } } }, orderBy: { id: 'asc' } }),
-      prisma.priaField.findMany({ where: { year }, orderBy: { fieldNo: 'asc' } })
+      prisma.priaField.findMany({ where: { year }, orderBy: { fieldNo: 'asc' } }),
+      prisma.season.findFirst({ where: { year, isLocked: true }, select: { id: true } })
     ]);
     const { suggestions } = matchFields(
       seasons.map((s) => ({ seasonId: s.id, fieldCode: s.field.fieldCode, num: s.num, geometry: s.geometry, priaFieldId: s.priaFieldId, priaLinkMode: s.priaLinkMode })),
@@ -122,12 +123,14 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     return json(res, {
       seasons: seasons.map((s) => ({ seasonId: s.id, fieldName: s.field.name, num: s.num, fieldCode: s.field.fieldCode, areaHa: s.areaHa, geometry: s.geometry, priaFieldId: s.priaFieldId, linkMode: s.priaLinkMode })),
       priaFields: priaFields.map((p) => ({ id: p.id, fieldNo: p.fieldNo, blockId: p.blockId, areaHa: p.areaHa, geometry: p.geometry })),
-      suggestions
+      suggestions,
+      locked: lockedSeason !== null
     }), true;
   }
 
   const link = SEASON_LINK.exec(pathname);
   if (link && method === 'PUT') {
+    if (!user.isAdmin) return fail(res, 'Põlde saab PRIA põldudega siduda ainult admin', 403);
     const b = await parseBody(req, 2_000);
     const priaFieldId = b?.priaFieldId ? String(b.priaFieldId) : null;
     const mode = b?.mode === 'CONFIRMED' ? 'CONFIRMED' : 'MANUAL';
@@ -138,10 +141,13 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       if (!pf || pf.year !== season.year) return fail(res, 'PRIA põldu ei leitud', 404);
     }
     // Vana sidumise eemaldus ja uus sidumine ühes tehingus: pooleli jäänud viga ei jäta põldu sidumata
-    await tenantTransaction(async (tx) => {
+    const locked = await tenantTransaction(async (tx) => {
+      if (await tx.season.findFirst({ where: { year: season.year, isLocked: true }, select: { id: true } })) return true;
       if (priaFieldId) await tx.fieldSeason.updateMany({ where: { priaFieldId, id: { not: season.id } }, data: { priaFieldId: null, priaLinkMode: null } });
       await tx.fieldSeason.update({ where: { id: season.id }, data: { priaFieldId, priaLinkMode: priaFieldId ? mode : null } });
+      return false;
     });
+    if (locked) return fail(res, `Hooaeg ${season.year} on lukus — põldude sidumist ei saa muuta`, 403);
     return json(res, { success: true }), true;
   }
 

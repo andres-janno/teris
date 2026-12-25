@@ -142,6 +142,33 @@ describe('/api/pria', () => {
     await run(async () => { await prisma.fieldSeason.update({ where: { id: seasonId }, data: { priaFieldId: null, priaLinkMode: null } }); await prisma.fieldSeason.delete({ where: { id: other } }); await prisma.field.deleteMany({ where: { name: 'Teine' } }); await prisma.priaField.delete({ where: { id: pf.id } }); });
   });
 
+  it('põllu sidumine: lukus hooajal ja tavakasutajal 403, seosed ei muutu', async () => {
+    const pf = await run(() => prisma.priaField.create({ data: { year: 2026, exchangeId: '33333333-3333-4333-8333-333333333333', fieldNo: '8', areaHa: 1, geometry: {}, raw: {}, fetchedAt: new Date() } }));
+    const linkOf = () => run(async () => (await prisma.fieldSeason.findUniqueOrThrow({ where: { id: seasonId } })).priaFieldId);
+    try {
+      await run(() => prisma.season.create({ data: { year: 2026, name: 'Hooaeg 2026', isLocked: true } }));
+      const locked = await call('PUT', `/api/pria/field-links/${seasonId}`, { priaFieldId: pf.id, mode: 'MANUAL' });
+      expect(locked.status).toBe(403);
+      expect(locked.json.error).toContain('2026 on lukus');
+      expect(await linkOf()).toBeNull();
+      expect((await call('GET', '/api/pria/field-links?year=2026')).json.locked).toBe(true);
+      await run(() => prisma.season.updateMany({ where: { year: 2026 }, data: { isLocked: false } }));
+      await authDb().user.update({ where: { id: user.id }, data: { isAdmin: false } });
+      const worker = await call('PUT', `/api/pria/field-links/${seasonId}`, { priaFieldId: pf.id, mode: 'MANUAL' });
+      expect(worker.status).toBe(403);
+      expect(worker.json.error).toContain('admin');
+      expect(await linkOf()).toBeNull();
+      expect((await call('GET', '/api/pria/field-links?year=2026')).json.locked).toBe(false);
+    } finally {
+      await authDb().user.update({ where: { id: user.id }, data: { isAdmin: true } });
+      await run(async () => {
+        await prisma.fieldSeason.update({ where: { id: seasonId }, data: { priaFieldId: null, priaLinkMode: null } });
+        await prisma.season.deleteMany({ where: { year: 2026 } });
+        await prisma.priaField.delete({ where: { id: pf.id } });
+      });
+    }
+  });
+
   it('kande PRIA seis: tundmatu kanne 404', async () => {
     const r = await call('GET', '/api/pria/entry/olematu-kanne');
     expect(r.status).toBe(404);

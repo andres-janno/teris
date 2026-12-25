@@ -710,6 +710,12 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       json(res, { error: LOT_UNIT_ERROR }, 409);
       return true;
     }
+    // Punkriartikkel: partii punkreid loetakse tükkides, teise ühikusse ei teisendata
+    const bunkerLots = source.unit === target.unit ? 0 : await prisma.harvestLot.count({ where: { bunkerArticleId: source.id } });
+    if (bunkerLots) {
+      json(res, { error: `Artiklil on ${bunkerLots} saagipartii punkrid ühikus "${source.unit}", mida ei saa ühikusse "${target.unit}" teisendada.` }, 409);
+      return true;
+    }
     const counts = await tenantTransaction(async (tx) => {
       // Nimi muutub ainult materjali- ja kütuseridadel (tööaja ridade nimi tuleb töötajast/masinast)
       await tx.fieldWorkLine.updateMany({ where: { articleId: source.id, kind: 'MATERIAL' }, data: { label: target.name } });
@@ -732,6 +738,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
         await tx.harvestLotCost.update({ where: { id: l.id }, data: { articleId: target.id, ...(isGoods ? { quantity: convertQty(l.quantity, source.unit, target.unit)! } : {}) } });
       }
       await tx.harvestLot.updateMany({ where: { articleId: source.id }, data: { articleId: target.id } });
+      await tx.harvestLot.updateMany({ where: { bunkerArticleId: source.id }, data: { bunkerArticleId: target.id } });
       // Müügiarve read: kogus teisendatakse, ühikuhind pöördvõrdeliselt (summa jääb samaks)
       const salesFactor = convertQty(1, source.unit, target.unit);
       for (const l of salesLines) {
@@ -797,7 +804,7 @@ export async function handleFieldWorks(req: IncomingMessage, res: ServerResponse
       prisma.workEntryLine.count({ where: { articleId: id } }),
       prisma.fieldWorkLine.count({ where: { articleId: id } }),
       prisma.stockDocumentLine.count({ where: { articleId: id } }),
-      prisma.harvestLot.count({ where: { articleId: id } }),
+      prisma.harvestLot.count({ where: { OR: [{ articleId: id }, { bunkerArticleId: id }] } }),
       prisma.harvestLotCost.count({ where: { articleId: id } }),
       prisma.salesInvoiceLine.count({ where: { articleId: id } })
     ]);

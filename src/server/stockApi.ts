@@ -11,6 +11,7 @@ import { fifoReplay, movementCost, sortMovements, stockAtDate } from './stockFif
 import { workTypeDisplayName } from '../services/workTypeName.ts';
 import { convertQty } from '../services/units.ts';
 import { plannedRemaining } from './articleUsage.ts';
+import { warehouseDeleteBlock } from '../services/deleteGuards.ts';
 
 const FINANCE_FORBIDDEN = 'Laokanded ja laoväärtus on nähtavad ainult finantsjuhile ja adminile';
 const canSeeFinance = (req: IncomingMessage) => {
@@ -136,17 +137,19 @@ export async function handleStock(req: IncomingMessage, res: ServerResponse, pat
       json(res, { error: 'Ladu ei leitud' }, 404);
       return true;
     }
-    const [docs, entries, lots] = await Promise.all([
+    const [docs, entries, lots, invoices] = await Promise.all([
       prisma.stockDocument.count({ where: { OR: [{ warehouseId: id }, { toWarehouseId: id }] } }),
       prisma.workEntry.count({ where: { OR: [{ warehouseId: id }, { lines: { some: { warehouseId: id } } }] } }),
-      prisma.harvestLot.count({ where: { OR: [{ warehouseId: id }, { weighings: { some: { warehouseId: id } } }] } })
+      prisma.harvestLot.count({ where: { OR: [{ warehouseId: id }, { weighings: { some: { warehouseId: id } } }] } }),
+      prisma.salesInvoice.count({ where: { OR: [{ warehouseId: id }, { lines: { some: { warehouseId: id } } }] } })
     ]);
     if (w.fieldId) {
       json(res, { error: 'Põllu ladu tekib koristusest ja seda ei kustutata. Märgi see vajadusel mitteaktiivseks.' }, 409);
       return true;
     }
-    if (w.isDefault || docs || entries || lots) {
-      json(res, { error: w.isDefault ? 'Põhiladu ei saa kustutada' : `Laol on ${docs} laokannet, ${entries} põllutöö kannet ja ${lots} saagipartiid. Märgi see mitteaktiivseks.` }, 409);
+    const block = warehouseDeleteBlock(w.isDefault, { docs, entries, lots, invoices });
+    if (block) {
+      json(res, { error: block }, 409);
       return true;
     }
     // Kütus kirjutatakse maha artikli vaikimisi laost: pärast kustutamist arvuta need artiklid ümber
