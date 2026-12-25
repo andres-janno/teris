@@ -1,11 +1,19 @@
 // scripts/generate-erd.mts — andmemudeli dokumentatsioon (Mermaid ER-skeemid) Prisma skeemist.
-// Käivitus: npx tsx scripts/generate-erd.mts  → kirjutab docs/andmemudel.md
+// Käivitus: npm run erd        → kirjutab docs/andmemudel.md
+//           npm run erd:check  → ei kirjuta; annab vea, kui dokument ei vasta skeemile (osa npm run release'ist)
 // Skeemid jagatakse valdkondade kaupa; teise valdkonna tabel kuvatakse viitena (ainult võti).
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { Prisma } from '@prisma/client';
 
 type Model = (typeof Prisma.dmmf.datamodel.models)[number];
 type Field = Model['fields'][number];
+
+// Mudelid loetakse Prisma kliendist — vana klient annaks vaikselt vana dokumendi
+const squash = (path: string) => readFileSync(path, 'utf8').replace(/\s+/g, '');
+if (squash('prisma/schema.prisma') !== squash('node_modules/.prisma/client/schema.prisma')) {
+  console.error('Prisma klient ei vasta failile prisma/schema.prisma. Käivita: npx prisma generate');
+  process.exit(1);
+}
 
 const models = Prisma.dmmf.datamodel.models;
 const byName = new Map(models.map((m) => [m.name, m]));
@@ -321,7 +329,7 @@ const enumsUsed = Prisma.dmmf.datamodel.enums
 const doc = [
   '# Andmemudel (ERD)',
   '',
-  `Genereeritud skriptiga \`scripts/generate-erd.mts\` failist \`prisma/schema.prisma\` (${new Date().toISOString().slice(0, 10)}). Ära muuda käsitsi — käivita \`npx tsx scripts/generate-erd.mts\` pärast skeemimuudatust.`,
+  `Genereeritud skriptiga \`scripts/generate-erd.mts\` failist \`prisma/schema.prisma\` (${new Date().toISOString().slice(0, 10)}). Ära muuda käsitsi — käivita \`npm run erd\` pärast skeemimuudatust.`,
   '',
   'Millised vaated ja komponendid neid tabeleid loevad ja muudavad, vaata [vaated-ja-andmed.md](vaated-ja-andmed.md).',
   '',
@@ -362,5 +370,16 @@ const doc = [
   ''
 ].join('\n');
 
-writeFileSync('docs/andmemudel.md', doc);
-console.log(`docs/andmemudel.md: ${models.length} mudelit, ${DOMAINS.length} valdkonda`);
+const OUT = 'docs/andmemudel.md';
+if (process.argv.includes('--check')) {
+  // Genereerimise kuupäev ei loe
+  const undated = (t: string) => t.replace(/\(\d{4}-\d{2}-\d{2}\)/, '');
+  if (undated(readFileSync(OUT, 'utf8')) !== undated(doc)) {
+    console.error(`${OUT} ei vasta andmebaasi skeemile. Käivita: npm run erd ja lisa fail commiti.`);
+    process.exit(1);
+  }
+  console.log(`${OUT} vastab skeemile (${models.length} mudelit)`);
+} else {
+  writeFileSync(OUT, doc);
+  console.log(`${OUT}: ${models.length} mudelit, ${DOMAINS.length} valdkonda`);
+}

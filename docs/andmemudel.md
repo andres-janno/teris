@@ -1,6 +1,6 @@
 # Andmemudel (ERD)
 
-Genereeritud skriptiga `scripts/generate-erd.mts` failist `prisma/schema.prisma` (2026-12-25). Ära muuda käsitsi — käivita `npx tsx scripts/generate-erd.mts` pärast skeemimuudatust.
+Genereeritud skriptiga `scripts/generate-erd.mts` failist `prisma/schema.prisma` (2026-12-25). Ära muuda käsitsi — käivita `npm run erd` pärast skeemimuudatust.
 
 Millised vaated ja komponendid neid tabeleid loevad ja muudavad, vaata [vaated-ja-andmed.md](vaated-ja-andmed.md).
 

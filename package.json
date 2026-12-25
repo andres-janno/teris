@@ -17,8 +17,10 @@
     "platform": "node dist-server/platformCli.js",
     "start": "node dist-server/prod.js",
     "note": "npx tsx scripts/changelog-note.mts",
+    "erd": "npx tsx scripts/generate-erd.mts",
+    "erd:check": "npx tsx scripts/generate-erd.mts --check",
     "release:draft": "npx tsx scripts/release-draft.mts",
-    "release": "export NODE_OPTIONS=--max-old-space-size=1792 && npx tsc --noEmit -p tsconfig.app.json && npm test && npm run build && sudo systemctl restart teris && npm run release:draft -- --include-git-fallback --tag"
+    "release": "export NODE_OPTIONS=--max-old-space-size=1792 && npm run erd:check && npx tsc --noEmit -p tsconfig.app.json && npm test && npm run build && sudo systemctl restart teris && npm run release:draft -- --include-git-fallback --tag"
   },
   "dependencies": {
     "@fontsource/outfit": "^5.3.0",
