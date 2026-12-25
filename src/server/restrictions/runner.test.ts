@@ -132,7 +132,7 @@ describe('pendingSeasonIds', () => {
   });
   it('vana arvutus jooksval/eelmisel aastal uueneb ainult esmaspäeva öösel', async () => {
     await run(() => computeSeasonRestrictions(newSeason, deps));
-    await run(() => tenantTransaction((tx) => tx.$executeRaw`UPDATE field_seasons SET restrictions_computed_at = now() - interval '8 days', "updatedAt" = now() - interval '9 days', year = EXTRACT(YEAR FROM now())::int WHERE id = ${newSeason}`));
+    await run(() => tenantTransaction((tx) => tx.$executeRaw`UPDATE field_seasons SET restrictions_computed_at = '2026-12-13', "updatedAt" = '2026-12-12', year = 2026 WHERE id = ${newSeason}`));
     const monday4 = new Date('2026-12-21T02:00:00Z'); // E 04:00 Tallinnas
     const tuesday4 = new Date('2026-12-22T02:00:00Z');
     expect(await run(() => pendingSeasonIds(monday4))).toContain(newSeason);
