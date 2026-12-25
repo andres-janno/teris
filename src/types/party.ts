@@ -32,6 +32,11 @@ export interface RelatedParty {
   ownedParcelsCount?: number;     // Mitu katastriüksust temaga seotud
   totalAreaHa?: number;           // Hektareid kokku
   operatorFieldsCount?: number;   // Mitu põldu operaatorina (harijana)
+  operatorSeasonsCount?: number;  // Mitu põllu hooaja kirjet operaatorina
+  workEntriesCount?: number;      // Mitu põllutöö kannet teostajana
+  plannedWorksCount?: number;     // Mitu planeeritud tööd teostajana
+  stockDocumentsCount?: number;   // Mitu laokannet tarnijana
+  salesInvoicesCount?: number;    // Mitu müügiarvet ostjana
   usageCount?: number;            // Kõigi eelnevate loenduste summa — kui > 0, ei tohi kustutada
 }
 

@@ -19,6 +19,7 @@ import type { MasterField } from '../types/fieldRegister';
 import type { Vehicle } from '../types/fleet';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { ResourceCostFields, isRateValid } from './ResourceCostFields';
+import { partyDeleteBlock } from '../services/deleteGuards';
 import { api } from '../services/api';
 import type { Article } from '../types/fieldWork';
 import { Button, Card, CardHeader, CardActions, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, Badge, EmptyState, FilterClear, FilterSelect, SearchInput, Field, FormGrid, Input, Select, Textarea, CheckboxField, SectionTitle, PageHeader, IconBox, cn } from './ui';
@@ -530,10 +531,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
                           size="icon-sm"
                           onClick={(e) => {
                             e.stopPropagation();
-                            const parts: string[] = [];
-                            if (party.operatorFieldsCount) parts.push(`${party.operatorFieldsCount} põlluga (operaator)`);
-                            if (party.ownedParcelsCount) parts.push(`${party.ownedParcelsCount} katastriüksusega (omanik)`);
-                            alertDialog(`"${party.name}" on seotud:\n\n${parts.map((p) => `• ${p}`).join('\n')}\n\nKustutamiseks eemalda esmalt need seosed.`);
+                            alertDialog(partyDeleteBlock(party.name, party) ?? '');
                           }}
                           title={`Ei saa kustutada — ${party.usageCount} seost süsteemis. Klõpsa, et näha, millised.`}
                         >

@@ -42,6 +42,7 @@ import { getDefaultWarehouseId, recomputeAllArticleStock } from './stock.ts';
 import { ensurePriaWorkTypes, importFieldSeasonOperations, type PriaWorkTypes } from './fieldBookImport.ts';
 import { splitPostHarvestOperations } from './fieldBookRules.ts';
 import { planYearReplacement } from '../services/fieldYearReplace.ts';
+import { fieldDeleteBlock, partyDeleteBlock, partyUsageCount, type FieldDeleteCheck, type PartyUsage } from '../services/deleteGuards.ts';
 import { normalizeFieldNum } from '../services/fieldIdentity.ts';
 import { resolveMissingPerformers } from './fieldBookPerformers.ts';
 import { loadCropsForLink, resolveSeasonCrop, relinkSeasonCrops } from './seasonCropLink.ts';
@@ -442,8 +443,8 @@ async function saveMasterFieldItem(item: any, db: TxClient) {
 }
 
 
-// Põllu kustutamise kontroll: kanded ja planeeritud tööd (ilma kanneteta) hooaegade kaupa
-async function fieldDeleteCheck(fieldId: number) {
+// Põllu kustutamise kontroll: kanded ja planeeritud tööd (ilma kanneteta) hooaegade kaupa, lukus hooajad
+async function fieldDeleteCheck(fieldId: number): Promise<FieldDeleteCheck> {
   const seasons = await prisma.fieldSeason.findMany({
     where: { fieldId },
     select: { year: true, fieldWorks: { select: { _count: { select: { entries: true } } } } },
@@ -453,11 +454,25 @@ async function fieldDeleteCheck(fieldId: number) {
     .map((s) => ({ year: s.year, count: s.fieldWorks.reduce((n, w) => n + w._count.entries, 0) }))
     .filter((e) => e.count > 0);
   const plannedWorks = seasons.reduce((n, s) => n + s.fieldWorks.filter((w) => w._count.entries === 0).length, 0);
-  return { entries, plannedWorks };
+  // Lukk aasta järgi: vanal kirjel võib hooaja viide puududa
+  const locked = await prisma.season.findMany({ where: { isLocked: true, year: { in: seasons.map((s) => s.year) } }, select: { year: true }, orderBy: { year: 'asc' } });
+  return { entries, plannedWorks, lockedYears: locked.map((s) => s.year) };
 }
 
-const fieldDeleteBlockedMessage = (entries: { year: number; count: number }[]) =>
-  `Põldu ei saa kustutada: sellel on kandeid (${entries.map((e) => `${e.year}: ${e.count}`).join(', ')}). Kustuta enne kanded või jäta põld alles.`;
+// Isiku kasutus: kõik viited, mis kustutamisel tühjendataks (või mis kustutamise keelavad)
+const PARTY_USAGE_SELECT = {
+  cadastralParcels: true, fieldsAsOperator: true, seasonsAsOperator: true, workEntries: true,
+  plannedFieldWorks: true, stockDocuments: true, salesInvoices: true
+} as const;
+const partyUsageOut = (c: Record<keyof typeof PARTY_USAGE_SELECT, number>): Required<PartyUsage> => ({
+  ownedParcelsCount: c.cadastralParcels,
+  operatorFieldsCount: c.fieldsAsOperator,
+  operatorSeasonsCount: c.seasonsAsOperator,
+  workEntriesCount: c.workEntries,
+  plannedWorksCount: c.plannedFieldWorks,
+  stockDocumentsCount: c.stockDocuments,
+  salesInvoicesCount: c.salesInvoices
+});
 
 export function handleApiRequest(req: IncomingMessage, res: ServerResponse, options: ApiOptions): Promise<void> {
   // Kirjete looja/muutja (createdBy/updatedBy) täidetakse selle päringu kasutaja järgi
@@ -752,11 +767,9 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
         return json(res, { error: 'master-fields delete requires a numeric field id' }, 400);
       }
       if (denyDelete(req, res, await prisma.field.findUnique({ where: { id: fieldId }, select: { createdBy: true } }))) return;
-      // Kandega põldu ei kustutata (kaskaad kustutaks ka tehtud ja finantsiliselt kinnitatud kanded)
-      const check = await fieldDeleteCheck(fieldId);
-      if (check.entries.length > 0) {
-        return json(res, { error: fieldDeleteBlockedMessage(check.entries) }, 409);
-      }
+      // Kandega ega lukus hooaja kirjega põldu ei kustutata (kaskaad kustutaks ka kanded ja lõpetatud aastate andmed)
+      const blocked = fieldDeleteBlock(await fieldDeleteCheck(fieldId));
+      if (blocked) return json(res, { error: blocked }, 409);
       await prisma.field.delete({ where: { id: fieldId } });
       return json(res, { success: true, id: idPart });
     }
@@ -1599,10 +1612,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
         orderBy: { name: 'asc' },
         include: {
           _count: {
-            select: {
-              cadastralParcels: true,
-              fieldsAsOperator: true
-            }
+            select: PARTY_USAGE_SELECT
           }
         }
       });
@@ -1614,9 +1624,8 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
       const mapped = dbParties.map(({ _count, hourlyRate, ...p }) => ({
         ...p,
         ...resourceCostOut({ serviceArticleId: p.serviceArticleId, hourlyRate }, finance),
-        ownedParcelsCount: _count.cadastralParcels,
-        operatorFieldsCount: _count.fieldsAsOperator,
-        usageCount: _count.cadastralParcels + _count.fieldsAsOperator
+        ...partyUsageOut(_count),
+        usageCount: partyUsageCount(partyUsageOut(_count))
       }));
 
       return json(res, mapped);
@@ -1672,9 +1681,10 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
     if (pathname.startsWith('/api/parties/') && method === 'DELETE') {
       const id = pathname.replace('/api/parties/', '');
       if (denyDelete(req, res, await prisma.relatedParty.findUnique({ where: { id }, select: { createdBy: true } }))) return;
-      if (await prisma.salesInvoice.count({ where: { buyerId: id } })) {
-        return json(res, { error: 'Osapoolel on müügiarveid — kustuta enne arved' }, 409);
-      }
+      // Kasutuses isikut ei kustutata: viited kannetel, laokannetel ja põldudel tühjeneksid märkamatult
+      const party = await prisma.relatedParty.findUnique({ where: { id }, select: { name: true, _count: { select: PARTY_USAGE_SELECT } } });
+      const blocked = party && partyDeleteBlock(party.name, partyUsageOut(party._count));
+      if (blocked) return json(res, { error: blocked }, 409);
       await prisma.relatedParty.delete({ where: { id } });
       return json(res, { success: true, id });
     }

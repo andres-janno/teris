@@ -57,7 +57,7 @@ Peamenüü vaated on failis `src/components/Header.tsx` (`NAV_ITEMS`), vaade val
 | Laoarvestus (`stock`) | `ArticlesView` | Artiklid, laokanded, inventuur, laod, saagipartiid, müügiarved | `Attachment` RCUD, `ArticleCategory` RCUD, `Article` RCUD, `Warehouse` RCUD, `StockDocument` RCUD, `StockDocumentLine` RCUD, `HarvestLot` RCUD, `HarvestLotWeighing` RCUD |
 | Tehnika (`fleet`) | `VehicleTracker` | Masinad, haakeriistad, seadmed, seosed, sõidud | `Vehicle` RCUD, `Implement` RCUD, `TelemetryDevice` RCUD, `DeviceAssignment` RCUD, `VehicleTripField` RCUD, `VehicleTripGap` RCUD, `ImplementAssignment` RCUD, `Attachment` RCUD |
 | Taristu (`infrastructure`) | `PoiManagerModal` | Muud asukohad (kuivatid, laod, tanklad jm) | `PointOfInterest` RCUD, `Warehouse` RU |
-| Isikud (`parties`) | `RelatedPartiesModal` | Töötajad, maaomanikud, operaatorid, partnerid | `RelatedParty` RCUD, `Article` RCU, `Field` RU, `FieldSeason` RU, `FieldCadastralParcel` RU, `ArticleCategory` RC, `FieldWork` U, `WorkEntry` U |
+| Isikud (`parties`) | `RelatedPartiesModal` | Töötajad, maaomanikud, operaatorid, partnerid | `RelatedParty` RCUD, `Article` RCU, `FieldCadastralParcel` RU, `ArticleCategory` RC |
 | Ilm (`weather`) | `WeatherView` | ERA5-Landi ajalooline ilm; ainult mooduliga `WEATHER` | `TenantWeatherCredential` RCUD, `WeatherPoint` RCU, `WeatherDaily` RCD, `FieldSeason` RU |
 | Hooajad (`seasons`) | `SeasonManagerModal` | Hooaegade loomine ja lukustamine | `Season` RCU, `FieldSeason` RC, `FieldCadastralParcel` RC |
 | Manused | `src/components/attachments/` | Pildid ja PDF-id mullaproovil, kandel, tehnikal, artiklil, laokandel ja müügiarvel | `Attachment` RCUD, `FieldWork` RCU, `Warehouse` RCU, `WorkEntry` RC |
@@ -264,7 +264,7 @@ flowchart LR
 |---|---|---|---|
 | `FieldsTableView` | näitab põlde valitud hooaja andmetega, sh saagikus, saadud tonnid ja piirangud | — (käivituse andmed) | `Field` R, `FieldSeason` R, `FieldSeasonRestriction` R, `FieldCadastralParcel` R, `RelatedParty` R, `Crop` R, `WorkEntry` R |
 | `FieldsTableView` (ilmamoodul) | temperatuurisumma ja sademete veerud | `GET /api/weather/seasons` | `FieldSeason` R, `WeatherPoint` R, `WeatherDaily` R, `Crop` R, `FieldWork` R, `WorkEntry` R |
-| `FieldsTableView` | kontrollib kandeid ja plaanitud töid; kandega põldu ei kustutata, muidu küsib kinnitust (looja või admin) | `GET /api/master-fields/:id/delete-check`, `DELETE /api/master-fields/:id` | `Field` RD, `FieldSeason` R, `FieldWork` R, `WorkEntry` R; kaskaad: `FieldSeason` D, `FieldCadastralParcel` D, `FieldSeasonRestriction` D, `FieldWork` D, `FieldWorkLine` D, `VehicleTripField` D, `HarvestLotField` D, `HarvestLotWeighingField` D; nullimine: `Warehouse` U |
+| `FieldsTableView` | kontrollib kandeid, lukus hooaegu ja plaanitud töid; kandega või lukus hooaja kirjega põldu ei kustutata, muidu küsib kinnitust (looja või admin) | `GET /api/master-fields/:id/delete-check`, `DELETE /api/master-fields/:id` | `Field` RD, `Season` R, `FieldSeason` R, `FieldWork` R, `WorkEntry` R; kaskaad: `FieldSeason` D, `FieldCadastralParcel` D, `FieldSeasonRestriction` D, `FieldWork` D, `FieldWorkLine` D, `VehicleTripField` D, `HarvestLotField` D, `HarvestLotWeighingField` D; nullimine: `Warehouse` U |
 | `FieldUploadModal` (admin) | impordib PRIA põldude SHP-faili valitud aastasse; vaste olemasoleva põlluga massiivi ja kuju järgi; lukus hooaega ei impordita, salvestub tervikuna või üldse mitte | `POST /api/master-fields/import`, seejärel `GET /api/master-fields`, `GET /api/seasons` | `Field` RCU, `FieldSeason` RCU, `Season` RC, `Crop` R, `CropVariety` R, `FieldCadastralParcel` RU, `RelatedParty` R, `WorkEntry` R, `WorkEntryLine` R |
 | `FieldUploadModal` (valik „Asenda“) | eemaldab failist puuduvate põldude selle aasta kirjed sama operaatori piires; töödega kirjed jäävad | `POST /api/master-fields/import` (`replace`, samas tehingus) | `Season` R, `Field` R, `FieldSeason` RD, `FieldWork` R; kaskaad: `FieldCadastralParcel` D, `FieldSeasonRestriction` D, `VehicleTripField` D, `HarvestLotField` D, `HarvestLotWeighingField` D |
 | `SoilSampleUploadModal` (admin) | impordib mullaproovid (PMK ZIP või Yara/Kevili CSV) | `POST /api/soil-samples/import`, seejärel `GET /api/soil-samples` | `SoilSample` RCU, `Season` C, `Attachment` R (arv) |
@@ -666,10 +666,10 @@ flowchart LR
 
 | Komponent | Tegevus (kasutaja vaates) | API | Tabelid (R/C/U/D) |
 |---|---|---|---|
-| App → `RelatedPartiesModal` | Isikute nimekiri koos kasutusloendusega (operaatoriga põllud ja omandis katastriseosed); tunnihind ainult finantsõigusega. Seotud maatükid ja ha arvutatakse brauseris põldude andmetest omaniku nime järgi | `GET /api/parties` | `RelatedParty` R, `FieldCadastralParcel` R, `Field` R |
+| App → `RelatedPartiesModal` | Isikute nimekiri koos kasutusloendusega (operaator, omanik, teostaja, tarnija, ostja); tunnihind ainult finantsõigusega. Seotud maatükid ja ha arvutatakse brauseris põldude andmetest omaniku nime järgi | `GET /api/parties` | `RelatedParty` R, `FieldCadastralParcel` R, `Field` R, `FieldSeason` R, `WorkEntry` R, `FieldWork` R, `StockDocument` R, `SalesInvoice` R |
 | `RelatedPartiesModal` | Töötaja teenusartikli valik | `GET /api/articles` | `Article` RCU, `ArticleCategory` RC, `ArticleStock` R, `WorkEntryLine` R, `PriaPlantProtectionProduct` R, `PriaFertilizer` R, `CropVariety` R, `PriaVariety` R |
 | `RelatedPartiesModal` | Isiku lisamine ja muutmine; nime muutmisel uueneb omaniku nimi lukustamata hooaegade katastriseostel ja omandivorm arvutatakse uuesti | `POST /api/parties` | `RelatedParty` RCU, `Article` R, `ArticleCategory` R, `FieldCadastralParcel` RU, `FieldSeason` R, `Season` R, `Field` R |
-| `RelatedPartiesModal` | Isiku kustutamine (looja või admin). Vaade ei paku kustutamist, kui isik on põllu operaator või maaomanik; server keeldub, kui isikul on müügiarveid | `DELETE /api/parties/:id` | `RelatedParty` RD, `SalesInvoice` R; nullimine: `Field` U, `FieldSeason` U, `FieldCadastralParcel` U, `FieldWork` U, `WorkEntry` U, `StockDocument` U |
+| `RelatedPartiesModal` | Isiku kustutamine (looja või admin). Kasutuses isikut ei kustutata: vaade näitab seoseid, server keeldub | `DELETE /api/parties/:id` | `RelatedParty` RD, `Field` R, `FieldSeason` R, `FieldCadastralParcel` R, `FieldWork` R, `WorkEntry` R, `StockDocument` R, `SalesInvoice` R |
 
 ## Manused
 
@@ -939,8 +939,8 @@ Ettevõtte API. Iga sisselogitud päring loeb lisaks `Session`, `Tenant` ja `Ten
 | `GET /api/master-fields` | `Field`, `FieldSeason`, `FieldSeasonRestriction`, `FieldCadastralParcel`, `CadastralParcel`, `RelatedParty`, `FieldWork`, `WorkEntry`, `WorkEntryLine`, `Season` | — | koos saadud tonnide ja saagikuse päritoluga |
 | `POST /api/master-fields` | `Field`, `FieldSeason`, `Season`, `Crop`, `CropVariety`, `FieldCadastralParcel`, `RelatedParty`, `WorkEntry`, `WorkEntryLine` | C: `Field`, `FieldSeason`, `Season`, `CadastralParcel`, `FieldCadastralParcel`; U: `Field`, `FieldSeason`, `CadastralParcel`, `FieldCadastralParcel`; D: `FieldCadastralParcel` | üks põld; lukus aasta → 403, üks tehing; katastriseosed asendatakse ainult siis, kui klient need saatis |
 | `POST /api/master-fields/import` | `Field`, `FieldSeason`, `Season`, `Crop`, `CropVariety`, `FieldCadastralParcel`, `RelatedParty`, `FieldWork`, `WorkEntry`, `WorkEntryLine` | C: `Field`, `FieldSeason`, `Season`; U: `Field`, `FieldSeason`, `FieldCadastralParcel`; D: `FieldSeason`; kaskaad D: `FieldCadastralParcel`, `FieldSeasonRestriction`, `VehicleTripField`, `HarvestLotField`, `HarvestLotWeighingField` | PRIA põldude import; ainult admin; üks aasta ja üks tehing; lukus aasta → 403; kustutab ainult asendamisel, töödega kirjed jäävad |
-| `GET /api/master-fields/:id/delete-check` | `FieldSeason`, `FieldWork`, `WorkEntry` | — | kanded aastate kaupa ja plaanitud tööde arv |
-| `DELETE /api/master-fields/:id` | `Field`, `FieldSeason`, `FieldWork`, `WorkEntry` | D: `Field`; kaskaad D: `FieldSeason`, `FieldCadastralParcel`, `FieldSeasonRestriction`, `FieldWork`, `FieldWorkLine`, `VehicleTripField`, `HarvestLotField`, `HarvestLotWeighingField`; nullimine U: `Warehouse` | looja või admin; kandega põld → 409 |
+| `GET /api/master-fields/:id/delete-check` | `FieldSeason`, `FieldWork`, `WorkEntry`, `Season` | — | kanded aastate kaupa, lukus hooajad ja plaanitud tööde arv |
+| `DELETE /api/master-fields/:id` | `Field`, `FieldSeason`, `FieldWork`, `WorkEntry`, `Season` | D: `Field`; kaskaad D: `FieldSeason`, `FieldCadastralParcel`, `FieldSeasonRestriction`, `FieldWork`, `FieldWorkLine`, `VehicleTripField`, `HarvestLotField`, `HarvestLotWeighingField`; nullimine U: `Warehouse` | looja või admin; kandega või lukus hooaja kirjega põld → 409 |
 | `GET /api/poi` | `PointOfInterest`, `Warehouse` | — |  |
 | `GET /api/satellite/dates` | — | — | väline Satiladu; moodul SATELLITE |
 | `POST /api/satellite/cloud-check` | — | — | väline Satiladu; ainult lugev POST, lubatud ka aegunud litsentsiga; moodul SATELLITE |
@@ -1090,9 +1090,9 @@ Ettevõtte API. Iga sisselogitud päring loeb lisaks `Session`, `Tenant` ja `Ten
 | `GET /api/weather/credential` | `TenantWeatherCredential` | — | WEATHER |
 | `PUT /api/weather/credential` | `TenantWeatherCredential` | C: `TenantWeatherCredential`; U: `TenantWeatherCredential` | admin, mitte tugivaates; SECRETS_KEY nõutav |
 | `DELETE /api/weather/credential` | — | D: `TenantWeatherCredential` | admin |
-| `GET /api/parties` | `RelatedParty`, `FieldCadastralParcel`, `Field` | — | tunnihind ainult finantsõigusega |
+| `GET /api/parties` | `RelatedParty`, `FieldCadastralParcel`, `Field`, `FieldSeason`, `WorkEntry`, `FieldWork`, `StockDocument`, `SalesInvoice` | — | tunnihind ainult finantsõigusega |
 | `POST /api/parties` | `RelatedParty`, `Article`, `ArticleCategory`, `FieldCadastralParcel`, `FieldSeason`, `Season`, `Field` | C: `RelatedParty`; U: `RelatedParty`, `FieldCadastralParcel` | nime muutusel uueneb ownerName ja ownershipType lukustamata hooaegadel |
-| `DELETE /api/parties/:id` | `RelatedParty`, `SalesInvoice` | D: `RelatedParty`; nullimine U: `Field`, `FieldSeason`, `FieldCadastralParcel`, `FieldWork`, `WorkEntry`, `StockDocument` | looja või admin; 409, kui on müügiarveid |
+| `DELETE /api/parties/:id` | `RelatedParty`, `Field`, `FieldSeason`, `FieldCadastralParcel`, `FieldWork`, `WorkEntry`, `StockDocument`, `SalesInvoice` | D: `RelatedParty` | looja või admin; 409, kui isik on kuskil kasutusel |
 | `GET /api/auth/me` | `Session`, `User`, `Tenant`, `TenantLicense`, `PlatformSetting`, `SupportSession`, `SupportGrant`, `PlatformUser` | U: `Session`, `User` | — |
 | `POST /api/auth/login` | `User`, `Tenant` | C: `Session`; U: `User`; D: `Session` | — |
 | `POST /api/auth/support-login` | `SupportSession`, `SupportGrant`, `Tenant`, `PlatformUser`, `Session` | C: `SupportAccessLog`; U: `SupportSession`; D: `SupportSession` | 409, kui on tavasessioon |
@@ -1180,8 +1180,8 @@ Veerud: **Põld** (Põllu infokast kaardil ja selle dialoogid), **Tööd** (Põl
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `Season` |  | R | RC | RCU | RC | R | RC | RC |  |  | RC |  |  |  | R |  |  |  | RC | D |  |
 | `CadastralParcel` |  |  | CU |  |  |  | CU |  |  |  |  |  |  |  |  |  |  |  | R | D |  |
-| `Field` | R | R | RU | R | RCUD | R | RU | R | R |  | R | R |  | R | RU |  |  |  | R | RD |  |
-| `FieldSeason` | R | R | RCU | RC | RCUD | RU | RCU | RU | RU | R | RU | R |  | RU | RU | R |  |  | RU | RD |  |
+| `Field` | R | R | RU | R | RCUD | R | RU | R | R |  | R | R |  | R | R |  |  |  | R | RD |  |
+| `FieldSeason` | R | R | RCU | RC | RCUD | RU | RCU | RU | RU | R | RU | R |  | RU | R | R |  |  | RU | RD |  |
 | `RelatedParty` | R |  | R |  | RC |  | R | R | R |  | RU |  |  |  | RCUD | R |  |  | RCU | CD |  |
 | `FieldCadastralParcel` |  |  | RCUD | RC | RUD |  | RCUD |  |  |  |  |  |  |  | RU |  |  |  | R | D |  |
 | `FieldSeasonRestriction` | R | R | RCD |  | RD |  |  | R |  | R |  |  |  |  |  |  |  |  | R | D |  |
@@ -1205,12 +1205,12 @@ Veerud: **Põld** (Põllu infokast kaardil ja selle dialoogid), **Tööd** (Põl
 | `Article` | R |  |  |  | RCU | RU |  | RCU | RU | R | RCUD | RCU |  |  | RCU | R |  |  | RCU | D |  |
 | `WorkTemplate` |  |  |  |  |  | D |  |  |  |  |  |  |  |  |  |  |  |  | R | D |  |
 | `WorkTemplateItem` |  |  |  |  |  | D |  | D |  |  |  |  |  |  |  |  |  |  | R | D |  |
-| `FieldWork` | R | R | R |  | RCUD | R |  | RCUD | R | R | R | R |  | R | U | RCU | U |  | RCUD | D |  |
+| `FieldWork` | R | R | R |  | RCUD | R |  | RCUD | R | R | R | R |  | R | R | RCU | U |  | RCUD | D |  |
 | `FieldWorkLine` | R |  | R |  | RCD |  |  | RCD |  | R | RU | R |  |  |  |  |  |  | RCD | D |  |
-| `WorkEntry` | R | R | R |  | RC | RU | R | RCUD | RU | R | RU | RU |  | R | U | RC | U |  | RCU | D |  |
+| `WorkEntry` | R | R | R |  | RC | RU | R | RCUD | RU | R | RU | RU |  | R | R | RC | U |  | RCU | D |  |
 | `WorkEntryLine` | R |  | R |  | RCU | RU | R | RCUD | R | R | RU | RU |  |  | R |  |  |  | RCU | D |  |
 | `Warehouse` | R | R |  |  | RCU | RCU |  | RC |  |  | RCUD |  | RU |  |  | RCU |  |  | RCU | D |  |
-| `StockDocument` |  |  |  |  | R | R |  | R |  |  | RCUD |  |  |  | U | R |  |  | RCUD | D |  |
+| `StockDocument` |  |  |  |  | R | R |  | R |  |  | RCUD |  |  |  | R | R |  |  | RCUD | D |  |
 | `StockDocumentLine` |  |  |  |  | RU | RU |  | RU |  |  | RCUD |  |  |  |  | R |  |  | RCUD | D |  |
 | `ArticleStock` | R |  |  |  | CD | RCD |  | RCD |  |  | RCD | R |  |  | R |  |  |  | RCD | D |  |
 | `HarvestLot` |  |  | R |  | R | RUD |  | RCU |  |  | RCUD |  |  |  |  |  |  |  | RCUD | D |  |
@@ -1272,7 +1272,7 @@ Veerud: **Põld** (Põllu infokast kaardil ja selle dialoogid), **Tööd** (Põl
 | seasons | `GET /api/seasons` | `Season` R | hooaja valik ja hooaegade register |
 | rawVehicles, implementsList, devices | `GET /api/fleet?telemetry=0` | `Vehicle` R, `Implement` R, `TelemetryDevice` R, `DeviceAssignment` R, `ImplementAssignment` R, `Attachment` R | kaart, tehnika, sõidud, kanded |
 | pois | `GET /api/poi` | `PointOfInterest` R, `Warehouse` R | kaart, taristu |
-| parties | `GET /api/parties` | `RelatedParty` R, `FieldCadastralParcel` R, `Field` R | isikud, operaatori filter, tööd |
+| parties | `GET /api/parties` | `RelatedParty` R, `FieldCadastralParcel` R, `Field` R, `FieldSeason` R, `WorkEntry` R, `FieldWork` R, `StockDocument` R, `SalesInvoice` R | isikud, operaatori filter, tööd |
 | crops | `GET /api/crops` | `Crop` R, `CropVariety` R, `PriaVariety` R | kultuurid, põllu aken |
 | soilSamples | `GET /api/soil-samples` | `SoilSample` R, `Attachment` R | kaart, põllu aken |
 | releaseNotesData | `GET /api/release-notes` | `ReleaseNote` R, `User` R | kasutajamenüü, teadete aken |

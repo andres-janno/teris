@@ -14,6 +14,7 @@ import type { Polygon, MultiPolygon } from 'geojson';
 import { FieldEditDialog } from './FieldEditDialog';
 import { FieldShapeModal } from './FieldShapeModal';
 import { FieldIdentityCell } from './FieldIdentityCell';
+import { fieldDeleteBlock, type FieldDeleteCheck } from '../services/deleteGuards';
 import { api } from '../services/api';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { fmt0 } from '../services/weatherFormat';
@@ -249,15 +250,16 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
       return;
     }
     // Enne kinnitust küsitakse serverilt, kas põllul on kandeid (siis kustutada ei saa)
-    let check: { entries: { year: number; count: number }[]; plannedWorks: number };
+    let check: FieldDeleteCheck;
     try {
       check = await api.getFieldDeleteCheck(field.id);
     } catch (err) {
       alertDialog(err instanceof Error ? err.message : 'Põllu kontroll ebaõnnestus');
       return;
     }
-    if (check.entries.length > 0) {
-      alertDialog(`Põldu "${label}" ei saa kustutada: sellel on kandeid (${check.entries.map((e) => `${e.year}: ${e.count}`).join(', ')}). Kustuta enne kanded või jäta põld alles.`);
+    const blocked = fieldDeleteBlock(check);
+    if (blocked) {
+      alertDialog(blocked);
       return;
     }
     const works = check.plannedWorks > 0 ? ` Kustutatakse ka ${check.plannedWorks} planeeritud tööd.` : '';
