@@ -1,3 +1,0 @@
-{"commit":"dae038f","date":"2026-12-25","type":"FIX","area":"Põllutööd","text":"Põldude sidumist PRIA põldudega saab muuta ainult admin ja lukus hooajal seda muuta ei saa."}
-{"commit":"dae038f","date":"2026-12-25","type":"FIX","area":"Laoarvestus","text":"Müügiarvetel kasutatud lao kustutamisel ütleb Teris nüüd selgelt, kus ladu kasutusel on ja miks seda kustutada ei saa."}
-{"commit":"dae038f","date":"2026-12-25","type":"FIX","area":"Laoarvestus","text":"Punkriartikli saab nüüd teise artikliga asendada; saagipartiis kasutatud punkriartikli kustutamisel kuvatakse selge põhjus."}
