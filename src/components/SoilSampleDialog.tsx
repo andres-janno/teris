@@ -86,25 +86,6 @@ export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose,
           description={[SOIL_LAB_LABEL[sample.lab], sample.orderNo ?? sample.sampleNumber, String(sample.year), sample.cropName].filter(Boolean).join(' · ')}
         />
         <DialogBody>
-          <Table dense bordered scroll="none">
-            <TableHeader>
-              <TableRow><TableHead>Näitaja</TableHead><TableHead numeric>Väärtus</TableHead><TableHead>Ühik</TableHead>{hasRatings && <TableHead>{SOIL_LAB_LABEL[sample.lab]} hinnang</TableHead>}</TableRow>
-            </TableHeader>
-            <TableBody>
-              {SOIL_METRIC_GROUPS.map((g) => (
-                <React.Fragment key={g.label}>
-                  <TableRow tone="group"><TableCell colSpan={cols}>{g.label}</TableCell></TableRow>
-                  {g.keys.filter((k): k is ValueKey => k !== 'age').map(metricRow)}
-                </React.Fragment>
-              ))}
-              <TableRow tone="group"><TableCell colSpan={cols}>Muu</TableCell></TableRow>
-              {EXTRA_ROWS.map((r) => (
-                <TableRow key={r.label}><TableCell>{r.label}</TableCell><TableCell numeric>{fmt(r.get(sample))}</TableCell><TableCell>{r.unit}</TableCell>{hasRatings && <TableCell>{ratingText(r.ratingKey)}</TableCell>}</TableRow>
-              ))}
-              <TableRow><TableCell>Lõimis</TableCell><TableCell colSpan={cols - 1}>{sample.textureClass ?? '–'}</TableCell></TableRow>
-            </TableBody>
-          </Table>
-
           <Field htmlFor="soil-sampled-at" label="Proovivõtu kuupäev">
             <DateInput id="soil-sampled-at" value={sampledAt} onChange={setSampledAt} disabled={busy} />
           </Field>
@@ -124,13 +105,32 @@ export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose,
             )}
           </div>
 
+          {error && <Alert tone="error"><AlertCircle size={18} /><span>{error}</span></Alert>}
+
+          <Table dense bordered scroll="none">
+            <TableHeader>
+              <TableRow><TableHead>Näitaja</TableHead><TableHead numeric>Väärtus</TableHead><TableHead>Ühik</TableHead>{hasRatings && <TableHead>{SOIL_LAB_LABEL[sample.lab]} hinnang</TableHead>}</TableRow>
+            </TableHeader>
+            <TableBody>
+              {SOIL_METRIC_GROUPS.map((g) => (
+                <React.Fragment key={g.label}>
+                  <TableRow tone="group"><TableCell colSpan={cols}>{g.label}</TableCell></TableRow>
+                  {g.keys.filter((k): k is ValueKey => k !== 'age').map(metricRow)}
+                </React.Fragment>
+              ))}
+              <TableRow tone="group"><TableCell colSpan={cols}>Muu</TableCell></TableRow>
+              {EXTRA_ROWS.map((r) => (
+                <TableRow key={r.label}><TableCell>{r.label}</TableCell><TableCell numeric>{fmt(r.get(sample))}</TableCell><TableCell>{r.unit}</TableCell>{hasRatings && <TableCell>{ratingText(r.ratingKey)}</TableCell>}</TableRow>
+              ))}
+              <TableRow><TableCell>Lõimis</TableCell><TableCell colSpan={cols - 1}>{sample.textureClass ?? '–'}</TableCell></TableRow>
+            </TableBody>
+          </Table>
+
           <OwnerAttachments
             owner={{ type: 'soilSample', id: sample.id }}
             title="Manused (labori PDF, pildid)"
             onCountChange={onAttachmentsChanged}
           />
-
-          {error && <Alert tone="error"><AlertCircle size={18} /><span>{error}</span></Alert>}
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={busy}>Sulge</Button>

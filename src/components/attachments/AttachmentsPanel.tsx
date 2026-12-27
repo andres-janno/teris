@@ -77,32 +77,6 @@ export const AttachmentsPanel: React.FC<{ controller: AttachmentsController; tit
       <input type="file" ref={pickRef} hidden multiple accept={ACCEPT} onChange={(e) => pick(e, 'picker')} />
       <input type="file" ref={cameraRef} hidden accept="image/*" capture="environment" onChange={(e) => pick(e, 'camera')} />
 
-      {isTouch ? (
-        <div className="flex gap-2">
-          <Button variant="primary" size="sm" className="flex-1" onClick={() => cameraRef.current?.click()}>
-            <Camera size={14} /><span>Pildista</span>
-          </Button>
-          <Button variant="ghost" size="sm" className="flex-1" onClick={() => pickRef.current?.click()}>
-            <FolderOpen size={14} /><span>Vali fail</span>
-          </Button>
-        </div>
-      ) : (
-        <Dropzone
-          dragging={dragging}
-          className="py-4"
-          onClick={() => pickRef.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => { e.preventDefault(); setDragging(false); const list = Array.from(e.dataTransfer.files); if (list.length) controller.addFiles(list, 'picker'); }}
-        >
-          <div className={dropzoneStateClass}>
-            <UploadCloud size={28} className={dropzoneIconClass} />
-            <span className="text-sm text-foreground">Lohista failid siia või vajuta valimiseks</span>
-            <span className={hintTextClass}>Pildid (JPEG, PNG, WebP) ja PDF kuni 20 MB</span>
-          </div>
-        </Dropzone>
-      )}
-
       {loading && <span className={hintTextClass}>Laen manuseid…</span>}
       {loadError && <Alert tone="error">{loadError}</Alert>}
 
@@ -135,6 +109,32 @@ export const AttachmentsPanel: React.FC<{ controller: AttachmentsController; tit
           )}
         </div>
       ))}
+
+      {isTouch ? (
+        <div className="flex gap-2">
+          <Button variant="primary" size="sm" className="flex-1" onClick={() => cameraRef.current?.click()}>
+            <Camera size={14} /><span>Pildista</span>
+          </Button>
+          <Button variant="ghost" size="sm" className="flex-1" onClick={() => pickRef.current?.click()}>
+            <FolderOpen size={14} /><span>Vali fail</span>
+          </Button>
+        </div>
+      ) : (
+        <Dropzone
+          dragging={dragging}
+          className="py-4"
+          onClick={() => pickRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); const list = Array.from(e.dataTransfer.files); if (list.length) controller.addFiles(list, 'picker'); }}
+        >
+          <div className={dropzoneStateClass}>
+            <UploadCloud size={28} className={dropzoneIconClass} />
+            <span className="text-sm text-foreground">Lohista failid siia või vajuta valimiseks</span>
+            <span className={hintTextClass}>Pildid (JPEG, PNG, WebP) ja PDF kuni 20 MB</span>
+          </div>
+        </Dropzone>
+      )}
 
       {viewId && (
         <AttachmentViewer
