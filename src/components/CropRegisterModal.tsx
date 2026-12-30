@@ -32,7 +32,7 @@ interface CropRegisterModalProps {
   isOpen: boolean;
   onClose: () => void;
   crops: Crop[];
-  onSaveCrop: (crop: Crop) => void;
+  onSaveCrop: (crop: Crop) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
   onDeleteCrop: (cropId: string) => void;
   masterFields?: MasterField[];
   selectedYear?: number;
@@ -116,6 +116,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
 
   // Variety Editing State
   const [isEditingVariety, setIsEditingVariety] = useState(false);
+  const [busy, setBusy] = useState(false); // kultuuri või sordi salvestus käib
   const [varietyTargetCropId, setVarietyTargetCropId] = useState<string | null>(null);
   const [editVarietyId, setEditVarietyId] = useState<string | null>(null);
   const [editVarietyName, setEditVarietyName] = useState('');
@@ -271,7 +272,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
 
   const handleSaveCropForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editCropName.trim()) return;
+    if (!editCropName.trim() || busy) return;
     // Saagipartii vili muutus olemasoleval kultuuril: enne kinnitus, kui lahtised partiid liidetakse
     const grain = editCropGrain.trim() || null;
     const before = crops.find((c) => c.id === editCropId);
@@ -318,8 +319,10 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
       updatedAt: new Date().toISOString()
     };
 
-    onSaveCrop(updatedCrop);
-    setIsEditingCrop(false);
+    setBusy(true);
+    const saved = await onSaveCrop(updatedCrop);
+    setBusy(false);
+    if (saved) setIsEditingCrop(false);
   };
 
   // Handlers for Variety Form
@@ -357,9 +360,9 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
     setIsEditingCrop(false);
   };
 
-  const handleSaveVarietyForm = (e: React.FormEvent) => {
+  const handleSaveVarietyForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!varietyTargetCropId || !editVarietyName.trim()) return;
+    if (!varietyTargetCropId || !editVarietyName.trim() || busy) return;
 
     const crop = crops.find((c) => c.id === varietyTargetCropId);
     if (!crop) return;
@@ -387,19 +390,20 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
       updatedVarieties = [...crop.varieties, newVariety];
     }
 
-    onSaveCrop({
+    setBusy(true);
+    const saved = await onSaveCrop({
       ...crop,
       varieties: updatedVarieties,
       updatedAt: new Date().toISOString()
     });
-
-    setIsEditingVariety(false);
+    setBusy(false);
+    if (saved) setIsEditingVariety(false);
   };
 
   const handleDeleteVariety = async (crop: Crop, varietyId: string, varietyName: string) => {
     if (await confirmDialog(`Kas soovid kindlasti eemaldada sordi "${varietyName}" kultuurilt "${crop.name}"?`)) {
       const updatedVarieties = crop.varieties.filter((v) => v.id !== varietyId);
-      onSaveCrop({
+      await onSaveCrop({
         ...crop,
         varieties: updatedVarieties,
         updatedAt: new Date().toISOString()
@@ -467,7 +471,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
           {/* 1. Kultuuri lisamine/muutmine eraldi aknas registri peal */}
           {isEditingCrop && (
             <Dialog open onOpenChange={(open) => { if (!open) setIsEditingCrop(false); }}>
-            <DialogContent size="lg" className={CROP_DIALOG}>
+            <DialogContent size="lg" className={CROP_DIALOG} dismissible={!busy}>
             <DialogForm onSubmit={handleSaveCropForm}>
               <DialogHeader
                 icon={<Pencil size={20} />}
@@ -643,10 +647,10 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
               </DialogBody>
 
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setIsEditingCrop(false)}>
+                <Button type="button" variant="ghost" disabled={busy} onClick={() => setIsEditingCrop(false)}>
                   Loobu
                 </Button>
-                <Button type="submit" variant="primary">
+                <Button type="submit" variant="primary" disabled={busy}>
                   Salvesta kultuur
                 </Button>
               </DialogFooter>
@@ -658,7 +662,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
           {/* 2. Sordi lisamine/muutmine eraldi aknas registri peal */}
           {isEditingVariety && targetCropForVariety && (
             <Dialog open onOpenChange={(open) => { if (!open) setIsEditingVariety(false); }}>
-            <DialogContent size="lg" className={CROP_DIALOG}>
+            <DialogContent size="lg" className={CROP_DIALOG} dismissible={!busy}>
             <DialogForm onSubmit={handleSaveVarietyForm}>
               <DialogHeader
                 icon={<Tag size={20} />}
@@ -773,10 +777,10 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
               </DialogBody>
 
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setIsEditingVariety(false)}>
+                <Button type="button" variant="ghost" disabled={busy} onClick={() => setIsEditingVariety(false)}>
                   Loobu
                 </Button>
-                <Button type="submit" variant="primary">
+                <Button type="submit" variant="primary" disabled={busy}>
                   Salvesta sort
                 </Button>
               </DialogFooter>

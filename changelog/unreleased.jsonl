@@ -1,1 +1,2 @@
 {"commit":"13edf12","date":"2026-12-30","type":"FIX","area":"Kasutajaliides","text":"Kui isiku, masina, haakeriista, seose või hooaja salvestamine ebaõnnestub, näitab Teris nüüd veateadet ja muudatus ei paista ekraanil salvestatuna."}
+{"commit":"1ef255a","date":"2026-12-30","type":"FIX","area":"Kasutajaliides","text":"Kui kultuuri, sordi või asukoha salvestamine ebaõnnestub, jääb vorm avatuks ja muudatus ei paista ekraanil salvestatuna."}

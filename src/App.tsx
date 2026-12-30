@@ -673,7 +673,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     else openWarehouse(t.warehouseId);
   };
 
-  const handleSaveCrop = (cropToSave: Crop) => {
+  const handleSaveCrop = async (cropToSave: Crop): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.saveCrop(cropToSave), 'Kultuuri salvestamine ebaõnnestus'))) return false;
     const { confirmGrainMerge: _confirm, ...stored } = cropToSave; // kinnitus ainult selle salvestuse jaoks
     setCrops((prev) => {
       const idx = prev.findIndex((c) => c.id === stored.id);
@@ -684,10 +685,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       }
       return [...prev, stored];
     });
-    api.saveCrop(cropToSave).catch((err) => {
-      console.error('Error saving crop to DB:', err);
-      void alertDialog(err instanceof Error ? err.message : 'Kultuuri salvestamine ebaõnnestus');
-    });
+    return true;
   };
 
   const handleDeleteCrop = (cropId: string) =>
@@ -1395,12 +1393,13 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     });
 
   // POI actions
-  const handleAddPoi = (newPoiData: Omit<PointOfInterest, 'id' | 'createdAt'>) => {
+  const handleAddPoi = async (newPoiData: Omit<PointOfInterest, 'id' | 'createdAt'>): Promise<boolean> => {
     const newPoi: PointOfInterest = {
       ...newPoiData,
       id: `poi-${Date.now()}`,
       createdAt: new Date().toISOString().split('T')[0]
     };
+    if (!(await saveOnServer(() => api.savePoi(newPoi), 'Asukoha salvestamine ebaõnnestus'))) return false;
     setPois((prev) => {
       const updatedList = [newPoi, ...prev];
       return updatedList;
@@ -1410,13 +1409,11 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     setPoiDraft(null);
     setVisibility((prev) => ({ ...prev, poi: true }));
     setFocusedTarget({ coords: newPoi.position, zoom: 15 });
-    api.savePoi(newPoi).catch((err) => {
-      console.error('Error saving POI to DB:', err);
-      alertDialog(`Asukoha "${newPoi.name}" salvestamine ebaõnnestus. Muudatus kaob lehe värskendamisel.`);
-    });
+    return true;
   };
 
-  const handleUpdatePoi = (id: string, updatedData: Partial<PointOfInterest>) => {
+  const handleUpdatePoi = async (id: string, updatedData: Partial<PointOfInterest>): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.savePoi({ id, ...updatedData }), 'Asukoha salvestamine ebaõnnestus'))) return false;
     setPois((prev) => {
       const updatedList = prev.map((p) => (p.id === id ? { ...p, ...updatedData } : p));
       return updatedList;
@@ -1427,10 +1424,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     if (updatedData.position) {
       setFocusedTarget({ coords: updatedData.position as [number, number], zoom: 15 });
     }
-    api.savePoi({ id, ...updatedData }).catch((err) => {
-      console.error('Error updating POI in DB:', err);
-      alertDialog('Asukoha muudatuste salvestamine ebaõnnestus. Muudatus kaob lehe värskendamisel.');
-    });
+    return true;
   };
 
   const handleDeletePoi = (id: string) =>

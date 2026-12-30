@@ -19,8 +19,8 @@ interface PoiManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
   pois: PointOfInterest[];
-  onAddPoi: (poi: Omit<PointOfInterest, 'id' | 'createdAt'>) => void;
-  onUpdatePoi: (id: string, updated: Partial<PointOfInterest>) => void;
+  onAddPoi: (poi: Omit<PointOfInterest, 'id' | 'createdAt'>) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
+  onUpdatePoi: (id: string, updated: Partial<PointOfInterest>) => Promise<boolean>;
   onDeletePoi: (id: string) => void;
   onFocusPoi: (poi: PointOfInterest) => void;
   onStartPickLocation: (currentDraft: {
@@ -73,6 +73,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isAdding, setIsAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form fields
@@ -147,9 +148,9 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
     setIsAdding(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || busy) return;
     // Koordinaadid on kohustuslikud
     if (lat == null || lng == null) {
       void alertDialog('Sisesta laius- ja pikkuskraad või vali asukoht kaardilt.');
@@ -157,8 +158,10 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
     }
     const radius = Math.min(1000, Math.max(5, Math.round(Number(radiusM)) || 25));
 
+    let saved: boolean;
+    setBusy(true);
     if (editingId) {
-      onUpdatePoi(editingId, {
+      saved = await onUpdatePoi(editingId, {
         name: name.trim(),
         category,
         position: [lat, lng],
@@ -170,7 +173,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
         radiusM: radius
       });
     } else {
-      onAddPoi({
+      saved = await onAddPoi({
         name: name.trim(),
         category,
         position: [lat, lng],
@@ -183,6 +186,8 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
         isActive: true
       });
     }
+    setBusy(false);
+    if (!saved) return;
 
     setIsAdding(false);
     setEditingId(null);
@@ -249,7 +254,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
           {/* Asukoha lisamine/muutmine eraldi aknas registri peal */}
           {isAdding && (
             <Dialog open onOpenChange={(open) => { if (!open) { setIsAdding(false); setEditingId(null); } }}>
-              <DialogContent size="lg">
+              <DialogContent size="lg" dismissible={!busy}>
                 <DialogForm onSubmit={handleSubmit}>
                   <DialogHeader
                     icon={editingId ? <Pencil size={20} /> : <Plus size={20} />}
@@ -260,6 +265,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
               <div className="mb-0.5 flex items-center justify-between">
                 <Button type="button"
                   size="sm" className="border-primary/35 bg-primary/15 font-medium text-success-text enabled:hover:-translate-y-px enabled:hover:border-primary enabled:hover:bg-primary/28"
+                  disabled={busy}
                   onClick={handlePickOnMap}
                   title="Vali täpne asukoht kaardilt klõpsates">
                   <Crosshair size={14} />
@@ -363,13 +369,14 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
                   <DialogFooter>
                     <Button type="button"
                       variant="ghost"
+                      disabled={busy}
                       onClick={() => {
                         setIsAdding(false);
                         setEditingId(null);
                       }}>
                       Loobu
                     </Button>
-                    <Button type="submit" variant="primary">
+                    <Button type="submit" variant="primary" disabled={busy}>
                       <Check size={14} />
                       <span>{editingId ? 'Salvesta muudatused' : 'Lisa asukoht'}</span>
                     </Button>

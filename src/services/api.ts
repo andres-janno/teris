@@ -720,7 +720,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(poi)
     });
-    if (!res.ok) throw new Error('Failed to save POI');
+    if (!res.ok) throw await apiErrorOf(res, 'Asukoha salvestamine ebaõnnestus');
     return res.json();
   },
 

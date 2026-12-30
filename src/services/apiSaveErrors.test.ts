@@ -1,6 +1,7 @@
 // Registrite salvestusviga peab jõudma kutsujani eestikeelse ApiError'ina (App.tsx näitab seda kasutajale).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError, isLicenseError } from './api';
+import type { Crop } from '../types/crop';
 import type { FarmingSeason } from '../types/season';
 import type { Implement, Vehicle } from '../types/fleet';
 import type { RelatedParty } from '../types/party';
@@ -11,7 +12,9 @@ const saves: [string, () => Promise<unknown>, string][] = [
   ['haakeriist', () => api.saveImplement({} as Implement), 'Haakeriista salvestamine ebaõnnestus'],
   ['haakeriista sidumine', () => api.assignImplement('i1', 'v1'), 'Haakeriista sidumine ebaõnnestus'],
   ['seadme sidumine', () => api.assignDevice('d1', 'v1'), 'Seadme sidumine ebaõnnestus'],
-  ['hooaeg', () => api.saveSeason({} as FarmingSeason), 'Hooaja salvestamine ebaõnnestus']
+  ['hooaeg', () => api.saveSeason({} as FarmingSeason), 'Hooaja salvestamine ebaõnnestus'],
+  ['kultuur', () => api.saveCrop({} as Crop), 'Kultuuri salvestamine ebaõnnestus'],
+  ['asukoht', () => api.savePoi({}), 'Asukoha salvestamine ebaõnnestus']
 ];
 
 const respond = (status: number, body: string) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status })));
