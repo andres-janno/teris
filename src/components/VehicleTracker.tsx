@@ -135,16 +135,16 @@ interface VehicleTrackerProps {
   onFocusVehicle: (vehicle: EnrichedVehicle) => void;
 
   // Reassignment / Movement handlers
-  onAssignDevice: (deviceId: string, vehicleId?: string, implementId?: string) => void;
-  onAssignImplement: (implementId: string, vehicleId?: string) => void;
+  onAssignDevice: (deviceId: string, vehicleId?: string, implementId?: string) => Promise<boolean>;
+  onAssignImplement: (implementId: string, vehicleId?: string) => Promise<boolean>;
   onRegisterChanged: () => void;   // haakimise või seadmete seoste registrit muudeti → värskenda kaartide seoseid
 
-  // CRUD
-  onAddVehicle: (v: Omit<Vehicle, 'id'>) => void;
-  onUpdateVehicle: (id: string, v: Omit<Vehicle, 'id'>) => void;
+  // CRUD (salvestus tagastab false, kui viga on kuvatud ja vorm peab avatuks jääma)
+  onAddVehicle: (v: Omit<Vehicle, 'id'>) => Promise<boolean>;
+  onUpdateVehicle: (id: string, v: Omit<Vehicle, 'id'>) => Promise<boolean>;
   onDeleteVehicle: (id: string) => void;
-  onAddImplement: (imp: Omit<Implement, 'id'>) => void;
-  onUpdateImplement: (id: string, imp: Omit<Implement, 'id'>) => void;
+  onAddImplement: (imp: Omit<Implement, 'id'>) => Promise<boolean>;
+  onUpdateImplement: (id: string, imp: Omit<Implement, 'id'>) => Promise<boolean>;
   onDeleteImplement: (id: string) => void;
   onAddDevice: (dev: Omit<TelemetryDevice, 'id' | 'position' | 'heading' | 'speedKmH' | 'status' | 'lastUpdate'>) => Promise<boolean>;
   onUpdateDevice: (id: string, dev: Omit<TelemetryDevice, 'id' | 'position' | 'heading' | 'speedKmH' | 'status' | 'lastUpdate'>) => Promise<boolean>;
@@ -370,7 +370,6 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
   // Kombineeritud sihtmärgi valik: '' | `veh:<id>` | `imp:<id>` — mõlemat
   // tüüpi seadet saab paigaldada kas masinasse või haakeriista külge.
   const [devNotes, setDevNotes] = useState('');
-  const [devSaving, setDevSaving] = useState(false);
   const [devAcqDate, setDevAcqDate] = useState('');
   const [devReportsWhenParked, setDevReportsWhenParked] = useState(false);
 
@@ -385,6 +384,8 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
   // Manuste arv kaardil: algväärtus tuleb registrist, muudatused dialoogist
   const [attCounts, setAttCounts] = useState<Record<string, number>>({});
   const countOf = (id: string, base?: number) => attCounts[id] ?? base ?? 0;
+
+  const [formSaving, setFormSaving] = useState(false); // masina, haakeriista või seadme vormi salvestus käib
 
   // Quick swap modals state
   const [swapModal, setSwapModal] = useState<{
@@ -554,10 +555,10 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
   }, [isOpen, loadDeviceAssignments]);
 
   // Kaardilt seadme paigaldamine/vahetamine/eemaldamine → kirje seoste registrisse
-  const assignDevice = (deviceId: string, vehicleId?: string, implementId?: string) => {
+  const assignDevice = async (deviceId: string, vehicleId?: string, implementId?: string) => {
     if (!telemetryEnabled) return;
-    onAssignDevice(deviceId, vehicleId, implementId);
-    setTimeout(loadDeviceAssignments, 400);
+    await onAssignDevice(deviceId, vehicleId, implementId);
+    loadDeviceAssignments();
   };
 
   const filteredAssignments = useMemo(() => {
@@ -582,11 +583,9 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
     }
   };
 
-  const handleDetachActiveAssignment = (implementId: string) => {
-    onAssignImplement(implementId, undefined);
-    setTimeout(() => {
-      loadImplementAssignments();
-    }, 400);
+  const assignImplement = async (implementId: string, vehicleId?: string) => {
+    await onAssignImplement(implementId, vehicleId);
+    loadImplementAssignments();
   };
 
   if (!isOpen) return null;
@@ -664,9 +663,9 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
   };
 
   // Handle forms submits
-  const handleCreateVehicle = (e: React.FormEvent) => {
+  const handleCreateVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!vName.trim()) return;
+    if (!vName.trim() || formSaving) return;
     if (canManageFinance && !isRateValid(vRate)) { alertDialog('Hind peab olema 0 või suurem'); return; }
     const payload = {
       name: vName.trim(),
@@ -689,11 +688,12 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
       color: vColor,
       notes: vNotes.trim() || undefined
     };
-    if (editingVehicleId) {
-      onUpdateVehicle(editingVehicleId, payload);
-    } else {
-      onAddVehicle(payload);
-    }
+    setFormSaving(true);
+    const saved = editingVehicleId
+      ? await onUpdateVehicle(editingVehicleId, payload)
+      : await onAddVehicle(payload);
+    setFormSaving(false);
+    if (!saved) return;
     closeForm();
     setVName('');
     setVManufacturer('');
@@ -703,9 +703,9 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
     setVNotes('');
   };
 
-  const handleCreateImplement = (e: React.FormEvent) => {
+  const handleCreateImplement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!impName.trim()) return;
+    if (!impName.trim() || formSaving) return;
     if (canManageFinance && !isRateValid(impRate)) { alertDialog('Hind peab olema 0 või suurem'); return; }
     const payload = {
       name: impName.trim(),
@@ -727,11 +727,12 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
       isActive: false,
       notes: impNotes.trim() || undefined
     };
-    if (editingImplementId) {
-      onUpdateImplement(editingImplementId, payload);
-    } else {
-      onAddImplement(payload);
-    }
+    setFormSaving(true);
+    const saved = editingImplementId
+      ? await onUpdateImplement(editingImplementId, payload)
+      : await onAddImplement(payload);
+    setFormSaving(false);
+    if (!saved) return;
     closeForm();
     setImpName('');
     setImpManufacturer('');
@@ -760,15 +761,15 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
       reportsWhenParked: devConnectivity === 'cellular' ? devReportsWhenParked : false,
       notes: devNotes.trim() || undefined
     };
-    if (devSaving) return;
-    setDevSaving(true);
+    if (formSaving) return;
+    setFormSaving(true);
     let saved = false;
     try {
       saved = editingDeviceId
         ? await onUpdateDevice(editingDeviceId, payload)
         : await onAddDevice(payload);
     } finally {
-      setDevSaving(false);
+      setFormSaving(false);
     }
     if (!saved) return; // viga on kuvatud; vorm jääb avatuks parandamiseks
     closeForm();
@@ -878,7 +879,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
       {/* ADD FORMS eraldi aknas registri peal */}
       {isAddingNew && activeTab === 'vehicles' && (
         <Dialog open onOpenChange={(open) => { if (!open) closeForm(); }}>
-          <DialogContent size="lg">
+          <DialogContent size="lg" dismissible={!formSaving}>
             <DialogForm onSubmit={handleCreateVehicle}>
               <DialogHeader icon={<Tractor size={20} />} title={editingVehicleId ? `Muuda masinat: ${vName}` : 'Lisa uus masin'} />
 
@@ -1017,8 +1018,8 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
               </DialogBody>
 
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={closeForm}>Loobu</Button>
-                <Button type="submit" variant="primary">{editingVehicleId ? 'Salvesta muudatused' : 'Salvesta masin'}</Button>
+                <Button type="button" variant="ghost" onClick={closeForm} disabled={formSaving}>Loobu</Button>
+                <Button type="submit" variant="primary" disabled={formSaving}>{editingVehicleId ? 'Salvesta muudatused' : 'Salvesta masin'}</Button>
               </DialogFooter>
             </DialogForm>
           </DialogContent>
@@ -1027,7 +1028,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
 
       {isAddingNew && activeTab === 'implements' && (
         <Dialog open onOpenChange={(open) => { if (!open) closeForm(); }}>
-          <DialogContent size="lg">
+          <DialogContent size="lg" dismissible={!formSaving}>
             <DialogForm onSubmit={handleCreateImplement}>
               <DialogHeader icon={<Wrench size={20} />} title={editingImplementId ? `Muuda haakeriista: ${impName}` : 'Lisa uus haakeriist'} />
 
@@ -1132,8 +1133,8 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
               </DialogBody>
 
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={closeForm}>Loobu</Button>
-                <Button type="submit" variant="primary">{editingImplementId ? 'Salvesta muudatused' : 'Salvesta haakeriist'}</Button>
+                <Button type="button" variant="ghost" onClick={closeForm} disabled={formSaving}>Loobu</Button>
+                <Button type="submit" variant="primary" disabled={formSaving}>{editingImplementId ? 'Salvesta muudatused' : 'Salvesta haakeriist'}</Button>
               </DialogFooter>
             </DialogForm>
           </DialogContent>
@@ -1142,7 +1143,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
 
       {isAddingNew && activeTab === 'devices' && (
         <Dialog open onOpenChange={(open) => { if (!open) closeForm(); }}>
-          <DialogContent size="lg" dismissible={!devSaving}>
+          <DialogContent size="lg" dismissible={!formSaving}>
             <DialogForm onSubmit={handleCreateDevice}>
               <DialogHeader icon={<Radio size={20} />} title={editingDeviceId ? `Muuda seadet: ${devModel}` : 'Registreeri telemeetriaseade'} />
 
@@ -1243,8 +1244,8 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
               </DialogBody>
 
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={closeForm}>Loobu</Button>
-                <Button type="submit" variant="primary" disabled={devSaving}>{editingDeviceId ? 'Salvesta muudatused' : 'Registreeri seade'}</Button>
+                <Button type="button" variant="ghost" onClick={closeForm} disabled={formSaving}>Loobu</Button>
+                <Button type="submit" variant="primary" disabled={formSaving}>{editingDeviceId ? 'Salvesta muudatused' : 'Registreeri seade'}</Button>
               </DialogFooter>
             </DialogForm>
           </DialogContent>
@@ -1640,8 +1641,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                     value={assignedVehicle ? assignedVehicle.id : ''}
                     onValueChange={(v) => {
                       const newVehId = v || undefined;
-                      onAssignImplement(imp.id, newVehId);
-                      setTimeout(loadImplementAssignments, 400);
+                      assignImplement(imp.id, newVehId);
                     }}
                     options={[
                       { value: '', label: '-- Jäta lattu (vaba) --' },
@@ -1943,7 +1943,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                             <Button type="button"
                               size="sm"
                               title="Haagi see riist masinalt lahti"
-                              onClick={() => handleDetachActiveAssignment(a.implementId)}>
+                              onClick={() => assignImplement(a.implementId)}>
                               <Unlink size={12} />
                               <span>Haagi lahti</span>
                             </Button>
@@ -2032,9 +2032,8 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                     className={cn(SWAP_OPTION, SWAP_OPTION_UNASSIGN)}
                     onClick={() => {
                       const currentImp = implementsList.find(i => i.assignedVehicleId === swapModal.targetVehicleId);
-                      if (currentImp) onAssignImplement(currentImp.id, undefined);
+                      if (currentImp) assignImplement(currentImp.id, undefined);
                       setSwapModal(null);
-                      setTimeout(loadImplementAssignments, 400);
                     }}
                   >
                     <Unlink size={16} />
@@ -2053,9 +2052,8 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                         key={imp.id}
                         className={cn(SWAP_OPTION, isCurrent && SWAP_OPTION_CURRENT)}
                         onClick={() => {
-                          onAssignImplement(imp.id, swapModal.targetVehicleId);
+                          assignImplement(imp.id, swapModal.targetVehicleId);
                           setSwapModal(null);
-                          setTimeout(loadImplementAssignments, 400);
                         }}
                       >
                         <Wrench size={16} />
