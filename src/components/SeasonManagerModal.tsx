@@ -29,10 +29,10 @@ interface SeasonManagerModalProps {
   seasons: FarmingSeason[];
   masterFields: MasterField[];
   selectedYear: number;
-  onUpdateSeason: (season: FarmingSeason) => void;
+  onUpdateSeason: (season: FarmingSeason) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
   onCloseSeason: (year: number) => void;
   onReopenSeason: (year: number) => void;
-  onCreateSeason: (season: FarmingSeason) => void;
+  onCreateSeason: (season: FarmingSeason) => Promise<boolean>;
 }
 
 export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
@@ -46,6 +46,7 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
   onCreateSeason
 }) => {
   const [isAdding, setIsAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [editingYear, setEditingYear] = useState<number | null>(null);
   const [expandedYears, setExpandedYears] = useState<Set<number>>(new Set());
 
@@ -104,9 +105,11 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
     setIsAdding(true);
   };
 
-  const handleSaveForm = (e: React.FormEvent) => {
+  const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formYear == null) return;
+    if (formYear == null || busy) return;
+    let saved = true;
+    setBusy(true);
     if (editingYear !== null) {
       const existing = seasons.find(s => s.year === editingYear);
       if (existing) {
@@ -115,7 +118,7 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
           name: formName,
           notes: formNotes || null
         };
-        onUpdateSeason(updated);
+        saved = await onUpdateSeason(updated);
       }
     } else {
       const newSeason: FarmingSeason = {
@@ -125,8 +128,10 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
         isLocked: false,
         notes: formNotes || null
       };
-      onCreateSeason(newSeason);
+      saved = await onCreateSeason(newSeason);
     }
+    setBusy(false);
+    if (!saved) return;
     setIsAdding(false);
     setEditingYear(null);
   };
@@ -136,7 +141,7 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
       {/* Add / Edit Form eraldi aknas registri peal */}
       {isAdding && (
         <Dialog open onOpenChange={(open) => { if (!open) { setIsAdding(false); setEditingYear(null); } }}>
-          <DialogContent size="md">
+          <DialogContent size="md" dismissible={!busy}>
             <DialogForm onSubmit={handleSaveForm}>
               <DialogHeader
                 icon={editingLocked ? <Lock size={20} /> : <Pencil size={20} />}
@@ -193,11 +198,12 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
                   <Button
                     type="button"
                     variant="ghost"
+                    disabled={busy}
                     onClick={() => { setIsAdding(false); setEditingYear(null); }}
                   >
                     Loobu
                   </Button>
-                  <Button type="submit" variant="primary">
+                  <Button type="submit" variant="primary" disabled={busy}>
                     {editingYear ? 'Salvesta muudatused' : 'Loo hooaeg'}
                   </Button>
                 </DialogFooter>

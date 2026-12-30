@@ -36,7 +36,7 @@ interface RelatedPartiesModalProps {
   isOpen: boolean;
   onClose: () => void;
   parties: RelatedParty[];
-  onSaveParty: (party: RelatedParty) => void;
+  onSaveParty: (party: RelatedParty) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
   onDeleteParty: (partyId: string) => void;
   masterFields?: MasterField[];
   vehicles?: Vehicle[];
@@ -65,6 +65,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
 
   // Form State for creating or editing
   const [isEditing, setIsEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editType, setEditType] = useState<PartyType>('PERSON');
@@ -132,9 +133,9 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
   };
 
   // Save form
-  const handleSaveForm = (e: React.FormEvent) => {
+  const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editName.trim()) return;
+    if (!editName.trim() || busy) return;
     // Tunnihinna väli on nähtav ainult töötaja rolliga
     if (canManageFinance && editRoles.includes('DRIVER') && !isRateValid(editRate)) { alertDialog('Hind peab olema 0 või suurem'); return; }
 
@@ -156,8 +157,10 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
       updatedAt: new Date().toISOString()
     };
 
-    onSaveParty(partyToSave);
-    setIsEditing(false);
+    setBusy(true);
+    const saved = await onSaveParty(partyToSave);
+    setBusy(false);
+    if (saved) setIsEditing(false);
   };
 
   // Enriched parties with active cadastral & machinery connections
@@ -251,7 +254,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
 
   const editForm = isEditing && (
     <Dialog open onOpenChange={(open) => { if (!open) setIsEditing(false); }}>
-    <DialogContent size="lg">
+    <DialogContent size="lg" dismissible={!busy}>
     <DialogForm onSubmit={handleSaveForm}>
       <DialogHeader
         icon={<Pencil size={20} />}
@@ -404,11 +407,12 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
         <Button
           type="button"
           variant="ghost"
+          disabled={busy}
           onClick={() => setIsEditing(false)}
         >
           Loobu
         </Button>
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" disabled={busy}>
           Salvesta isik
         </Button>
       </DialogFooter>

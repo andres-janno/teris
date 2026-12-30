@@ -314,7 +314,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(season)
     });
-    if (!res.ok) throw new Error('Failed to save season');
+    if (!res.ok) throw await apiErrorOf(res, 'Hooaja salvestamine ebaõnnestus');
     return res.json();
   },
 
@@ -480,7 +480,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(vehicle)
     });
-    if (!res.ok) throw new Error('Failed to save vehicle');
+    if (!res.ok) throw await apiErrorOf(res, 'Masina salvestamine ebaõnnestus');
     return res.json();
   },
 
@@ -498,7 +498,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(implement)
     });
-    if (!res.ok) throw new Error('Failed to save implement');
+    if (!res.ok) throw await apiErrorOf(res, 'Haakeriista salvestamine ebaõnnestus');
     return res.json();
   },
 
@@ -516,7 +516,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ implementId, vehicleId })
     });
-    if (!res.ok) throw new Error('Failed to assign implement');
+    if (!res.ok) throw await apiErrorOf(res, 'Haakeriista sidumine ebaõnnestus');
     return res.json();
   },
 
@@ -704,7 +704,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceId, vehicleId, implementId })
     });
-    if (!res.ok) throw new Error('Failed to assign device');
+    if (!res.ok) throw await apiErrorOf(res, 'Seadme sidumine ebaõnnestus');
     return res.json();
   },
 
@@ -744,7 +744,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(party)
     });
-    if (!res.ok) throw new Error('Failed to save party');
+    if (!res.ok) throw await apiErrorOf(res, 'Isiku salvestamine ebaõnnestus');
     return res.json();
   },
 

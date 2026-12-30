@@ -40,7 +40,7 @@ import type { SummaryLink } from './types/morning';
 import { TelemetrySimulator, buildCompletedPass } from './services/telemetrySimulator';
 import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
-import { api, setLicenseErrorHandler, isLicenseError } from './services/api';
+import { api, ApiError, setLicenseErrorHandler, isLicenseError } from './services/api';
 import type { MapPhotoDto } from './services/attachmentTypes';
 import { filterMapPhotos, photoGroupOf, resolvePhotoOwner, yearInTallinn } from './services/photoTargets';
 import { MapPhotoViewer } from './components/attachments/MapPhotoViewer';
@@ -553,7 +553,20 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSaveParty = (partyToSave: RelatedParty) => {
+  // Olekut muudetakse alles siis, kui see tagastab true. Viga näidatakse kasutajale; võrguvea (pole ApiError)
+  // tekst tuleb brauserist inglise keeles, selle asemel näidatakse fallback'i.
+  const saveOnServer = async (request: () => Promise<unknown>, fallback: string): Promise<boolean> => {
+    try {
+      await request();
+      return true;
+    } catch (err) {
+      if (!isLicenseError(err)) void alertDialog(err instanceof ApiError ? err.message : fallback);
+      return false;
+    }
+  };
+
+  const handleSaveParty = async (partyToSave: RelatedParty): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.saveParty(partyToSave), 'Isiku salvestamine ebaõnnestus'))) return false;
     setParties((prev) => {
       const idx = prev.findIndex((p) => p.id === partyToSave.id);
       if (idx >= 0) {
@@ -563,7 +576,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       }
       return [partyToSave, ...prev];
     });
-    api.saveParty(partyToSave).catch((err) => console.error('Error saving party to DB:', err));
+    return true;
   };
 
   // Kustutamine kinnitatakse serveris (looja või admin); ekraanilt eemaldatakse alles pärast õnnestumist
@@ -1192,7 +1205,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   // Reassignment handlers (Swapping devices and implements between machines)
   // A device attaches to at most one target at a time: either a vehicle
   // (cellular trackers) or an implement (eye sensors on attachments).
-  const handleAssignDevice = (deviceId: string, vehicleId?: string, implementId?: string) => {
+  const handleAssignDevice = async (deviceId: string, vehicleId?: string, implementId?: string): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.assignDevice(deviceId, vehicleId, implementId), 'Seadme sidumine ebaõnnestus'))) return false;
     setDevices((prevDevs) => {
       return prevDevs.map((d) => {
         if (d.id === deviceId) {
@@ -1238,7 +1252,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       });
     });
 
-    api.assignDevice(deviceId, vehicleId, implementId).catch((err) => console.error('Error assigning device in DB:', err));
+    return true;
   };
 
   // Haakimise ja seadmete seoste registrid on seoste ainus tõeallikas: pärast registri otsest
@@ -1267,7 +1281,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     }).catch((err) => console.error('Error refreshing links:', err));
   };
 
-  const handleAssignImplement = (implementId: string, vehicleId?: string) => {
+  const handleAssignImplement = async (implementId: string, vehicleId?: string): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.assignImplement(implementId, vehicleId), 'Haakeriista sidumine ebaõnnestus'))) return false;
     setImplementsList((prevImps) => {
       return prevImps.map((imp) => {
         if (imp.id === implementId) {
@@ -1292,20 +1307,21 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       });
     });
 
-    api.assignImplement(implementId, vehicleId).catch((err) => console.error('Error assigning implement in DB:', err));
+    return true;
   };
 
   // CRUD handlers
-  const handleAddVehicle = (newV: Omit<Vehicle, 'id'>) => {
+  const handleAddVehicle = async (newV: Omit<Vehicle, 'id'>): Promise<boolean> => {
     const v: Vehicle = { ...newV, id: `veh-${Date.now()}` };
+    if (!(await saveOnServer(() => api.saveVehicle(v), 'Masina salvestamine ebaõnnestus'))) return false;
     setRawVehicles((prev) => [...prev, v]);
-    api.saveVehicle(v).catch((err) => console.error('Error saving vehicle to DB:', err));
+    return true;
   };
 
-  const handleUpdateVehicle = (id: string, updates: Omit<Vehicle, 'id'>) => {
+  const handleUpdateVehicle = async (id: string, updates: Omit<Vehicle, 'id'>): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.saveVehicle({ ...updates, id }), 'Masina salvestamine ebaõnnestus'))) return false;
     setRawVehicles((prev) => prev.map((v) => (v.id === id ? { ...v, ...updates } : v)));
-
-    api.saveVehicle({ ...updates, id }).catch((err) => console.error('Error updating vehicle in DB:', err));
+    return true;
   };
 
   const handleDeleteVehicle = (id: string) =>
@@ -1316,15 +1332,17 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       setSelectedVehicle((cur) => (cur && cur.id === id ? null : cur));
     });
 
-  const handleAddImplement = (newImp: Omit<Implement, 'id'>) => {
+  const handleAddImplement = async (newImp: Omit<Implement, 'id'>): Promise<boolean> => {
     const imp: Implement = { ...newImp, id: `imp-${Date.now()}` };
+    if (!(await saveOnServer(() => api.saveImplement(imp), 'Haakeriista salvestamine ebaõnnestus'))) return false;
     setImplementsList((prev) => [...prev, imp]);
-    api.saveImplement(imp).catch((err) => console.error('Error saving implement to DB:', err));
+    return true;
   };
 
-  const handleUpdateImplement = (id: string, updates: Omit<Implement, 'id'>) => {
+  const handleUpdateImplement = async (id: string, updates: Omit<Implement, 'id'>): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.saveImplement({ ...updates, id }), 'Haakeriista salvestamine ebaõnnestus'))) return false;
     setImplementsList((prev) => prev.map((i) => (i.id === id ? { ...i, ...updates } : i)));
-    api.saveImplement({ ...updates, id }).catch((err) => console.error('Error updating implement in DB:', err));
+    return true;
   };
 
   const handleDeleteImplement = (id: string) =>
@@ -1559,37 +1577,35 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   const refreshSeasons = () =>
     api.getSeasons().then(setSeasons).catch((err) => console.error('Hooaegade laadimine ebaõnnestus:', err));
 
-  const saveSeasonAndRefresh = (season: FarmingSeason) => {
+  const saveSeasonAndRefresh = async (season: FarmingSeason): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.saveSeason(season), 'Hooaja salvestamine ebaõnnestus'))) return false;
     setSeasons((prev) => prev.map((s) => (s.year === season.year ? season : s)));
-    api
-      .saveSeason(season)
-      .then(refreshSeasons)
-      .catch((err) => console.error('Hooaja salvestamine ebaõnnestus:', err));
+    void refreshSeasons();
+    return true;
   };
 
   const handleUpdateSeason = (updated: FarmingSeason) => saveSeasonAndRefresh(updated);
 
   const handleCloseSeason = (year: number) => {
     const s = seasons.find((x) => x.year === year);
-    if (s) saveSeasonAndRefresh({ ...s, isLocked: true });
+    if (s) void saveSeasonAndRefresh({ ...s, isLocked: true });
   };
 
   const handleReopenSeason = (year: number) => {
     const s = seasons.find((x) => x.year === year);
-    if (s) saveSeasonAndRefresh({ ...s, isLocked: false, closedAt: null, closedBy: null });
+    if (s) void saveSeasonAndRefresh({ ...s, isLocked: false, closedAt: null, closedBy: null });
   };
 
-  const handleCreateSeason = (newSeason: FarmingSeason) => {
+  const handleCreateSeason = async (newSeason: FarmingSeason): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.saveSeason(newSeason), 'Hooaja salvestamine ebaõnnestus'))) return false;
     setSeasons((prev) => {
       const filtered = prev.filter((s) => s.year !== newSeason.year);
       return [newSeason, ...filtered].sort((a, b) => b.year - a.year);
     });
-    // Põllud kopeeritakse pärast hooaja salvestamist (hooaeg on siis serveris olemas)
-    api
-      .saveSeason(newSeason)
-      .then(refreshSeasons)
-      .catch((err) => console.error('Error creating season in DB:', err))
-      .finally(() => handleAddNewSeasonToAll(newSeason.year));
+    void refreshSeasons();
+    // Põllud kopeeritakse ainult pärast õnnestunud salvestust: kopeerimine looks puuduva hooaja serveris ise
+    void handleAddNewSeasonToAll(newSeason.year);
+    return true;
   };
 
   // Kultuuri värv peab olema läbiv üle aastate — kasutame alati Kultuuride
