@@ -1,5 +1,6 @@
 // src/components/PoiManagerModal.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { newRecordId } from '../services/newRecordId';
 import {
   MapPin,
   Plus,
@@ -19,12 +20,13 @@ interface PoiManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
   pois: PointOfInterest[];
-  onAddPoi: (poi: Omit<PointOfInterest, 'id' | 'createdAt'>) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
+  onAddPoi: (poi: Omit<PointOfInterest, 'createdAt'>) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
   onUpdatePoi: (id: string, updated: Partial<PointOfInterest>) => Promise<boolean>;
   onDeletePoi: (id: string) => void;
   onFocusPoi: (poi: PointOfInterest) => void;
   onStartPickLocation: (currentDraft: {
     id?: string;
+    newId?: string;
     name: string;
     category: PoiCategory;
     position: [number, number];
@@ -37,6 +39,7 @@ interface PoiManagerModalProps {
   }) => void;
   initialDraft?: {
     id?: string;
+    newId?: string;
     name?: string;
     category?: PoiCategory;
     position?: [number, number];
@@ -75,6 +78,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
   const [isAdding, setIsAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const newIdRef = useRef(''); // uue asukoha tunnus: kordussalvestus uuendab sama kirjet
 
   // Form fields
   const [name, setName] = useState('');
@@ -93,6 +97,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
     if (initialDraft) {
       setIsAdding(true);
       setEditingId(initialDraft.id || null);
+      newIdRef.current = initialDraft.newId || newRecordId('poi');
       if (initialDraft.name !== undefined) setName(initialDraft.name);
       if (initialDraft.category !== undefined) setCategory(initialDraft.category);
       if (initialDraft.position) {
@@ -106,6 +111,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
       if (initialDraft.accessNotes !== undefined) setAccessNotes(initialDraft.accessNotes);
       if (initialDraft.radiusM !== undefined) setRadiusM(initialDraft.radiusM);
     } else if (initialCoords) {
+      newIdRef.current = newRecordId('poi');
       setIsAdding(true);
       setLat(initialCoords[0]);
       setLng(initialCoords[1]);
@@ -119,6 +125,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
     : pois.filter(p => p.category === selectedCategory);
 
   const handleStartAdd = () => {
+    newIdRef.current = newRecordId('poi');
     setEditingId(null);
     setName('');
     setCategory('dryer');
@@ -174,6 +181,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
       });
     } else {
       saved = await onAddPoi({
+        id: newIdRef.current,
         name: name.trim(),
         category,
         position: [lat, lng],
@@ -196,6 +204,7 @@ export const PoiManagerModal: React.FC<PoiManagerModalProps> = ({
   const handlePickOnMap = () => {
     onStartPickLocation({
       id: editingId || undefined,
+      newId: editingId ? undefined : newIdRef.current,
       name,
       category,
       position: [lat ?? 58.138, lng ?? 25.882],

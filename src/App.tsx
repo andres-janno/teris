@@ -40,6 +40,7 @@ import type { SummaryLink } from './types/morning';
 import { TelemetrySimulator, buildCompletedPass } from './services/telemetrySimulator';
 import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
+import { withSavedRecord } from './services/newRecordId';
 import { api, ApiError, setLicenseErrorHandler, isLicenseError } from './services/api';
 import type { MapPhotoDto } from './services/attachmentTypes';
 import { filterMapPhotos, photoGroupOf, resolvePhotoOwner, yearInTallinn } from './services/photoTargets';
@@ -456,6 +457,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   const [newPoiCoords, setNewPoiCoords] = useState<[number, number] | null>(null);
   const [poiDraft, setPoiDraft] = useState<{
     id?: string;
+    newId?: string; // uue asukoha tunnus, et kaardilt valimine seda ei vahetaks
     name: string;
     category: PoiCategory;
     position: [number, number];
@@ -1309,10 +1311,9 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   };
 
   // CRUD handlers
-  const handleAddVehicle = async (newV: Omit<Vehicle, 'id'>): Promise<boolean> => {
-    const v: Vehicle = { ...newV, id: `veh-${Date.now()}` };
+  const handleAddVehicle = async (v: Vehicle): Promise<boolean> => {
     if (!(await saveOnServer(() => api.saveVehicle(v), 'Masina salvestamine ebaõnnestus'))) return false;
-    setRawVehicles((prev) => [...prev, v]);
+    setRawVehicles((prev) => withSavedRecord(prev, v));
     return true;
   };
 
@@ -1330,10 +1331,9 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       setSelectedVehicle((cur) => (cur && cur.id === id ? null : cur));
     });
 
-  const handleAddImplement = async (newImp: Omit<Implement, 'id'>): Promise<boolean> => {
-    const imp: Implement = { ...newImp, id: `imp-${Date.now()}` };
+  const handleAddImplement = async (imp: Implement): Promise<boolean> => {
     if (!(await saveOnServer(() => api.saveImplement(imp), 'Haakeriista salvestamine ebaõnnestus'))) return false;
-    setImplementsList((prev) => [...prev, imp]);
+    setImplementsList((prev) => withSavedRecord(prev, imp));
     return true;
   };
 
@@ -1351,10 +1351,9 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     });
 
   // Seade salvestatakse enne serveris; viga (IMEI/MAC 400, hõivatud seade 409) näidatakse kasutajale ja vorm jääb avatuks.
-  const handleAddDevice = async (newDev: Omit<TelemetryDevice, 'id' | 'position' | 'heading' | 'speedKmH' | 'status' | 'lastUpdate'>): Promise<boolean> => {
+  const handleAddDevice = async (newDev: Omit<TelemetryDevice, 'position' | 'heading' | 'speedKmH' | 'status' | 'lastUpdate'>): Promise<boolean> => {
     const dev: TelemetryDevice = {
       ...newDev,
-      id: `tel-${Date.now()}`,
       position: [58.1402, 25.8030],
       heading: 0,
       speedKmH: 0,
@@ -1367,7 +1366,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       if (!isLicenseError(err)) alertDialog(err instanceof Error ? err.message : 'Seadme salvestamine ebaõnnestus');
       return false;
     }
-    setDevices((prev) => [...prev, dev]);
+    setDevices((prev) => withSavedRecord(prev, dev));
     return true;
   };
 
@@ -1393,17 +1392,13 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     });
 
   // POI actions
-  const handleAddPoi = async (newPoiData: Omit<PointOfInterest, 'id' | 'createdAt'>): Promise<boolean> => {
+  const handleAddPoi = async (newPoiData: Omit<PointOfInterest, 'createdAt'>): Promise<boolean> => {
     const newPoi: PointOfInterest = {
       ...newPoiData,
-      id: `poi-${Date.now()}`,
       createdAt: new Date().toISOString().split('T')[0]
     };
     if (!(await saveOnServer(() => api.savePoi(newPoi), 'Asukoha salvestamine ebaõnnestus'))) return false;
-    setPois((prev) => {
-      const updatedList = [newPoi, ...prev];
-      return updatedList;
-    });
+    setPois((prev) => withSavedRecord(prev, newPoi, 'start'));
     setIsAddPoiMode(false);
     setNewPoiCoords(null);
     setPoiDraft(null);
@@ -1441,6 +1436,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
   const handleStartPickLocation = (currentDraft: {
     id?: string;
+    newId?: string; // uue asukoha tunnus, et kaardilt valimine seda ei vahetaks
     name: string;
     category: PoiCategory;
     position: [number, number];

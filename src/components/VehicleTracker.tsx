@@ -1,6 +1,7 @@
 // src/components/VehicleTracker.tsx
 import { DEFAULT_VEHICLE_COLOR } from '../lib/dataColors';
-import React, { useState, useEffect, useId, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useId, useCallback, useMemo, useRef } from 'react';
+import { newRecordId } from '../services/newRecordId';
 import { OwnerAttachments } from './attachments/OwnerAttachments';
 import { AttachmentCount } from './attachments/AttachmentCount';
 import {
@@ -140,13 +141,13 @@ interface VehicleTrackerProps {
   onRegisterChanged: () => void;   // haakimise või seadmete seoste registrit muudeti → värskenda kaartide seoseid
 
   // CRUD (salvestus tagastab false, kui viga on kuvatud ja vorm peab avatuks jääma)
-  onAddVehicle: (v: Omit<Vehicle, 'id'>) => Promise<boolean>;
+  onAddVehicle: (v: Vehicle) => Promise<boolean>;
   onUpdateVehicle: (id: string, v: Omit<Vehicle, 'id'>) => Promise<boolean>;
   onDeleteVehicle: (id: string) => void;
-  onAddImplement: (imp: Omit<Implement, 'id'>) => Promise<boolean>;
+  onAddImplement: (imp: Implement) => Promise<boolean>;
   onUpdateImplement: (id: string, imp: Omit<Implement, 'id'>) => Promise<boolean>;
   onDeleteImplement: (id: string) => void;
-  onAddDevice: (dev: Omit<TelemetryDevice, 'id' | 'position' | 'heading' | 'speedKmH' | 'status' | 'lastUpdate'>) => Promise<boolean>;
+  onAddDevice: (dev: Omit<TelemetryDevice, 'position' | 'heading' | 'speedKmH' | 'status' | 'lastUpdate'>) => Promise<boolean>;
   onUpdateDevice: (id: string, dev: Omit<TelemetryDevice, 'id' | 'position' | 'heading' | 'speedKmH' | 'status' | 'lastUpdate'>) => Promise<boolean>;
   onDeleteDevice: (id: string) => void;
   isAdmin?: boolean;               // admin võib sõite kustutada ja taastada
@@ -385,6 +386,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
   const [attCounts, setAttCounts] = useState<Record<string, number>>({});
   const countOf = (id: string, base?: number) => attCounts[id] ?? base ?? 0;
 
+  const newIdRef = useRef(''); // lisamisvormi uue kirje tunnus: kordussalvestus uuendab sama kirjet
   const [formSaving, setFormSaving] = useState(false); // masina, haakeriista või seadme vormi salvestus käib
 
   // Quick swap modals state
@@ -655,10 +657,17 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
   const timeOpts = (cur: string | undefined): SelectOption[] => getTimeOptions(cur).map((t) => ({ value: t, label: t }));
 
   const openAddForm = () => {
-    if (activeTab === 'vehicles') resetVehicleForm();
-    else if (activeTab === 'implements') resetImplementForm();
-    else if (activeTab === 'devices') resetDeviceForm();
-    else if (activeTab === 'history') resetAssignmentForm();
+    if (activeTab === 'vehicles') {
+      resetVehicleForm();
+      newIdRef.current = newRecordId('veh');
+    } else if (activeTab === 'implements') {
+      resetImplementForm();
+      newIdRef.current = newRecordId('imp');
+    } else if (activeTab === 'devices') {
+      resetDeviceForm();
+      newIdRef.current = newRecordId('tel');
+    }
+    if (activeTab === 'history') resetAssignmentForm();
     setIsAddingNew(true);
   };
 
@@ -691,7 +700,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
     setFormSaving(true);
     const saved = editingVehicleId
       ? await onUpdateVehicle(editingVehicleId, payload)
-      : await onAddVehicle(payload);
+      : await onAddVehicle({ ...payload, id: newIdRef.current });
     setFormSaving(false);
     if (!saved) return;
     closeForm();
@@ -730,7 +739,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
     setFormSaving(true);
     const saved = editingImplementId
       ? await onUpdateImplement(editingImplementId, payload)
-      : await onAddImplement(payload);
+      : await onAddImplement({ ...payload, id: newIdRef.current });
     setFormSaving(false);
     if (!saved) return;
     closeForm();
@@ -767,7 +776,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
     try {
       saved = editingDeviceId
         ? await onUpdateDevice(editingDeviceId, payload)
-        : await onAddDevice(payload);
+        : await onAddDevice({ ...payload, id: newIdRef.current });
     } finally {
       setFormSaving(false);
     }

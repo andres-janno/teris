@@ -1,6 +1,7 @@
 // src/components/CropRegisterModal.tsx
 import { DEFAULT_CROP_COLOR } from '../lib/dataColors';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { newRecordId } from '../services/newRecordId';
 import { api } from '../services/api';
 import type { PppCropLabelsDto } from '../types/ppp';
 import { PppCropLabelsSelect } from './ppp/PppCropLabelsSelect';
@@ -77,6 +78,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
   // Crop Editing State
   const [isEditingCrop, setIsEditingCrop] = useState(false);
   const [editCropId, setEditCropId] = useState<string | null>(null);
+  const newIdRef = useRef(''); // uue kultuuri või sordi tunnus: kordussalvestus uuendab sama kirjet
   const [editCropName, setEditCropName] = useState('');
   const [editCropScientific, setEditCropScientific] = useState('');
   const [editCropGroup, setEditCropGroup] = useState<CropGroup>('CEREAL');
@@ -224,6 +226,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
   // Handlers for Crop Form
   const startCreateCrop = (group: CropGroup = 'CEREAL') => {
     setEditCropId(null);
+    newIdRef.current = newRecordId('crop');
     setEditCropName('');
     setEditCropScientific('');
     setEditCropGroup(group);
@@ -295,7 +298,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
 
     const existingCrop = crops.find((c) => c.id === editCropId);
     const updatedCrop: Crop = {
-      id: editCropId || `crop-${Date.now()}`,
+      id: editCropId || newIdRef.current,
       name: editCropName.trim(),
       scientificName: editCropScientific.trim() || undefined,
       group: editCropGroup,
@@ -329,6 +332,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
   const startCreateVariety = (crop: Crop) => {
     setVarietyTargetCropId(crop.id);
     setEditVarietyId(null);
+    newIdRef.current = newRecordId('var');
     setEditVarietyName('');
     setEditVarietyBreeder('');
     setEditVarietyMaturity('');
@@ -368,7 +372,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
     if (!crop) return;
 
     const newVariety: CropVariety = {
-      id: editVarietyId || `var-${Date.now()}`,
+      id: editVarietyId || newIdRef.current,
       cropId: varietyTargetCropId,
       name: editVarietyName.trim(),
       breeder: editVarietyBreeder.trim() || undefined,

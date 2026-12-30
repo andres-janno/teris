@@ -1,5 +1,6 @@
 // src/components/RelatedPartiesModal.tsx
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { newRecordId } from '../services/newRecordId';
 import {
   Users,
   Plus,
@@ -67,6 +68,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
+  const newIdRef = useRef(''); // uue isiku tunnus: kordussalvestus uuendab sama kirjet
   const [editName, setEditName] = useState('');
   const [editType, setEditType] = useState<PartyType>('PERSON');
   const [editCode, setEditCode] = useState('');
@@ -106,6 +108,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
   // Open Create Form
   const startCreate = () => {
     setEditId(null);
+    newIdRef.current = newRecordId('party');
     setEditName('');
     setEditType('PERSON');
     setEditCode('');
@@ -140,7 +143,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
     if (canManageFinance && editRoles.includes('DRIVER') && !isRateValid(editRate)) { alertDialog('Hind peab olema 0 või suurem'); return; }
 
     const partyToSave: RelatedParty = {
-      id: editId || `party-${Date.now()}`,
+      id: editId || newIdRef.current,
       name: editName.trim(),
       type: editType,
       code: editCode.trim() || undefined,
