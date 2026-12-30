@@ -33,7 +33,7 @@ interface CropRegisterModalProps {
   isOpen: boolean;
   onClose: () => void;
   crops: Crop[];
-  onSaveCrop: (crop: Crop) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
+  onSaveCrop: (crop: Crop, failText?: string) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
   onDeleteCrop: (cropId: string) => void;
   masterFields?: MasterField[];
   selectedYear?: number;
@@ -399,7 +399,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
       ...crop,
       varieties: updatedVarieties,
       updatedAt: new Date().toISOString()
-    });
+    }, 'Sordi salvestamine ebaõnnestus');
     setBusy(false);
     if (saved) setIsEditingVariety(false);
   };
@@ -411,7 +411,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
         ...crop,
         varieties: updatedVarieties,
         updatedAt: new Date().toISOString()
-      });
+      }, 'Sordi eemaldamine ebaõnnestus');
     }
   };
 

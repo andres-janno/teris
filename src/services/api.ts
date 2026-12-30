@@ -14,6 +14,7 @@ import type { AttachmentDto, AttachmentOwnerRef, LinkedAttachmentDto, MapPhotoDt
 import type { PreparedUpload } from './attachmentFiles';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
 import { errorDetailsOf, errorTextOf } from './apiErrorDetails';
+import { fetchOrNetworkError, NetworkError } from './networkError';
 import type { PriaAccess, PriaOverview, PriaFetchSummary, PriaSendResult, PriaFieldLinks, PriaEntryState, PriaEntryStatus, PriaClassifierOption, PriaRegistryKind, PriaRegistryItem, PriaRegistryMatch } from '../types/pria';
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
 import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntryInput, FinanceEntry, FieldResult, FinanceStatus, TelemetrySuggestion, FieldWorkPlanInput, FieldSeasonWorks } from '../types/fieldWork';
@@ -40,7 +41,7 @@ export function setLicenseErrorHandler(fn: ((message: string) => void) | null): 
 }
 
 async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(input, { credentials: 'same-origin', ...init });
+  const res = await fetchOrNetworkError(input, { credentials: 'same-origin', ...init });
   if (res.status === 401 && !input.startsWith('/api/auth/')) unauthorizedHandler?.();
   if (res.status === 403 && licenseErrorHandler) {
     const data = await res.clone().json().catch(() => null);
@@ -762,13 +763,13 @@ export const api = {
     return res.json();
   },
 
-  async saveCrop(crop: Crop): Promise<any> {
+  async saveCrop(crop: Crop, failText = 'Kultuuri salvestamine ebaõnnestus'): Promise<any> {
     const res = await apiFetch('/api/crops', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(crop)
     });
-    if (!res.ok) throw await apiErrorOf(res, 'Kultuuri salvestamine ebaõnnestus');
+    if (!res.ok) throw await apiErrorOf(res, failText);
     return res.json();
   },
 
@@ -888,7 +889,7 @@ export const api = {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/attachments');
       xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-      xhr.onerror = () => reject(new Error('Võrguühendus katkes — proovi uuesti'));
+      xhr.onerror = () => reject(new NetworkError());
       xhr.onabort = () => reject(new Error('Üleslaadimine katkestati'));
       xhr.onload = () => {
         let data: { error?: unknown; code?: unknown } | null = null;

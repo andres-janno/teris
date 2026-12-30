@@ -40,6 +40,7 @@ import type { SummaryLink } from './types/morning';
 import { TelemetrySimulator, buildCompletedPass } from './services/telemetrySimulator';
 import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
+import { networkErrorText } from './services/networkError';
 import { withSavedRecord } from './services/newRecordId';
 import { api, ApiError, setLicenseErrorHandler, isLicenseError } from './services/api';
 import type { MapPhotoDto } from './services/attachmentTypes';
@@ -555,14 +556,14 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Olekut muudetakse alles siis, kui see tagastab true. Viga näidatakse kasutajale; võrguvea (pole ApiError)
-  // tekst tuleb brauserist inglise keeles, selle asemel näidatakse fallback'i.
+  // Olekut muudetakse alles siis, kui see tagastab true. Viga näidatakse kasutajale; tundmatu vea (pole ApiError)
+  // tekst võib olla inglise keeles, selle asemel näidatakse fallback'i.
   const saveOnServer = async (request: () => Promise<unknown>, fallback: string): Promise<boolean> => {
     try {
       await request();
       return true;
     } catch (err) {
-      if (!isLicenseError(err)) void alertDialog(err instanceof ApiError ? err.message : fallback);
+      if (!isLicenseError(err)) void alertDialog(networkErrorText(err, fallback) ?? (err instanceof ApiError ? err.message : fallback));
       return false;
     }
   };
@@ -587,7 +588,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       await request();
       onDeleted();
     } catch (err) {
-      alertDialog(err instanceof Error ? err.message : 'Kustutamine ebaõnnestus');
+      alertDialog(networkErrorText(err, 'Kustutamine ebaõnnestus') ?? (err instanceof Error ? err.message : 'Kustutamine ebaõnnestus'));
     }
   };
 
@@ -675,8 +676,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     else openWarehouse(t.warehouseId);
   };
 
-  const handleSaveCrop = async (cropToSave: Crop): Promise<boolean> => {
-    if (!(await saveOnServer(() => api.saveCrop(cropToSave), 'Kultuuri salvestamine ebaõnnestus'))) return false;
+  const handleSaveCrop = async (cropToSave: Crop, failText = 'Kultuuri salvestamine ebaõnnestus'): Promise<boolean> => {
+    if (!(await saveOnServer(() => api.saveCrop(cropToSave, failText), failText))) return false;
     const { confirmGrainMerge: _confirm, ...stored } = cropToSave; // kinnitus ainult selle salvestuse jaoks
     setCrops((prev) => {
       const idx = prev.findIndex((c) => c.id === stored.id);
@@ -1360,26 +1361,14 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       status: 'offline',
       lastUpdate: new Date().toISOString()
     };
-    try {
-      await api.saveDevice(dev);
-    } catch (err) {
-      if (!isLicenseError(err)) alertDialog(err instanceof Error ? err.message : 'Seadme salvestamine ebaõnnestus');
-      return false;
-    }
+    if (!(await saveOnServer(() => api.saveDevice(dev), 'Seadme salvestamine ebaõnnestus'))) return false;
     setDevices((prev) => withSavedRecord(prev, dev));
     return true;
   };
 
   const handleUpdateDevice = async (id: string, updates: Omit<TelemetryDevice, 'id' | 'position' | 'heading' | 'speedKmH' | 'status' | 'lastUpdate'>): Promise<boolean> => {
     const current = devices.find((d) => d.id === id);
-    if (current) {
-      try {
-        await api.saveDevice({ ...current, ...updates });
-      } catch (err) {
-        if (!isLicenseError(err)) alertDialog(err instanceof Error ? err.message : 'Seadme salvestamine ebaõnnestus');
-        return false;
-      }
-    }
+    if (current && !(await saveOnServer(() => api.saveDevice({ ...current, ...updates }), 'Seadme salvestamine ebaõnnestus'))) return false;
     setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, ...updates } : d)));
     return true;
   };

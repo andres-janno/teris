@@ -6,6 +6,7 @@ import type {
   ReleaseNoteItem
 } from '../types/releaseNotes.ts';
 import { errorTextOf } from '../services/apiErrorDetails.ts';
+import { fetchOrNetworkError } from '../services/networkError.ts';
 export type { PlatformReleaseNoteRow, ReleaseNoteAudience, ReleaseNoteDeliveryRow, ReleaseNoteItem };
 
 export type LicenseModule = 'TELEMETRY' | 'SATELLITE' | 'WEATHER';
@@ -224,7 +225,7 @@ export interface InterestRow {
 export interface WeatherPointRow { id: number; lat: number; lon: number; hasData: boolean | null; loadedFrom: string | null; loadedUntil: string | null; lastSuccessAt: string | null; lastError: string | null; failCount: number; fieldSeasonCount: number; keyTenant: string | null }
 
 async function request<T>(method: string, path: string, body?: unknown, fallback = 'Päring ebaõnnestus'): Promise<T> {
-  const res = await fetch(`/api/platform${path}`, {
+  const res = await fetchOrNetworkError(`/api/platform${path}`, {
     method,
     credentials: 'same-origin',
     // Content-Type on nõutud ka ilma kehata (serveri CSRF-kontroll)
