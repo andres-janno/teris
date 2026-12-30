@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError, isLicenseError } from './api';
 import type { Crop } from '../types/crop';
+import type { MasterField } from '../types/fieldRegister';
 import type { FarmingSeason } from '../types/season';
 import type { Implement, Vehicle } from '../types/fleet';
 import type { RelatedParty } from '../types/party';
@@ -14,7 +15,8 @@ const saves: [string, () => Promise<unknown>, string][] = [
   ['seadme sidumine', () => api.assignDevice('d1', 'v1'), 'Seadme sidumine ebaõnnestus'],
   ['hooaeg', () => api.saveSeason({} as FarmingSeason), 'Hooaja salvestamine ebaõnnestus'],
   ['kultuur', () => api.saveCrop({} as Crop), 'Kultuuri salvestamine ebaõnnestus'],
-  ['asukoht', () => api.savePoi({}), 'Asukoha salvestamine ebaõnnestus']
+  ['asukoht', () => api.savePoi({}), 'Asukoha salvestamine ebaõnnestus'],
+  ['põld', () => api.saveMasterField({} as MasterField), 'Põllu salvestamine ebaõnnestus']
 ];
 
 const respond = (status: number, body: string) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status })));

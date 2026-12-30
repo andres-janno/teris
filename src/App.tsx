@@ -1521,29 +1521,32 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     api.getMasterFields().then(setMasterFields).catch((err) => console.error('Põldude laadimine ebaõnnestus:', err));
 
   // Serverisse saadetakse põllu andmed + AINULT muudetud aasta kirje; teisi aastaid ei puututa.
-  const handleUpdateMasterField = (
+  const handleUpdateMasterField = async (
     fieldId: number | string,
     fieldData: Partial<MasterField>,
     seasonData?: FieldYearlyRecord
-  ) => {
+  ): Promise<boolean> => {
     const field = masterFields.find((f) => f.id === fieldId || String(f.id) === String(fieldId));
-    if (!field) return;
+    if (!field) {
+      void alertDialog('Seda põldu ei leitud põldude nimekirjast.');
+      return false;
+    }
     const existing = seasonData ? field.history.find((h) => h.year === seasonData.year) : undefined;
     const mergedSeason = seasonData ? { ...existing, ...seasonData } : undefined;
-    const newHistory = mergedSeason
-      ? existing
-        ? field.history.map((h) => (h === existing ? mergedSeason : h))
-        : [mergedSeason, ...field.history]
-      : field.history;
-    const updated: MasterField = { ...field, ...fieldData, history: newHistory };
-    // Kohe kuvatakse muudatus; pärast salvestust laetakse serveri seis
-    setMasterFields((prev) => prev.map((f) => (f === field || String(f.id) === String(field.id) ? updated : f)));
-    api
-      .saveMasterField({ ...field, ...fieldData, history: mergedSeason ? [mergedSeason] : [] })
-      .catch((err) => {
-        if (!isLicenseError(err)) alertDialog(err instanceof Error ? err.message : 'Põllu salvestamine ebaõnnestus');
-      })
-      .finally(reloadMasterFields);
+    const payload: MasterField = { ...field, ...fieldData, history: mergedSeason ? [mergedSeason] : [] };
+    if (!(await saveOnServer(() => api.saveMasterField(payload), 'Põllu salvestamine ebaõnnestus'))) return false;
+    // Muudatus lisatakse praegusele olekule (päringu ajal võis see muutuda); seejärel laetakse serveri seis
+    setMasterFields((prev) => prev.map((f) => {
+      if (String(f.id) !== String(field.id)) return f;
+      const history = !mergedSeason
+        ? f.history
+        : f.history.some((h) => h.year === mergedSeason.year)
+          ? f.history.map((h) => (h.year === mergedSeason.year ? mergedSeason : h))
+          : [mergedSeason, ...f.history];
+      return { ...f, ...fieldData, history };
+    }));
+    void reloadMasterFields();
+    return true;
   };
 
   // Uus hooaeg: server loob puuduvad aasta kirjed (operaatori filtri korral ainult filtrisse jäävatele põldudele).

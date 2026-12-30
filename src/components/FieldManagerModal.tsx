@@ -31,7 +31,7 @@ interface FieldManagerModalProps {
   masterFields: MasterField[];
   selectedYear: number;
   onSelectYear: (year: number) => void;
-  onUpdateField: (fieldId: number | string, fieldData: Partial<MasterField>, seasonData?: FieldYearlyRecord) => void;
+  onUpdateField: (fieldId: number | string, fieldData: Partial<MasterField>, seasonData?: FieldYearlyRecord) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
   onEditField?: (fieldId: number | string) => void;
   seasons?: FarmingSeason[];
   onOpenSeasonManager?: () => void;
@@ -215,14 +215,17 @@ function cropSummaryKey(cropText: string): string {
     variety: string;
     undersowing: Undersowing;
   } | null>(null);
+  const [cropSaving, setCropSaving] = useState(false);
   const cropEditRef = React.useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!cropEdit) return;
+    if (!cropEdit || cropSaving) return; // salvestuse ajal lahtrit ei suleta
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Element;
       // Rippmenüü valikud on portaalis (väljaspool rida) — need ei tohi redigeerimist sulgeda.
       if (target.closest?.('[data-radix-popper-content-wrapper], [role="listbox"]')) return;
+      // Salvestusvea teate sulgemine ei tohi redigeerimist sulgeda
+      if (document.querySelector('[role="alertdialog"]')) return;
       if (cropEditRef.current && !cropEditRef.current.contains(target)) setCropEdit(null);
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -236,7 +239,7 @@ function cropSummaryKey(cropText: string): string {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [cropEdit]);
+  }, [cropEdit, cropSaving]);
 
   // Põllu ühe aasta kuju eraldi aknas.
   const [shapeView, setShapeView] = useState<{ fieldId: number | string; year: number } | null>(null);
@@ -253,27 +256,34 @@ function cropSummaryKey(cropText: string): string {
   const openCropEdit = (field: MasterField, year: number, rec?: FieldYearlyRecord) =>
     setCropEdit({ fieldId: field.id, year, crop: rec?.crop ?? '', variety: rec?.cropVariety ?? '', undersowing: rec?.undersowing ?? 'NONE' });
 
-  const saveCropEdit = () => {
-    if (!cropEdit) return;
+  const saveCropEdit = async () => {
+    if (!cropEdit || cropSaving) return;
+    const save = async (field: MasterField, record: FieldYearlyRecord) => {
+      setCropSaving(true);
+      const saved = await onUpdateField(field.id, {}, record);
+      setCropSaving(false);
+      // Vahepeal avatud teist lahtrit ei suleta
+      if (saved) setCropEdit((cur) => (cur === cropEdit ? null : cur));
+    };
     const field = masterFields.find((f) => f.id === cropEdit.fieldId);
     if (!field) return setCropEdit(null);
     const rec = field.history.find((h) => h.year === cropEdit.year);
     // Tühi valik: kultuur eemaldatakse, aasta kirje (pindala, piirid, katastrid) jääb alles.
     if (!cropEdit.crop) {
       if (rec && !isCropUndetermined(rec.crop)) {
-        onUpdateField(field.id, {}, { ...rec, crop: '', cropVariety: undefined, cropColor: UNDETERMINED_CROP_COLOR });
+        return save(field, { ...rec, crop: '', cropVariety: undefined, cropColor: UNDETERMINED_CROP_COLOR });
       }
       return setCropEdit(null);
     }
     const cropColor = findRegistryCrop(cropEdit.crop)?.color || rec?.cropColor || DEFAULT_VEHICLE_COLOR;
 
     if (rec) {
-      onUpdateField(field.id, {}, { ...rec, crop: cropEdit.crop, cropVariety: cropEdit.variety || undefined, undersowing: cropEdit.undersowing, cropColor });
+      await save(field, { ...rec, crop: cropEdit.crop, cropVariety: cropEdit.variety || undefined, undersowing: cropEdit.undersowing, cropColor });
     } else {
       // Uus aasta kirje: pindala, piirid ja katastriüksused lähimast varasemast (või viimasest) aastast.
       const byYearDesc = [...field.history].sort((a, b) => b.year - a.year);
       const source = byYearDesc.find((h) => h.year < cropEdit.year) || byYearDesc[0];
-      onUpdateField(field.id, {}, {
+      await save(field, {
         year: cropEdit.year,
         areaHa: source.areaHa,
         eligibleAreaHa: source.eligibleAreaHa,
@@ -290,7 +300,6 @@ function cropSummaryKey(cropText: string): string {
         cadastralParcels: source.cadastralParcels ? [...source.cadastralParcels] : field.cadastralParcels ? [...field.cadastralParcels] : []
       });
     }
-    setCropEdit(null);
   };
 
   const handleExportCsv = () => {
@@ -546,6 +555,7 @@ function cropSummaryKey(cropText: string): string {
                               <Select
                                 size="sm"
                                 value={cropEdit.crop}
+                                disabled={cropSaving}
                                 autoFocus
                                 aria-label="Kultuur"
                                 onValueChange={(v) => setCropEdit({ ...cropEdit, crop: v, variety: '', undersowing: 'NONE' })}
@@ -560,7 +570,7 @@ function cropSummaryKey(cropText: string): string {
                                 value={cropEdit.variety}
                                 aria-label="Sort"
                                 onValueChange={(v) => setCropEdit({ ...cropEdit, variety: v })}
-                                disabled={varietyOptions.length === 0}
+                                disabled={cropSaving || varietyOptions.length === 0}
                                 options={[
                                   { value: '', label: varietyOptions.length === 0 ? 'Sorte pole' : 'Sort määramata' },
                                   ...varietyOptions.map((v) => ({ value: v, label: v }))
@@ -570,16 +580,17 @@ function cropSummaryKey(cropText: string): string {
                                 <Select
                                   size="sm"
                                   value={cropEdit.undersowing}
+                                  disabled={cropSaving}
                                   aria-label="Allakülv"
                                   onValueChange={(v) => setCropEdit({ ...cropEdit, undersowing: v as Undersowing })}
                                   options={(Object.keys(UNDERSOWING_LABELS) as Undersowing[]).map((u) => ({ value: u, label: UNDERSOWING_LABELS[u] }))}
                                 />
                               )}
                               <div className="flex justify-end gap-0.5">
-                                <Button type="button" variant="ghost" size="icon-sm" onClick={() => setCropEdit(null)} title="Loobu (Esc)">
+                                <Button type="button" variant="ghost" size="icon-sm" disabled={cropSaving} onClick={() => setCropEdit(null)} title="Loobu (Esc)">
                                   <X size={15} />
                                 </Button>
-                                <Button type="button" variant="ghost" size="icon-sm" className="text-primary enabled:hover:text-primary" onClick={saveCropEdit} title="Salvesta">
+                                <Button type="button" variant="ghost" size="icon-sm" className="text-primary enabled:hover:text-primary" disabled={cropSaving} onClick={() => void saveCropEdit()} title="Salvesta">
                                   <Check size={15} />
                                 </Button>
                               </div>

@@ -35,7 +35,7 @@ interface FieldsTableViewProps {
   seasons?: FarmingSeason[];
   /** Aluskaart põllu kuju aknale */
   baseMap?: BaseMapLayerId;
-  onUpdateField: (fieldId: number | string, fieldData: Partial<MasterField>, seasonData?: FieldYearlyRecord) => void;
+  onUpdateField: (fieldId: number | string, fieldData: Partial<MasterField>, seasonData?: FieldYearlyRecord) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
   onDeleteField: (fieldId: number | string) => void;
   onEditField?: (fieldId: number | string) => void;
   onOpenUpload?: () => void; // puudub mitteadminil (import ainult adminile)

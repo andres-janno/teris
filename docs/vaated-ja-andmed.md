@@ -1263,7 +1263,7 @@ Veerud: **Põld** (Põllu infokast kaardil ja selle dialoogid), **Tööd** (Põl
 
 ## Rakenduse käivitusel laetavad andmed
 
-`AuthGate` küsib kõigepealt `GET /api/auth/me`. Seejärel laeb `App.tsx` pärast `GET /api/status` vastust („connected“) paralleelselt järgmised andmed ja hoiab neid App-taseme olekus. Vaated saavad need omaduste (props) kaudu; isikute, masinate, haakeriistade, seadmete, nende seoste, hooaegade, kultuuride ja muude asukohtade salvestamisel ning kõigil kustutamistel uuendatakse olekut alles pärast serveri kinnitust (vea korral näidatakse teadet ja vorm jääb avatuks); põldude salvestamisel uuendatakse olekut kohe ja päring saadetakse taustal. Väljalasketeated (`GET /api/release-notes`) laetakse käivitusel eraldi.
+`AuthGate` küsib kõigepealt `GET /api/auth/me`. Seejärel laeb `App.tsx` pärast `GET /api/status` vastust („connected“) paralleelselt järgmised andmed ja hoiab neid App-taseme olekus. Vaated saavad need omaduste (props) kaudu; isikute, masinate, haakeriistade, seadmete, nende seoste, hooaegade, kultuuride, muude asukohtade ja põldude salvestamisel ning kõigil kustutamistel uuendatakse olekut alles pärast serveri kinnitust (vea korral näidatakse teadet ja vorm jääb avatuks). Väljalasketeated (`GET /api/release-notes`) laetakse käivitusel eraldi.
 
 | Andmed (olek) | API | Tabelid | Kasutavad vaated |
 |---|---|---|---|

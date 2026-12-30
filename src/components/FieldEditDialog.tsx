@@ -44,7 +44,7 @@ interface FieldEditDialogProps {
   onOpenParties?: () => void;
   crops?: Crop[];
   onOpenCrops?: () => void;
-  onUpdateField: (fieldId: number | string, fieldData: Partial<MasterField>, seasonData?: FieldYearlyRecord) => void;
+  onUpdateField: (fieldId: number | string, fieldData: Partial<MasterField>, seasonData?: FieldYearlyRecord) => Promise<boolean>; // false: viga on kuvatud, vorm jääb avatuks
   onClose: () => void;
   soilSamples?: SoilSample[]; // põllu piiridesse jäävad näidatakse (ainult vaatamiseks)
   weatherEnabled?: boolean; // ilmamoodul: hooaja ilmakokkuvõtte plokk
@@ -113,6 +113,7 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
   const [editTargetYield, setEditTargetYield] = useState<number | undefined>(undefined);
   const [editActualYield, setEditActualYield] = useState<number | undefined>(undefined);
   const [editNotes, setEditNotes] = useState('');
+  const [saving, setSaving] = useState(false);
 
   // Edit season & locked status
   const editSeason = seasons.find((s) => s.year === selectedYear);
@@ -202,8 +203,9 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
     setEditNotes(currentRec.notes || '');
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (isEditSeasonLocked) {
       alertDialog(`Hooaeg ${editYear} on suletud ja arhiveeritud. Hooaja andmeid ega katastriüksuseid ei saa muuta.`);
       return;
@@ -215,7 +217,8 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
       ? UNDETERMINED_CROP_COLOR
       : matchedCrop?.color || selectedCropObj?.color || editCropColor || DEFAULT_VEHICLE_COLOR;
 
-    onUpdateField(
+    setSaving(true);
+    const saved = await onUpdateField(
       field.id,
       {
         name: editName.trim() || `Põld ${editNum || field.id}`,
@@ -241,8 +244,8 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
         cadastralParcels: editCadastralParcels
       }
     );
-
-    onClose();
+    setSaving(false);
+    if (saved) onClose();
   };
 
   const handleAddCadastralParcelToEdit = () => {
@@ -349,7 +352,7 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent size="lg">
+    <DialogContent size="lg" dismissible={!saving}>
     <DialogForm onSubmit={handleSaveEdit}>
       <DialogHeader
         icon={isEditSeasonLocked ? <Lock size={20} /> : <Pencil size={20} />}
@@ -805,8 +808,8 @@ export const FieldEditDialog: React.FC<FieldEditDialogProps> = ({
 
       {!isEditSeasonLocked && (
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => onClose()}>Loobu</Button>
-          <Button type="submit" variant="primary">
+          <Button type="button" variant="ghost" disabled={saving} onClick={() => onClose()}>Loobu</Button>
+          <Button type="submit" variant="primary" disabled={saving}>
             Salvesta muudatused
           </Button>
         </DialogFooter>
