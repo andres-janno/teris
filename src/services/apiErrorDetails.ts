@@ -3,9 +3,13 @@
 // Serveri üldteade sisemise vea korral (apiHandler jt); ei ütle, mis tegemata jäi.
 const GENERIC_SERVER_ERROR = 'Serveri viga';
 
+/** Ühenduse katkemise kood vastuse kehas (vt networkError.ts). */
+export const NETWORK_ERROR_CODE = 'NETWORK';
+
 /** Kasutajale näidatav veateade: serveri täpne teade või `fallback` (mis ebaõnnestus); serveri vea korral ka soovitus. */
 export function errorTextOf(status: number, body: unknown, fallback: string): string {
-  const error = (body as { error?: unknown } | null | undefined)?.error;
+  const { error, code } = (body ?? {}) as { error?: unknown; code?: unknown };
+  if (code === NETWORK_ERROR_CODE) return `${fallback}. Internetiühendus katkes või server ei vasta. Kontrolli ühendust ja proovi uuesti.`;
   if (typeof error === 'string' && error && error !== GENERIC_SERVER_ERROR) return error;
   return status >= 500 ? `${fallback}. Viga on serveris, proovi mõne aja pärast uuesti.` : fallback;
 }

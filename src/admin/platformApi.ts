@@ -6,7 +6,7 @@ import type {
   ReleaseNoteItem
 } from '../types/releaseNotes.ts';
 import { errorTextOf } from '../services/apiErrorDetails.ts';
-import { fetchOrNetworkError } from '../services/networkError.ts';
+import { fetchOrOffline } from '../services/networkError.ts';
 export type { PlatformReleaseNoteRow, ReleaseNoteAudience, ReleaseNoteDeliveryRow, ReleaseNoteItem };
 
 export type LicenseModule = 'TELEMETRY' | 'SATELLITE' | 'WEATHER';
@@ -224,8 +224,15 @@ export interface InterestRow {
 
 export interface WeatherPointRow { id: number; lat: number; lon: number; hasData: boolean | null; loadedFrom: string | null; loadedUntil: string | null; lastSuccessAt: string | null; lastError: string | null; failCount: number; fieldSeasonCount: number; keyTenant: string | null }
 
-async function request<T>(method: string, path: string, body?: unknown, fallback = 'Päring ebaõnnestus'): Promise<T> {
-  const res = await fetchOrNetworkError(`/api/platform${path}`, {
+const DEFAULT_FAIL_TEXT: Record<string, string> = {
+  GET: 'Andmete laadimine ebaõnnestus',
+  PUT: 'Salvestamine ebaõnnestus',
+  PATCH: 'Salvestamine ebaõnnestus',
+  DELETE: 'Kustutamine ebaõnnestus'
+};
+
+async function request<T>(method: string, path: string, body?: unknown, fallback = DEFAULT_FAIL_TEXT[method] ?? 'Toiming ebaõnnestus'): Promise<T> {
+  const res = await fetchOrOffline(`/api/platform${path}`, {
     method,
     credentials: 'same-origin',
     // Content-Type on nõutud ka ilma kehata (serveri CSRF-kontroll)
@@ -252,7 +259,7 @@ export const platformApi = {
     return (await request<{ user: { username: string } }>('GET', '/auth/me', undefined, 'Pole sisse logitud')).user;
   },
   async login(username: string, password: string, code: string): Promise<{ username: string }> {
-    return (await request<{ user: { username: string } }>('POST', '/auth/login', { username, password, code }, 'Vale kasutajanimi, parool või kood')).user;
+    return (await request<{ user: { username: string } }>('POST', '/auth/login', { username, password, code }, 'Sisselogimine ebaõnnestus')).user;
   },
   logout: () => request<unknown>('POST', '/auth/logout', {}),
   weatherStatus: () => request<{ points: WeatherPointRow[]; failWarn: number; tenantsWithKey: number }>('GET', '/weather'),

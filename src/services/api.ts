@@ -13,8 +13,8 @@ import type { PdfParseResult, SalesInvoiceDto, SalesInvoiceFilter, SalesInvoiceI
 import type { AttachmentDto, AttachmentOwnerRef, LinkedAttachmentDto, MapPhotoDto } from './attachmentTypes';
 import type { PreparedUpload } from './attachmentFiles';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
-import { errorDetailsOf, errorTextOf } from './apiErrorDetails';
-import { fetchOrNetworkError, NetworkError } from './networkError';
+import { errorDetailsOf, errorTextOf, NETWORK_ERROR_CODE } from './apiErrorDetails';
+import { fetchOrOffline } from './networkError';
 import type { PriaAccess, PriaOverview, PriaFetchSummary, PriaSendResult, PriaFieldLinks, PriaEntryState, PriaEntryStatus, PriaClassifierOption, PriaRegistryKind, PriaRegistryItem, PriaRegistryMatch } from '../types/pria';
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
 import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntryInput, FinanceEntry, FieldResult, FinanceStatus, TelemetrySuggestion, FieldWorkPlanInput, FieldSeasonWorks } from '../types/fieldWork';
@@ -41,7 +41,7 @@ export function setLicenseErrorHandler(fn: ((message: string) => void) | null): 
 }
 
 async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
-  const res = await fetchOrNetworkError(input, { credentials: 'same-origin', ...init });
+  const res = await fetchOrOffline(input, { credentials: 'same-origin', ...init });
   if (res.status === 401 && !input.startsWith('/api/auth/')) unauthorizedHandler?.();
   if (res.status === 403 && licenseErrorHandler) {
     const data = await res.clone().json().catch(() => null);
@@ -247,13 +247,13 @@ export const api = {
 
   async getStatus(): Promise<{ status: string; database: string; counts: Record<string, number> }> {
     const res = await apiFetch('/api/status');
-    if (!res.ok) throw new Error('API status check failed');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Serveri oleku kontroll ebaõnnestus'));
     return res.json();
   },
 
   async getMasterFields(): Promise<MasterField[]> {
     const res = await apiFetch('/api/master-fields');
-    if (!res.ok) throw new Error('Failed to fetch master fields');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Põldude laadimine ebaõnnestus'));
     return res.json();
   },
 
@@ -305,7 +305,7 @@ export const api = {
 
   async getSeasons(): Promise<FarmingSeason[]> {
     const res = await apiFetch('/api/seasons');
-    if (!res.ok) throw new Error('Failed to fetch seasons');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Hooaegade laadimine ebaõnnestus'));
     return res.json();
   },
 
@@ -322,7 +322,7 @@ export const api = {
   // telemetry: false → kiire register ilma seadmete reaalajas asukohtadeta (tsdb päringuid ei tehta)
   async getFleet(opts?: { telemetry?: boolean }): Promise<{ vehicles: Vehicle[]; implements: Implement[]; devices: TelemetryDevice[] }> {
     const res = await apiFetch(opts?.telemetry === false ? '/api/fleet?telemetry=0' : '/api/fleet');
-    if (!res.ok) throw new Error('Failed to fetch fleet');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Tehnika laadimine ebaõnnestus'));
     const data = await res.json();
     // Ilma telemeetria moodulita saadab server asukoha ja viimase aktiivsuse null-ina; klient kasutab undefined
     return {
@@ -471,7 +471,7 @@ export const api = {
       if (target.to) q.set('to', target.to);
     }
     const res = await apiFetch(`/api/telemetry/history?${q.toString()}`);
-    if (!res.ok) throw new Error('Failed to fetch telemetry history');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Sõiduajaloo laadimine ebaõnnestus'));
     return res.json();
   },
 
@@ -527,7 +527,7 @@ export const api = {
     if (params?.implementId) query.set('implementId', params.implementId);
     const qs = query.toString() ? `?${query.toString()}` : '';
     const res = await apiFetch(`/api/fleet/implement-assignments${qs}`);
-    if (!res.ok) throw new Error('Failed to fetch implement assignments');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Haakimiste registri laadimine ebaõnnestus'));
     return res.json();
   },
 
@@ -711,7 +711,7 @@ export const api = {
 
   async getPois(): Promise<PointOfInterest[]> {
     const res = await apiFetch('/api/poi');
-    if (!res.ok) throw new Error('Failed to fetch POIs');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Asukohtade laadimine ebaõnnestus'));
     return res.json();
   },
 
@@ -735,7 +735,7 @@ export const api = {
 
   async getParties(): Promise<RelatedParty[]> {
     const res = await apiFetch('/api/parties');
-    if (!res.ok) throw new Error('Failed to fetch parties');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Isikute laadimine ebaõnnestus'));
     return res.json();
   },
 
@@ -759,7 +759,7 @@ export const api = {
 
   async getCrops(): Promise<Crop[]> {
     const res = await apiFetch('/api/crops');
-    if (!res.ok) throw new Error('Failed to fetch crops');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Kultuuride laadimine ebaõnnestus'));
     return res.json();
   },
 
@@ -794,7 +794,7 @@ export const api = {
 
   async getSoilSamples(): Promise<SoilSample[]> {
     const res = await apiFetch('/api/soil-samples');
-    if (!res.ok) throw new Error('Failed to fetch soil samples');
+    if (!res.ok) throw new Error(await errorMessage(res, 'Mullaproovide laadimine ebaõnnestus'));
     return res.json();
   },
 
@@ -889,7 +889,7 @@ export const api = {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/attachments');
       xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-      xhr.onerror = () => reject(new NetworkError());
+      xhr.onerror = () => reject(new ApiError(errorTextOf(0, { code: NETWORK_ERROR_CODE }, 'Üleslaadimine ebaõnnestus'), 0, NETWORK_ERROR_CODE));
       xhr.onabort = () => reject(new Error('Üleslaadimine katkestati'));
       xhr.onload = () => {
         let data: { error?: unknown; code?: unknown } | null = null;

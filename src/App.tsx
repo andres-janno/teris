@@ -40,7 +40,8 @@ import type { SummaryLink } from './types/morning';
 import { TelemetrySimulator, buildCompletedPass } from './services/telemetrySimulator';
 import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
-import { networkErrorText } from './services/networkError';
+import { errorTextOf } from './services/apiErrorDetails';
+import { fetchOrOffline } from './services/networkError';
 import { withSavedRecord } from './services/newRecordId';
 import { api, ApiError, setLicenseErrorHandler, isLicenseError } from './services/api';
 import type { MapPhotoDto } from './services/attachmentTypes';
@@ -526,15 +527,14 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   }, [loadReleaseNotes, releaseNotesData.hasUnread, user.supportView]);
 
   const handleToggleReleaseNotesEmail = useCallback(async (next: boolean) => {
-    const res = await fetch('/api/release-notes/preferences', {
+    const res = await fetchOrOffline('/api/release-notes/preferences', {
       method: 'PATCH',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ receiveReleaseNotes: next })
     });
     if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(err.error || 'Eelistuse salvestamine ebaõnnestus');
+      throw new Error(errorTextOf(res.status, await res.json().catch(() => ({})), 'Eelistuse salvestamine ebaõnnestus'));
     }
     setReleaseNotesData((prev) => ({ ...prev, receiveReleaseNotes: next }));
   }, []);
@@ -563,7 +563,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       await request();
       return true;
     } catch (err) {
-      if (!isLicenseError(err)) void alertDialog(networkErrorText(err, fallback) ?? (err instanceof ApiError ? err.message : fallback));
+      if (!isLicenseError(err)) void alertDialog(err instanceof ApiError ? err.message : fallback);
       return false;
     }
   };
@@ -588,7 +588,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       await request();
       onDeleted();
     } catch (err) {
-      alertDialog(networkErrorText(err, 'Kustutamine ebaõnnestus') ?? (err instanceof Error ? err.message : 'Kustutamine ebaõnnestus'));
+      alertDialog(err instanceof Error ? err.message : 'Kustutamine ebaõnnestus');
     }
   };
 

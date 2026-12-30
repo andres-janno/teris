@@ -1,21 +1,13 @@
-// src/services/networkError.ts — ühenduse katkemine eestikeelse veana (brauseri enda tekst on inglise keeles, nt „Failed to fetch“).
-export class NetworkError extends Error {
-  constructor() {
-    super('Internetiühendus katkes või server ei vasta. Kontrolli ühendust ja proovi uuesti.');
-    this.name = 'NetworkError';
-  }
-}
+// src/services/networkError.ts — ühenduse katkemine tavalise ebaõnnestunud vastusena.
+// Nii läheb see sama teed nagu serveri viga: errorTextOf lisab põhjuse päringu enda teatele („Kande kustutamine ebaõnnestus. …“).
+import { NETWORK_ERROR_CODE } from './apiErrorDetails.ts';
 
-/** fetch, mis annab ühenduse vea korral NetworkError'i. Katkestatud päring (AbortError) jääb muutmata. */
-export async function fetchOrNetworkError(input: string, init?: RequestInit): Promise<Response> {
+/** fetch, mis ühenduse vea korral annab 503 vastuse koodiga NETWORK. Katkestatud päring (AbortError) visatakse edasi. */
+export async function fetchOrOffline(input: string, init?: RequestInit): Promise<Response> {
   try {
     return await fetch(input, init);
   } catch (err) {
     if ((err as { name?: unknown } | null)?.name === 'AbortError') throw err;
-    throw new NetworkError();
+    return new Response(JSON.stringify({ code: NETWORK_ERROR_CODE }), { status: 503, headers: { 'Content-Type': 'application/json' } });
   }
 }
-
-/** Ühenduse vea teade koos sellega, mis tegemata jäi; muu vea korral null. */
-export const networkErrorText = (err: unknown, what: string): string | null =>
-  err instanceof NetworkError ? `${what}. ${err.message}` : null;
