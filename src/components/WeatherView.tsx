@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CloudSun, CalendarRange, Droplets, Thermometer } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import type { WeatherMap, WeatherPeriod, WeatherPointInfo, WeatherYears, WeatherMonth, WeatherCumulative, WeatherPointRef } from '../types/weather';
 import { deviation, type Deviation, fmt0, fmt1, pointColor, WEATHER_SOURCE, WEATHER_PERIOD_OPTIONS } from '../services/weatherFormat';
 import { formatDate } from '../services/dateFormat';
@@ -39,7 +40,7 @@ export const WeatherView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => { api.getWeatherPoints().then((r) => { setPoints(r.points); setLoading(r.loading); }).catch((e) => setError(e.message)); }, []);
-  useEffect(() => { api.getWeatherMap().then(setMapFields).catch(() => setMapFields(null)); }, []);
+  useEffect(() => startLoad('ilmakaart', () => api.getWeatherMap(), setMapFields, () => setMapFields(null)), []);
   // Iga päring: viga puhastatakse alguses ja hilinenud vastus (vana valik) ignoreeritakse
   useEffect(() => {
     setError(null);

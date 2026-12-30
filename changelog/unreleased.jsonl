@@ -1,0 +1,1 @@
+{"commit":"c583bd1","date":"2026-12-30","type":"IMPROVEMENT","area":"Kasutajaliides","text":"Kui osa andmeid jääb ühenduse või serveri vea tõttu laadimata, ütleb ekraani allservas teade, mis puudu jäi, ja nupuga „Proovi uuesti“ saab need kohe uuesti laadida."}

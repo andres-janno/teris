@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Info, Radio, Clock } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad, trackLoad } from '../services/backgroundLoad';
 import { alertDialog, confirmDialog } from './ConfirmDialog';
 import { useAttachments } from './attachments/useAttachments';
 import { AttachmentsPanel } from './attachments/AttachmentsPanel';
@@ -123,12 +124,10 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   const changeHighPhosphorus = (yes: boolean) => {
     setPriaHighPhosphorus(yes);
     if (!yes || (priaPhosphorusContent != null && priaSoilSampleYear != null)) return;
-    api.getSoilPhosphorus(work.fieldSeasonId)
-      .then((d) => {
-        if (d.phosphorus != null) setPriaPhosphorusContent((v) => v ?? d.phosphorus);
-        if (d.year != null) setPriaSoilSampleYear((v) => v ?? d.year);
-      })
-      .catch(() => undefined);
+    void trackLoad('soil-phosphorus', 'mullaproovi fosfor', () => api.getSoilPhosphorus(work.fieldSeasonId), (d) => {
+      if (d.phosphorus != null) setPriaPhosphorusContent((v) => v ?? d.phosphorus);
+      if (d.year != null) setPriaSoilSampleYear((v) => v ?? d.year);
+    });
   };
   const isSoilSampling = activity === PRIA_ACTIVITY.SOIL_SAMPLING;
   const growthStages = usePriaClassifier(activity === PRIA_ACTIVITY.PLANT_PROTECTION ? 'KASVUFAAS' : '');
@@ -212,12 +211,9 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   // Uue koristuskande saagi tüübid hooaja vaikeväärtustest (tühja välja täidab, kasutaja muudab vabalt)
   useEffect(() => {
     if (!isHarvest || entry) return;
-    let cancelled = false;
-    api.getHarvestDefaults(work.fieldSeasonId).then((d) => {
-      if (cancelled) return;
+    return startLoad('saagi vaikeväärtused', () => api.getHarvestDefaults(work.fieldSeasonId), (d) => {
       setHarvest((h) => ({ ...h, priaSpec: h.priaSpec || d.priaSpec || '', priaKind: h.priaKind || d.priaKind || '' }));
-    }).catch(() => {});
-    return () => { cancelled = true; };
+    });
   }, [isHarvest, entry, work.fieldSeasonId]);
   const [observations, setObservations] = useState<WorkEntryObservation[]>(entry?.observations ?? []);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -256,7 +252,7 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
   const [tripId, setTripId] = useState<string | null>(entry?.tripId ?? null);
 
   useEffect(() => {
-    api.getWarehouses().then((ws) => {
+    return startLoad('laod', () => api.getWarehouses(), (ws) => {
       const usable = ws.filter((w) => !w.fieldId); // põllu laod on ainult punkrite jaoks
       const def = ws.find((w) => w.isDefault)?.id || '';
       setWarehouses(usable);
@@ -267,30 +263,18 @@ export const FieldWorkEntryDialog: React.FC<FieldWorkEntryDialogProps> = ({
         const artWh = articles.find((m) => m.id === r.articleId)?.defaultWarehouseId;
         return { ...r, warehouseId: artWh && usable.some((w) => w.id === artWh && w.isActive) ? artWh : def };
       }));
-    }).catch(() => setWarehouses([]));
+    });
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
     if (!telemetryEnabled || !work.fieldSeasonId || !date) {
       setTelemetrySuggestions([]);
       return;
     }
     setLoadingSuggestions(true);
-    api.getTelemetrySuggestions(work.fieldSeasonId, date, entry?.id)
-      .then((res) => {
-        if (isMounted) setTelemetrySuggestions(res);
-      })
-      .catch((err) => {
-        console.error('Telemeetria soovituste laadimine ebaõnnestus:', err);
-        if (isMounted) setTelemetrySuggestions([]);
-      })
-      .finally(() => {
-        if (isMounted) setLoadingSuggestions(false);
-      });
-    return () => {
-      isMounted = false;
-    };
+    return startLoad('sõitude soovitused', () => api.getTelemetrySuggestions(work.fieldSeasonId, date, entry?.id),
+      (res) => { setTelemetrySuggestions(res); setLoadingSuggestions(false); },
+      () => { setTelemetrySuggestions([]); setLoadingSuggestions(false); });
   }, [telemetryEnabled, work.fieldSeasonId, date, entry?.id]);
 
   const applySuggestion = (s: TelemetrySuggestion) => {

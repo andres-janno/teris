@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Package, Plus, Download, Pencil, Trash2, Calendar, Lock, GitMerge, Tags, Link2, Warehouse as WarehouseIcon } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { ArticleFormDialog } from './ArticleFormDialog';
 import { ArticleMergeDialog } from './ArticleMergeDialog';
@@ -102,7 +103,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
   // Täpsustus: terade kultuur ja/või PRIA täpsustav liik
   const [cropNames, setCropNames] = useState<Map<string, string>>(new Map());
   useEffect(() => {
-    api.getCrops().then((cs) => setCropNames(new Map(cs.map((c) => [c.id, c.name])))).catch(() => setCropNames(new Map()));
+    return startLoad('kultuurid', () => api.getCrops(), (cs) => setCropNames(new Map(cs.map((c) => [c.id, c.name]))));
   }, []);
   const refinement = (m: Article) => [m.cropId ? cropNames.get(m.cropId) : null, m.priaKind].filter(Boolean).join(" · ");
 

@@ -16,6 +16,7 @@ import { FieldShapeModal } from './FieldShapeModal';
 import { FieldIdentityCell } from './FieldIdentityCell';
 import { fieldDeleteBlock, type FieldDeleteCheck } from '../services/deleteGuards';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { fmt0 } from '../services/weatherFormat';
 import { RESTRICTION_CSV_HEADERS, restrictionCsvColumns } from '../services/restrictionsFormat';
@@ -145,11 +146,9 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
   const [weatherBySeason, setWeatherBySeason] = useState<Map<number, { gdd: number; precipMm: number }>>(new Map());
   useEffect(() => {
     if (!weatherEnabled) return;
-    let cancelled = false;
-    api.getWeatherSeasons(selectedYear)
-      .then((rows) => { if (!cancelled) setWeatherBySeason(new Map(rows.map((r) => [r.fieldSeasonId, r]))); })
-      .catch(() => { if (!cancelled) setWeatherBySeason(new Map()); });
-    return () => { cancelled = true; };
+    return startLoad('põldude ilmaandmed', () => api.getWeatherSeasons(selectedYear),
+      (rows) => setWeatherBySeason(new Map(rows.map((r) => [r.fieldSeasonId, r]))),
+      () => setWeatherBySeason(new Map()));
   }, [weatherEnabled, selectedYear]);
   const [searchQuery, setSearchQuery] = useState('');
   const [shapeView, setShapeView] = useState<{ field: MasterField; record: FieldYearlyRecord } | null>(null);

@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PackagePlus, PackageMinus, ArrowRightLeft, ClipboardCheck, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { formatDate } from '../services/dateFormat';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { warehouseFilterOptions } from './WarehouseOptions';
@@ -42,7 +43,7 @@ export const StockDocumentsPanel: React.FC<Props> = ({ warehouses, articles, onC
 
   useEffect(() => { void reload(); }, [reload]);
   useEffect(() => {
-    api.getParties().then((ps) => setSuppliers(ps.filter((p) => p.roles.includes('SUPPLIER')))).catch(() => setSuppliers([]));
+    return startLoad('tarnijad', () => api.getParties(), (ps) => setSuppliers(ps.filter((p) => p.roles.includes('SUPPLIER'))));
   }, []);
 
   const remove = async (d: StockDocument) => {

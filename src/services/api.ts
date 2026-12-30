@@ -58,11 +58,6 @@ async function apiErrorOf(res: Response, fallback: string): Promise<ApiError> {
   return err;
 }
 
-async function errorMessage(res: Response, fallback: string): Promise<string> {
-  const data = await res.json().catch(() => ({}));
-  return errorTextOf(res.status, data, fallback);
-}
-
 // Viga koos HTTP staatuse ja serveri veakoodiga (nt LICENSE_READ_ONLY).
 export class ApiError extends Error {
   status: number;
@@ -83,7 +78,7 @@ export function isLicenseError(err: unknown): boolean {
 export const api = {
   async getMe(): Promise<AuthUser> {
     const res = await apiFetch('/api/auth/me');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Pole sisse logitud'));
+    if (!res.ok) throw await apiErrorOf(res, 'Pole sisse logitud');
     return (await res.json()).user;
   },
 
@@ -93,7 +88,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Sisselogimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Sisselogimine ebaõnnestus');
     return (await res.json()).user;
   },
 
@@ -103,13 +98,13 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token })
     });
-    if (!res.ok) throw new ApiError(await errorMessage(res, 'Tugivaate avamine ebaõnnestus'), res.status);
+    if (!res.ok) throw await apiErrorOf(res, 'Tugivaate avamine ebaõnnestus');
     return (await res.json()).user;
   },
 
   async logout(): Promise<void> {
     const res = await apiFetch('/api/auth/logout', { method: 'POST' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Väljalogimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Väljalogimine ebaõnnestus');
   },
 
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
@@ -118,12 +113,12 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currentPassword, newPassword })
     });
-    if (!res.ok) throw Object.assign(new Error(await errorMessage(res, 'Parooli muutmine ebaõnnestus')), { status: res.status });
+    if (!res.ok) throw await apiErrorOf(res, 'Parooli muutmine ebaõnnestus');
   },
 
   async listApiKeys(): Promise<ApiKeyRow[]> {
     const res = await apiFetch('/api/api-keys');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Võtmete laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Võtmete laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -133,18 +128,18 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Võtme loomine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Võtme loomine ebaõnnestus');
     return res.json();
   },
 
   async revokeApiKey(id: string): Promise<void> {
     const res = await apiFetch(`/api/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Võtme tühistamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Võtme tühistamine ebaõnnestus');
   },
 
   async listUsers(): Promise<AdminUser[]> {
     const res = await apiFetch('/api/admin/users');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Kasutajate laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Kasutajate laadimine ebaõnnestus');
     return (await res.json()).users;
   },
 
@@ -154,7 +149,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Kasutaja lisamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Kasutaja lisamine ebaõnnestus');
     return res.json();
   },
 
@@ -164,7 +159,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Kasutaja muutmine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Kasutaja muutmine ebaõnnestus');
     return (await res.json()).user;
   },
 
@@ -174,12 +169,12 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Parooli lähtestamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Parooli lähtestamine ebaõnnestus');
   },
 
   async sendUserLink(id: string): Promise<{ emailSent: boolean }> {
     const res = await apiFetch(`/api/admin/users/${encodeURIComponent(id)}/send-link`, { method: 'POST' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Lingi saatmine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Lingi saatmine ebaõnnestus');
     return res.json();
   },
 
@@ -189,7 +184,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ login })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Päring ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Päring ebaõnnestus');
   },
 
   async checkPasswordToken(token: string): Promise<{ purpose: 'INVITE' | 'RESET'; username: string }> {
@@ -198,7 +193,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Lingi kontrollimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Lingi kontrollimine ebaõnnestus');
     return res.json();
   },
 
@@ -208,13 +203,13 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, password })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Parooli määramine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Parooli määramine ebaõnnestus');
     return res.json();
   },
 
   async listSupportGrants(): Promise<SupportGrant[]> {
     const res = await apiFetch('/api/support-grants');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Kasutajatoe lubade laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Kasutajatoe lubade laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -224,36 +219,36 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ duration })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ligipääsu andmine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ligipääsu andmine ebaõnnestus');
     return res.json();
   },
 
   async revokeSupportGrant(id: string): Promise<SupportGrant> {
     const res = await apiFetch(`/api/support-grants/${encodeURIComponent(id)}/revoke`, { method: 'POST' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ligipääsu tühistamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ligipääsu tühistamine ebaõnnestus');
     return res.json();
   },
 
   async listSupportAccessLog(): Promise<SupportAccessEntry[]> {
     const res = await apiFetch('/api/support-access-log');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Sisenemiste logi laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Sisenemiste logi laadimine ebaõnnestus');
     return res.json();
   },
 
   async deleteUser(id: string): Promise<void> {
     const res = await apiFetch(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Kasutaja kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Kasutaja kustutamine ebaõnnestus');
   },
 
   async getStatus(): Promise<{ status: string; database: string; counts: Record<string, number> }> {
     const res = await apiFetch('/api/status');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Serveri oleku kontroll ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Serveri oleku kontroll ebaõnnestus');
     return res.json();
   },
 
   async getMasterFields(): Promise<MasterField[]> {
     const res = await apiFetch('/api/master-fields');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Põldude laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Põldude laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -291,7 +286,7 @@ export const api = {
 
   async getFieldDeleteCheck(id: number | string): Promise<FieldDeleteCheck> {
     const res = await apiFetch(`/api/master-fields/${id}/delete-check`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Põllu kontroll ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Põllu kontroll ebaõnnestus');
     return res.json();
   },
 
@@ -299,13 +294,13 @@ export const api = {
     const res = await apiFetch(`/api/master-fields/${id}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Põllu kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Põllu kustutamine ebaõnnestus');
     return res.json();
   },
 
   async getSeasons(): Promise<FarmingSeason[]> {
     const res = await apiFetch('/api/seasons');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Hooaegade laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Hooaegade laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -322,7 +317,7 @@ export const api = {
   // telemetry: false → kiire register ilma seadmete reaalajas asukohtadeta (tsdb päringuid ei tehta)
   async getFleet(opts?: { telemetry?: boolean }): Promise<{ vehicles: Vehicle[]; implements: Implement[]; devices: TelemetryDevice[] }> {
     const res = await apiFetch(opts?.telemetry === false ? '/api/fleet?telemetry=0' : '/api/fleet');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Tehnika laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Tehnika laadimine ebaõnnestus');
     const data = await res.json();
     // Ilma telemeetria moodulita saadab server asukoha ja viimase aktiivsuse null-ina; klient kasutab undefined
     return {
@@ -337,13 +332,13 @@ export const api = {
 
   async getWeatherRadar(): Promise<{ bounds: [[number, number], [number, number]]; frames: { time: string; imageUrl: string }[] }> {
     const res = await apiFetch('/api/weather/radar');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Radari andmed pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Radari andmed pole saadaval');
     return res.json();
   },
 
   async getWeatherCredential(): Promise<WeatherCredentialStatus> {
     const res = await apiFetch('/api/weather/credential');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ilmaandmete ühenduse olek pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ilmaandmete ühenduse olek pole saadaval');
     return res.json();
   },
 
@@ -353,80 +348,80 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Võtme salvestamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Võtme salvestamine ebaõnnestus');
     return res.json();
   },
 
   async deleteWeatherCredential(): Promise<WeatherCredentialStatus> {
     const res = await apiFetch('/api/weather/credential', { method: 'DELETE' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Võtme eemaldamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Võtme eemaldamine ebaõnnestus');
     return res.json();
   },
 
   async getWeatherPoints(): Promise<{ points: WeatherPointInfo[]; loading: boolean }> {
     const res = await apiFetch('/api/weather/points');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ilmapunktid pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ilmapunktid pole saadaval');
     return res.json();
   },
 
   async getWeatherMap(): Promise<WeatherMap> {
     const res = await apiFetch('/api/weather/map');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ilmaandmed pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ilmaandmed pole saadaval');
     return await res.json();
   },
 
   async getWeatherYears(point: WeatherPointRef, base: number, period: WeatherPeriod = 'growing'): Promise<WeatherYears> {
     const res = await apiFetch(`/api/weather/years?${new URLSearchParams({ point: String(point), base: String(base), period })}`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ilmaandmed pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ilmaandmed pole saadaval');
     return res.json();
   },
 
   async getWeatherMonths(years: number[], point: WeatherPointRef, base: number, period: WeatherPeriod = 'growing'): Promise<WeatherMonth[]> {
     const res = await apiFetch(`/api/weather/months?${new URLSearchParams({ years: years.join(','), point: String(point), base: String(base), period })}`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ilmaandmed pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ilmaandmed pole saadaval');
     return (await res.json()).months;
   },
 
   async getWeatherCumulative(years: number[], point: WeatherPointRef, base: number, period: WeatherPeriod = 'growing'): Promise<WeatherCumulative> {
     const res = await apiFetch(`/api/weather/cumulative?${new URLSearchParams({ years: years.join(','), point: String(point), base: String(base), period })}`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ilmaandmed pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ilmaandmed pole saadaval');
     return await res.json();
   },
 
   async getWeatherSeason(fieldSeasonId: number): Promise<WeatherSeasonReport> {
     const res = await apiFetch(`/api/weather/season/${fieldSeasonId}`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ilmakokkuvõte pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ilmakokkuvõte pole saadaval');
     return res.json();
   },
 
   async getSeasonRestrictions(fieldSeasonId: number): Promise<SeasonRestrictionsDetail> {
     const res = await apiFetch(`/api/field-seasons/${fieldSeasonId}/restrictions`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Piirangud pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Piirangud pole saadaval');
     return res.json();
   },
 
   async recomputeSeasonRestrictions(fieldSeasonId: number): Promise<SeasonRestrictionsDetail> {
     const res = await apiFetch(`/api/field-seasons/${fieldSeasonId}/restrictions/recompute`, { method: 'POST' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ümberarvutus ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ümberarvutus ebaõnnestus');
     return res.json();
   },
 
   async getWeatherSeasonHistory(fieldSeasonId: number): Promise<WeatherSeasonHistoryRow[]> {
     const res = await apiFetch(`/api/weather/season/${fieldSeasonId}/history`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ilmaajalugu pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ilmaajalugu pole saadaval');
     return (await res.json()).rows;
   },
 
   async getWeatherSeasons(year: number): Promise<{ fieldSeasonId: number; gdd: number; precipMm: number }[]> {
     const res = await apiFetch(`/api/weather/seasons?year=${year}`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Ilmakokkuvõte pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Ilmakokkuvõte pole saadaval');
     return (await res.json()).rows;
   },
 
   /** Satiladu Sentinel-2 päevapiltide kuupäevad (AAAA-KK-PP, uusim ees) */
   async getSatelliteDates(from: string, to: string): Promise<string[]> {
     const res = await apiFetch(`/api/satellite/dates?${new URLSearchParams({ from, to })}`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Satelliidipiltide loend pole saadaval'));
+    if (!res.ok) throw await apiErrorOf(res, 'Satelliidipiltide loend pole saadaval');
     return (await res.json()).dates;
   },
 
@@ -444,7 +439,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ from, to, polygons })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Pilvisuse kontroll ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Pilvisuse kontroll ebaõnnestus');
     return res.json();
   },
 
@@ -471,7 +466,7 @@ export const api = {
       if (target.to) q.set('to', target.to);
     }
     const res = await apiFetch(`/api/telemetry/history?${q.toString()}`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Sõiduajaloo laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Sõiduajaloo laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -489,7 +484,7 @@ export const api = {
     const res = await apiFetch(`/api/fleet/vehicles/${id}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Masina kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Masina kustutamine ebaõnnestus');
     return res.json();
   },
 
@@ -507,7 +502,7 @@ export const api = {
     const res = await apiFetch(`/api/fleet/implements/${id}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Haakeriista kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Haakeriista kustutamine ebaõnnestus');
     return res.json();
   },
 
@@ -527,7 +522,7 @@ export const api = {
     if (params?.implementId) query.set('implementId', params.implementId);
     const qs = query.toString() ? `?${query.toString()}` : '';
     const res = await apiFetch(`/api/fleet/implement-assignments${qs}`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Haakimiste registri laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Haakimiste registri laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -576,13 +571,13 @@ export const api = {
     const res = await apiFetch(`/api/fleet/implement-assignments/${id}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Haakimise kirje kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Haakimise kirje kustutamine ebaõnnestus');
     return res.json();
   },
 
   async getDeviceAssignments(): Promise<DeviceAssignment[]> {
     const res = await apiFetch('/api/fleet/device-assignments');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Seadmete seoste registri laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Seadmete seoste registri laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -596,19 +591,19 @@ export const api = {
     if (f.deleted) q.set('deleted', '1');
     if (f.gaps) q.set('gaps', f.gaps);
     const res = await apiFetch(`/api/fleet/trips?${q}`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Sõitude laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Sõitude laadimine ebaõnnestus');
     return res.json();
   },
 
   async getTripImportStatus(): Promise<TripImportStatus> {
     const res = await apiFetch('/api/fleet/trips/import-status');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Impordi oleku laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Impordi oleku laadimine ebaõnnestus');
     return res.json();
   },
 
   async getTripTrack(id: string): Promise<TripTrack> {
     const res = await apiFetch(`/api/fleet/trips/${id}/track`);
-    if (!res.ok) throw new Error(await errorMessage(res, 'Sõidu raja laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Sõidu raja laadimine ebaõnnestus');
     const body = await res.json();
     return { points: body.points, swaths: body.swaths ?? [] };
   },
@@ -622,7 +617,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch)
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Sõidu salvestamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Sõidu salvestamine ebaõnnestus');
     return res.json();
   },
 
@@ -632,13 +627,13 @@ export const api = {
 
   async deleteTrip(id: string): Promise<Trip> {
     const res = await apiFetch(`/api/fleet/trips/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Sõidu kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Sõidu kustutamine ebaõnnestus');
     return res.json();
   },
 
   async restoreTrip(id: string): Promise<Trip> {
     const res = await apiFetch(`/api/fleet/trips/${id}/restore`, { method: 'POST' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Sõidu taastamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Sõidu taastamine ebaõnnestus');
     return res.json();
   },
 
@@ -648,7 +643,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ reviewed, note })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Hoiatuse kontrolli salvestamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Hoiatuse kontrolli salvestamine ebaõnnestus');
     return res.json();
   },
 
@@ -658,7 +653,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Seose kirje salvestamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Seose kirje salvestamine ebaõnnestus');
     return res.json();
   },
 
@@ -668,13 +663,13 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Seose kirje salvestamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Seose kirje salvestamine ebaõnnestus');
     return res.json();
   },
 
   async deleteDeviceAssignment(id: string): Promise<any> {
     const res = await apiFetch(`/api/fleet/device-assignments/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Seose kirje kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Seose kirje kustutamine ebaõnnestus');
     return res.json();
   },
 
@@ -695,7 +690,7 @@ export const api = {
     const res = await apiFetch(`/api/fleet/devices/${id}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Seadme kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Seadme kustutamine ebaõnnestus');
     return res.json();
   },
 
@@ -711,7 +706,7 @@ export const api = {
 
   async getPois(): Promise<PointOfInterest[]> {
     const res = await apiFetch('/api/poi');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Asukohtade laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Asukohtade laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -729,13 +724,13 @@ export const api = {
     const res = await apiFetch(`/api/poi/${id}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Asukoha kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Asukoha kustutamine ebaõnnestus');
     return res.json();
   },
 
   async getParties(): Promise<RelatedParty[]> {
     const res = await apiFetch('/api/parties');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Isikute laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Isikute laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -753,13 +748,13 @@ export const api = {
     const res = await apiFetch(`/api/parties/${id}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Isiku kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Isiku kustutamine ebaõnnestus');
     return res.json();
   },
 
   async getCrops(): Promise<Crop[]> {
     const res = await apiFetch('/api/crops');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Kultuuride laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Kultuuride laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -788,13 +783,13 @@ export const api = {
     const res = await apiFetch(`/api/crops/${id}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Kultuuri kustutamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Kultuuri kustutamine ebaõnnestus');
     return res.json();
   },
 
   async getSoilSamples(): Promise<SoilSample[]> {
     const res = await apiFetch('/api/soil-samples');
-    if (!res.ok) throw new Error(await errorMessage(res, 'Mullaproovide laadimine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Mullaproovide laadimine ebaõnnestus');
     return res.json();
   },
 
@@ -804,7 +799,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(samples)
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Mullaproovide import ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Mullaproovide import ebaõnnestus');
     return res.json();
   },
 
@@ -814,7 +809,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch)
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Mullaproovi salvestamine ebaõnnestus'));
+    if (!res.ok) throw await apiErrorOf(res, 'Mullaproovi salvestamine ebaõnnestus');
     return res.json();
   },
 

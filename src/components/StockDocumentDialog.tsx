@@ -4,6 +4,7 @@ import { Plus, Trash2, ArrowRightLeft } from 'lucide-react';
 import { formatQty } from '../services/units';
 import { isGoods } from '../services/articleRules';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { alertDialog } from './ConfirmDialog';
 import { todayTallinn } from '../services/dateFormat';
 import type { Article } from '../types/fieldWork';
@@ -56,9 +57,9 @@ export const StockDocumentDialog: React.FC<Props> = ({ kind, initial, warehouses
 
   useEffect(() => {
     if (!warehouseId) return;
-    api.getStockLevels(warehouseId)
-      .then((ls: StockLevel[]) => setLevels(new Map(ls.map((l) => [l.articleId, l.qty]))))
-      .catch(() => setLevels(new Map()));
+    return startLoad('laoseis', () => api.getStockLevels(warehouseId),
+      (ls: StockLevel[]) => setLevels(new Map(ls.map((l) => [l.articleId, l.qty]))),
+      () => setLevels(new Map()));
   }, [warehouseId]);
 
   // Viimase rea viimaselt väljalt viib Tab "Lisa rida" nupule (Safari jätab nupud Tab-iga muidu vahele)

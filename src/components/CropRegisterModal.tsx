@@ -3,6 +3,7 @@ import { DEFAULT_CROP_COLOR } from '../lib/dataColors';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { newRecordId } from '../services/newRecordId';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import type { PppCropLabelsDto } from '../types/ppp';
 import { PppCropLabelsSelect } from './ppp/PppCropLabelsSelect';
 import {
@@ -105,13 +106,14 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
   useEffect(() => {
     if (!isEditingCrop) { setPppRef({ auto: [], all: [] }); return; }
     if (!editCropName.trim()) return;
-    let cancelled = false;
+    let stop = () => {};
     const t = setTimeout(() => {
-      api.pppCropLabels({ name: editCropName, priaName: editCropPria.name || null, group: editCropGroup, winter: editCropIsWinter })
-        .then((r) => { if (!cancelled) setPppRef((prev) => ({ auto: r.auto, all: prev.all.length ? prev.all : r.all })); })
-        .catch(() => { if (!cancelled) setPppRef({ auto: [], all: [] }); });
+      stop = startLoad('taimekaitse kultuurinimed',
+        () => api.pppCropLabels({ name: editCropName, priaName: editCropPria.name || null, group: editCropGroup, winter: editCropIsWinter }),
+        (r) => setPppRef((prev) => ({ auto: r.auto, all: prev.all.length ? prev.all : r.all })),
+        () => setPppRef({ auto: [], all: [] }));
     }, 400);
-    return () => { cancelled = true; clearTimeout(t); };
+    return () => { clearTimeout(t); stop(); };
   }, [isEditingCrop, editCropName, editCropPria.name, editCropGroup, editCropIsWinter]);
   // Uuele kultuurile värv automaatselt (talivili külm, suvivili soe toon); kasutaja võib üle kirjutada.
   const [editCropAutoColor, setEditCropAutoColor] = useState(false);

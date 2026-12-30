@@ -86,6 +86,7 @@
 @source '../components/OperatorSelector.tsx';
 @source '../components/TerisLogo.tsx';
 @source '../components/LicenseBanner.tsx';
+@source '../components/LoadErrorNotice.tsx';
 @source '../components/SupportAccessPanel.tsx';
 @source '../components/ArticlesView.tsx';
 @source '../components/ArticleStockCard.tsx';

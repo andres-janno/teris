@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, ArchiveRestore, Pencil, Plus, Wheat, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { formatQty } from '../services/units';
 import { formatDate, todayTallinn } from '../services/dateFormat';
 import { alertDialog, confirmDialog } from './ConfirmDialog';
@@ -81,8 +82,8 @@ export const HarvestLotDialog: React.FC<Props> = ({ lotId, defaultYear, warehous
   }, []);
 
   useEffect(() => {
-    if (lotId) load(lotId).catch((e) => void alertDialog(errorText(e)));
-    else api.getCrops().then(setCrops).catch(() => setCrops([]));
+    if (!lotId) return startLoad('kultuurid', () => api.getCrops(), setCrops);
+    load(lotId).catch((e) => void alertDialog(errorText(e)));
   }, [lotId, load]);
 
   // Tegevus: lukk (busy), vea korral dialoog, õnnestumisel uuesti laadimine

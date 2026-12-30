@@ -22,6 +22,7 @@ import { confirmDialog, alertDialog } from './ConfirmDialog';
 import { ResourceCostFields, isRateValid } from './ResourceCostFields';
 import { partyDeleteBlock } from '../services/deleteGuards';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import type { Article } from '../types/fieldWork';
 import { Button, Card, CardHeader, CardActions, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, Badge, EmptyState, FilterClear, FilterSelect, SearchInput, Field, FormGrid, Input, Select, Textarea, CheckboxField, SectionTitle, PageHeader, IconBox, cn } from './ui';
 import { cardGridClass, infoCardClass, infoCardTitleWrapClass, infoCardNameClass, infoCardSubClass, infoRowsClass, statChipLabelClass, statChipNumClass, statChipSubClass, registerIconBoxClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, searchFieldClass, dialogHeaderControlsClass, dialogActionsBarClass } from './ui/variants';
@@ -83,7 +84,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
   const [editRate, setEditRate] = useState<number | null>(null);
   // Teenuste valik töötaja vormil
   useEffect(() => {
-    api.getArticles().then(setCostArticles).catch(() => setCostArticles([]));
+    return startLoad('teenused', () => api.getArticles(), setCostArticles);
   }, []);
   const [editNotes, setEditNotes] = useState('');
 

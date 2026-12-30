@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Trash2, Receipt } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { todayTallinn } from '../services/dateFormat';
 import { formatQty } from '../services/units';
 import { invoiceTotals, quantitiesByUnit } from '../services/salesInvoiceRules';
@@ -117,16 +118,11 @@ const SalesInvoiceForm: React.FC<Omit<Props, 'initial'> & { invoice: SalesInvoic
   // Kreeditarve algne arve: sama ostja teised arved
   useEffect(() => {
     if (!buyerId) { setCreditOptions([]); return; }
-    let cancelled = false;
-    api.getSalesInvoices({ buyerId })
-      .then((list) => {
-        if (cancelled) return;
+    return startLoad('ostja varasemad arved', () => api.getSalesInvoices({ buyerId }), (list) => {
         const opts = list.filter((i) => i.id !== invoice?.id).map((i) => ({ value: i.id, label: i.invoiceNo }));
         if (creditOfId && !opts.some((o) => o.value === creditOfId)) opts.push({ value: creditOfId, label: invoice?.creditOfNo ?? creditOfId });
         setCreditOptions(opts);
-      })
-      .catch(() => { if (!cancelled) setCreditOptions([]); });
-    return () => { cancelled = true; };
+    }, () => setCreditOptions([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buyerId, invoice?.id]);
 

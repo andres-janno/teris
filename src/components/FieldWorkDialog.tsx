@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Check, Pencil, Trash2, RotateCcw, Euro, Info } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { seasonRegistryCrop } from '../services/cropMatch';
 import { formatDate } from '../services/dateFormat';
 import { formatQty } from '../services/units';
@@ -154,13 +155,11 @@ export const FieldWorkDialog: React.FC<FieldWorkDialogProps> = ({
       .catch((err) => alertDialog(errorText(err)));
   }, []);
 
-  // Kannete PRIA olek kaartidele (PRIA tegevuseta töö kanded jäävad märgita; viga → märke ei näidata)
+  // Kannete PRIA olek kaartidele (PRIA tegevuseta töö kanded jäävad märgita; vea korral märke pole ja allservas on teade)
   const [priaStatus, setPriaStatus] = useState<Record<string, PriaEntryStatus>>({});
   useEffect(() => {
     const ids = (works ?? []).find((x) => x.id === workId)?.entries.map((e) => e.id) ?? [];
-    let alive = true;
-    api.priaEntryStatuses(ids).then((s) => { if (alive) setPriaStatus(s); }).catch(() => { if (alive) setPriaStatus({}); });
-    return () => { alive = false; };
+    return startLoad('kannete PRIA olek', () => api.priaEntryStatuses(ids), setPriaStatus, () => setPriaStatus({}));
   }, [works, workId]);
 
   const changed = async () => {

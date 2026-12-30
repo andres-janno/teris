@@ -5,6 +5,7 @@ import type { SoilSample } from '../types/soilSample';
 import { SOIL_METRIC_CONFIG, SOIL_METRIC_GROUPS, getSoilMetricLevel, type SoilSampleMetricKey } from '../types/soilSample';
 import { SOIL_LAB_LABEL } from '../services/soilSampleFields';
 import { api } from '../services/api';
+import { trackLoad } from '../services/backgroundLoad';
 import { OwnerAttachments } from './attachments/OwnerAttachments';
 import { Alert, Badge, Button, DateInput, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, Field,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow, soilValueClass } from './ui';
@@ -59,9 +60,8 @@ export const SoilSampleDialog: React.FC<Props> = ({ sample, fieldLabel, onClose,
     const grew = n > (sample.attachmentCount ?? 0);
     onSaved({ ...sample, attachmentCount: n });
     if (!grew || sample.lab !== 'YARA') return;
-    api.getSoilSamples()
-      .then((list) => list.filter((x) => x.lab === 'YARA' && x.year === sample.year).forEach(onSaved))
-      .catch(() => { /* hinnangud ilmuvad järgmisel laadimisel */ });
+    void trackLoad('soil-ratings', 'mullaproovide hinnangud', () => api.getSoilSamples(),
+      (list) => list.filter((x) => x.lab === 'YARA' && x.year === sample.year).forEach(onSaved));
   };
 
   const metricRow = (key: ValueKey) => {

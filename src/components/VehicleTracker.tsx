@@ -24,6 +24,7 @@ import {
   History
 } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad, trackLoad } from '../services/backgroundLoad';
 import { DeviceAssignmentRegister } from './DeviceAssignmentRegister';
 import { TripRegister } from './TripRegister';
 import { formatDateTime, formatDuration, getTimeOptions, splitIsoToDateAndTime, combineDateAndTimeToIso } from './fleetDateTime';
@@ -326,7 +327,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
   const [costArticles, setCostArticles] = useState<Article[]>([]);
   // Teenuste ja kütuste valik ressursi vormidel
   useEffect(() => {
-    api.getArticles().then(setCostArticles).catch(() => setCostArticles([]));
+    return startLoad('teenused ja kütused', () => api.getArticles(), setCostArticles);
   }, []);
   const [vServiceId, setVServiceId] = useState('');
   const [vRate, setVRate] = useState<number | null>(null);
@@ -518,14 +519,8 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
 
   const loadImplementAssignments = useCallback(async () => {
     setHistoryLoading(true);
-    try {
-      const data = await api.getImplementAssignments();
-      setImplementAssignments(data);
-    } catch (err) {
-      console.error('Error fetching implement assignments:', err);
-    } finally {
-      setHistoryLoading(false);
-    }
+    await trackLoad('implement-assignments', 'haakimiste register', () => api.getImplementAssignments(), setImplementAssignments);
+    setHistoryLoading(false);
   }, []);
 
   useEffect(() => {
@@ -541,13 +536,8 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
   const loadDeviceAssignments = useCallback(async () => {
     if (!telemetryEnabled) return;
     setDeviceHistoryLoading(true);
-    try {
-      setDeviceAssignments(await api.getDeviceAssignments());
-    } catch (err) {
-      console.error('Error fetching device assignments:', err);
-    } finally {
-      setDeviceHistoryLoading(false);
-    }
+    await trackLoad('device-assignments', 'seadmete seosed', () => api.getDeviceAssignments(), setDeviceAssignments);
+    setDeviceHistoryLoading(false);
   }, [telemetryEnabled]);
 
   useEffect(() => {

@@ -17,6 +17,7 @@ import { getVisibleElementsBounds, getBoundingBox, getGeometryLabelPoint, getGeo
 import { getCropColor } from '../services/cropColors';
 import { formatTimeAgo } from '../services/dateFormat';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { RADAR_RATE_SCALE } from '../services/radarScale';
 import { createSatelliteLayer, type ClipField, type SatelliteProductId } from '../services/satelliteLayer';
 import { SatellitePanel } from './SatellitePanel';
@@ -447,9 +448,7 @@ export const MapView: React.FC<MapViewProps> = ({
     hatchLayerRef.current?.remove();
     hatchLayerRef.current = null;
     if (!map || !selectedSeasonId || !visibility.fields) return;
-    let cancelled = false;
-    api.getSeasonRestrictions(selectedSeasonId).then((d) => {
-      if (cancelled) return;
+    const stop = startLoad('põllu piirangualad', () => api.getSeasonRestrictions(selectedSeasonId), (d) => {
       const deducted = d.geometries.filter((g) => g.kind === 'WATER_PROTECTION' || g.kind === 'FERTILIZER_PPP_BAN');
       if (!deducted.length) return;
       hatchLayerRef.current = L.geoJSON({ type: 'FeatureCollection', features: deducted.map((g) => ({ type: 'Feature', geometry: g.geometry, properties: {} })) } as any, {
@@ -457,8 +456,8 @@ export const MapView: React.FC<MapViewProps> = ({
         pane: 'restrictionHatchPane',
         style: { color: '#dc2626', weight: 1, dashArray: '3 3', fillColor: 'url(#restriction-hatch)', fillOpacity: 1 }
       }).addTo(map);
-    }).catch(() => { /* viirutus on lisainfo; vea korral jääb ära */ });
-    return () => { cancelled = true; hatchLayerRef.current?.remove(); hatchLayerRef.current = null; };
+    });
+    return () => { stop(); hatchLayerRef.current?.remove(); hatchLayerRef.current = null; };
   }, [selectedSeasonId, selectedComputedAt, visibility.fields, mapInstance]);
 
   // 3. Render PRIA Fields Layer

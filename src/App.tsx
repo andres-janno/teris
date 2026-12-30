@@ -42,6 +42,7 @@ import { getBoundingBox } from './services/geometryEngine';
 import { cleanTrack } from './services/trackCleaning';
 import { errorTextOf } from './services/apiErrorDetails';
 import { fetchOrOffline } from './services/networkError';
+import { clearLoadFailure, isLoadFailure, noteLoadFailure, startLoad, trackLoad } from './services/backgroundLoad';
 import { withSavedRecord } from './services/newRecordId';
 import { api, ApiError, setLicenseErrorHandler, isLicenseError } from './services/api';
 import type { MapPhotoDto } from './services/attachmentTypes';
@@ -52,6 +53,7 @@ import { matchImportedFields } from './services/fieldIdentity';
 import { toSoilGeometry, geometryLatLngs } from './services/soilSampleFields';
 import { geometryLeavesField, fieldBounds } from './services/soilSampleGeometry';
 import type { Polygon, MultiPolygon } from 'geojson';
+import { LoadErrorNotice } from './components/LoadErrorNotice';
 import { LicenseBanner, SupportBanner } from './components/LicenseBanner';
 import { parseEtDate } from './services/dateFormat';
 import { DeferredMount } from './components/DeferredMount';
@@ -251,7 +253,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
   // 1. Põldude ja külvikorra master-register (andmebaasist)
   const [masterFields, setMasterFields] = useState<MasterField[]>([]);
-  const refreshMasterFields = useCallback(() => { api.getMasterFields().then(setMasterFields).catch((err) => console.error('Põldude uuendamine ebaõnnestus:', err)); }, []);
+  const refreshMasterFields = useCallback(() => trackLoad('fields', 'põllud', api.getMasterFields, setMasterFields), []);
 
   // Hooaja valik: vaikimisi hooaeg −4 … +3, ainult hooaegade tabelis olevad aastad
   const availableYears = React.useMemo(() => seasonSelectorYears(seasons), [seasons]);
@@ -406,15 +408,20 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
         if (status.status === 'connected') {
           setDbConnected(true);
 
+          // Esimesel katsel rakendatakse kõik andmed koos (allpool); kordusel rakendab iga laadimine oma andmed ise
+          const first = <T,>(key: string, label: string, load: () => Promise<T>, applyOnRetry: (data: T) => void) => {
+            let retry = false;
+            return trackLoad(key, label, load, (data) => { if (retry) applyOnRetry(data); }).finally(() => { retry = true; });
+          };
           const [dbFields, dbSeasons, dbFleet, dbPois, dbParties, dbCrops, dbSoilSamples] = await Promise.all([
-            api.getMasterFields().catch(() => null),
-            api.getSeasons().catch(() => null),
+            first('fields', 'põllud', api.getMasterFields, setMasterFields),
+            first('seasons', 'hooajad', api.getSeasons, (s) => { setSeasons(s); if (s.length) setSelectedYear(activeSeasonYear(s)); }),
             // Käivitusel ainult register (kiire); seadmete asukohad laetakse kaardivaates taustal
-            api.getFleet({ telemetry: false }).catch(() => null),
-            api.getPois().catch(() => null),
-            api.getParties().catch(() => null),
-            api.getCrops().catch(() => null),
-            api.getSoilSamples().catch(() => null)
+            first('fleet', 'tehnika', () => api.getFleet({ telemetry: false }), (f) => { setRawVehicles(f.vehicles); setImplementsList(f.implements); setDevices(f.devices); }),
+            first('pois', 'asukohad', api.getPois, setPois),
+            first('parties', 'isikud', api.getParties, setParties),
+            first('crops', 'kultuurid', api.getCrops, setCrops),
+            first('soil-samples', 'mullaproovid', api.getSoilSamples, setSoilSamples)
           ]);
 
           if (!isMounted) return;
@@ -588,7 +595,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
       await request();
       onDeleted();
     } catch (err) {
-      alertDialog(err instanceof Error ? err.message : 'Kustutamine ebaõnnestus');
+      if (!isLicenseError(err)) alertDialog(err instanceof Error ? err.message : 'Kustutamine ebaõnnestus');
     }
   };
 
@@ -943,6 +950,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     api.getTelemetryHistory(queryParams)
       .then((res) => {
         if (!isMounted) return;
+        clearLoadFailure('sim-track');
         let effectiveWidth = workingWidthM;
         if (res.implement && res.implement.workingWidthM > 0) {
           effectiveWidth = res.implement.workingWidthM;
@@ -983,8 +991,9 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
           });
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!isMounted) return;
+        noteLoadFailure('sim-track', 'masina sõidurada', err, () => setSimReloadKey((k) => k + 1));
         if (!currentImei) {
           attachSimulator(createDemoCultivationPass(currentVehicleId, currentVehicleName, workingWidthM));
         } else {
@@ -1006,6 +1015,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
     return () => {
       isMounted = false;
+      clearLoadFailure('sim-track');
       sim?.destroy();
       simulatorRef.current = null;
     };
@@ -1024,6 +1034,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
   // Põllutööde kiht: laeb kõigi masinate GPS-ajaloo ja arvutab valmis rajad.
   // Demorada siia ei lähe — ilma päris andmeteta masinal rada ei kuvata.
+  const [tracksReloadKey, setTracksReloadKey] = useState(0);
   const vehicleIdsKey = rawVehicles.map((v) => `${v.id}:${v.name}`).join('|');
   useEffect(() => {
     if (!visibility.cultivation) {
@@ -1036,12 +1047,14 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     const targets = rawVehicles.map((v) => ({ id: v.id, name: v.name }));
     setIsLoadingVehicleTracks(true);
 
+    let failure: unknown = null; // osa masinate radu võib puududa: ülejäänud näidatakse ikka
     Promise.all(targets.map((t) =>
       api.getTelemetryHistory({ vehicleId: t.id, hours: Math.max(telemetryHours, 48) })
         .then((res) => (res.points.length >= 2 ? { ...t, points: res.points } : null))
-        .catch(() => null)
+        .catch((err) => { if (isLoadFailure(err)) failure = err; return null; })
     )).then((results) => {
       if (!isMounted) return;
+      if (failure) noteLoadFailure('tracks', 'masinate sõidurajad', failure, () => setTracksReloadKey((k) => k + 1));
       const loaded = results.filter((r): r is NonNullable<typeof r> => r !== null);
       const built: CultivationPass[] = [];
       // Iga masina rada arvutatakse eraldi taskis, et brauser jõuaks vahepeal sisendit töödelda
@@ -1063,10 +1076,11 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
 
     return () => {
       isMounted = false;
+      clearLoadFailure('tracks');
       timers.forEach((t) => clearTimeout(t));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibility.cultivation, vehicleIdsKey, telemetryHours, workingWidthM]);
+  }, [visibility.cultivation, vehicleIdsKey, telemetryHours, workingWidthM, tracksReloadKey]);
 
   // Kaardil kuvatavad rajad: kasutaja peidetud ja parasjagu simuleeritav masin välja
   const visibleVehicleTracks = useMemo(
@@ -1081,12 +1095,10 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   const devicePositionsLoadedRef = useRef(false);
   const refreshDevicePositions = () => {
     devicePositionsLoadedRef.current = true;
-    api.getFleet().then((fleet) => {
+    void trackLoad('positions', 'masinate asukohad', () => api.getFleet(), (fleet) => {
+      devicePositionsLoadedRef.current = true;
       if (fleet?.devices?.length) setDevices(fleet.devices);
-    }).catch((err) => {
-      devicePositionsLoadedRef.current = false;
-      console.error('Error refreshing vehicle positions:', err);
-    });
+    }).then((fleet) => { if (!fleet) devicePositionsLoadedRef.current = false; });
   };
   useEffect(() => {
     if (!startupLoaded || devicePositionsLoadedRef.current || !modules.telemetry) return;
@@ -1180,8 +1192,8 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     Promise.all([api.getWorkTypes(), api.getArticles()])
       .then(([workTypes, articles]) => setWorkRefs({ workTypes, articles }))
       .catch((err) => {
-        console.error('Tööliikide/kulumaterjalide laadimine ebaõnnestus:', err);
         setEntryDialog(null);
+        if (!isLicenseError(err)) void alertDialog(err instanceof Error ? err.message : 'Tööliikide laadimine ebaõnnestus');
       })
       .finally(() => { workRefsLoading.current = false; });
   }, [workRefs]);
@@ -1259,7 +1271,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   // Haakimise ja seadmete seoste registrid on seoste ainus tõeallikas: pärast registri otsest
   // muutmist loetakse masinate, haakeriistade ja seadmete seosed serverist uuesti.
   const refreshLinks = () => {
-    api.getFleet().then((fleet) => {
+    void trackLoad('links', 'masinate ja seadmete seosed', () => api.getFleet(), (fleet) => {
       if (!fleet) return;
       const vehById = new Map(fleet.vehicles?.map((v) => [v.id, v]));
       const impById = new Map(fleet.implements?.map((i) => [i.id, i]));
@@ -1279,7 +1291,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
         assignedVehicleId: devById.get(d.id)?.assignedVehicleId,
         assignedImplementId: devById.get(d.id)?.assignedImplementId
       })));
-    }).catch((err) => console.error('Error refreshing links:', err));
+    });
   };
 
   const handleAssignImplement = async (implementId: string, vehicleId?: string): Promise<boolean> => {
@@ -1503,7 +1515,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   // Field Register Handlers
   // Laeb põllud serverist uuesti (serveri tõde pärast salvestust või viga).
   const reloadMasterFields = () =>
-    api.getMasterFields().then(setMasterFields).catch((err) => console.error('Põldude laadimine ebaõnnestus:', err));
+    refreshMasterFields();
 
   // Serverisse saadetakse põllu andmed + AINULT muudetud aasta kirje; teisi aastaid ei puututa.
   const handleUpdateMasterField = async (
@@ -1557,7 +1569,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   // Season Management Handlers
   // Import võib luua puuduva hooaja; sulgemise aja ja sulgeja paneb server — laeme hooajad uuesti.
   const refreshSeasons = () =>
-    api.getSeasons().then(setSeasons).catch((err) => console.error('Hooaegade laadimine ebaõnnestus:', err));
+    trackLoad('seasons', 'hooajad', api.getSeasons, setSeasons);
 
   const saveSeasonAndRefresh = async (season: FarmingSeason): Promise<boolean> => {
     if (!(await saveOnServer(() => api.saveSeason(season), 'Hooaja salvestamine ebaõnnestus'))) return false;
@@ -1770,8 +1782,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     await api.importSoilSamples(samples);
 
     // Server säilitas joonistatud asukohad ja kuupäevad — laadi värske loend
-    const fresh = await api.getSoilSamples().catch(() => null);
-    if (fresh) setSoilSamples(fresh);
+    await trackLoad('soil-samples', 'mullaproovid', api.getSoilSamples, setSoilSamples);
 
     void refreshSeasons();
     setVisibility((prev) => ({ ...prev, soilSamples: true }));
@@ -1784,11 +1795,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
   const [photoViewer, setPhotoViewer] = useState<MapPhotoDto | null>(null);
   useEffect(() => {
     if (!visibility.photos) { setMapPhotos([]); return; }
-    let cancelled = false;
-    api.getMapPhotos(`${selectedYear}-01-01`, `${selectedYear}-12-31`)
-      .then((rows) => { if (!cancelled) setMapPhotos(rows); })
-      .catch((err) => console.error('Piltide laadimine ebaõnnestus:', err));
-    return () => { cancelled = true; };
+    return startLoad('kaardi pildid', () => api.getMapPhotos(`${selectedYear}-01-01`, `${selectedYear}-12-31`), setMapPhotos);
   }, [visibility.photos, selectedYear, photosVersion]);
   // Pildipanga alamvalikud: seire (kanded, mullaproovid) ja tehnika (masinad, haakeriistad)
   const visibleMapPhotos = useMemo(
@@ -1856,6 +1863,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
     <div className="relative flex h-screen w-full flex-col overflow-hidden bg-background">
       <SupportBanner user={user} onLogout={onLogout} />
       <LicenseBanner user={user} />
+      <LoadErrorNotice />
       {/* Top Header */}
       <Header 
         masterFields={masterFields}
@@ -2285,7 +2293,7 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
             articles={workRefs.articles}
             telemetryEnabled={modules.telemetry}
             canManageFinance={user.isAdmin || user.isFinanceManager}
-            onArticlesChanged={() => { void api.getArticles().then((articles) => setWorkRefs((r) => (r ? { ...r, articles } : r))).catch(() => {}); }}
+            onArticlesChanged={() => { void trackLoad('articles', 'artiklid', () => api.getArticles(), (articles) => setWorkRefs((r) => (r ? { ...r, articles } : r))); }}
             onClose={closeEntryDialog}
             onSaved={() => {
               setEntryDialog(null);
@@ -2346,9 +2354,9 @@ export const App: React.FC<AppProps> = ({ user, onUserChange, onLogout }) => {
           isOpen={isFieldBookUploadOpen}
           onClose={() => setIsFieldBookUploadOpen(false)}
           onImported={() => {
-            api.getMasterFields().then(setMasterFields).catch((err) => console.error('Põldude uuendamine ebaõnnestus:', err));
+            void refreshMasterFields();
             void refreshSeasons();
-            api.getParties().then(setParties).catch((err) => console.error('Isikute uuendamine ebaõnnestus:', err));
+            void trackLoad('parties', 'isikud', api.getParties, setParties);
           }}
           masterFields={masterFields}
           parties={parties}

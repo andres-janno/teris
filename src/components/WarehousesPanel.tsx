@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Warehouse as WarehouseIcon, MapPin } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
 import type { PointOfInterest } from '../types/poi';
 import type { Warehouse } from '../types/stock';
@@ -24,7 +25,7 @@ export const WarehousesPanel: React.FC<Props> = ({ warehouses, onChanged }) => {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.getPois().then(setPois).catch(() => setPois([]));
+    return startLoad('asukohad', () => api.getPois(), setPois);
   }, []);
 
   // Laohooned eespool; juba teise laoga seotud huvipunktid välja

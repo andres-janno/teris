@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { CloudSun } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import type { WeatherSeasonReport, WeatherSeasonHistoryRow, WeatherSummary } from '../types/weather';
 import { fmt0, fmt1, WEATHER_SOURCE } from '../services/weatherFormat';
 import { formatDate } from '../services/dateFormat';
@@ -48,10 +49,8 @@ export const WeatherSeasonSection: React.FC<Props> = ({ fieldSeasonId, year, cro
     api.getWeatherSeason(fieldSeasonId)
       .then((r) => { if (!cancelled) setRep(r); })
       .catch((e) => { if (!cancelled) setError(e.message || 'Ilmakokkuvõte pole saadaval'); });
-    api.getWeatherSeasonHistory(fieldSeasonId)
-      .then((rows) => { if (!cancelled) setHistory(rows); })
-      .catch(() => { if (!cancelled) setHistory([]); });
-    return () => { cancelled = true; };
+    const stopHistory = startLoad('varasemate hooaegade ilm', () => api.getWeatherSeasonHistory(fieldSeasonId), setHistory, () => setHistory([]));
+    return () => { cancelled = true; stopHistory(); };
   }, [fieldSeasonId]);
   if (!fieldSeasonId) return null;
   const sum = rep?.summary;

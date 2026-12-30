@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Package, AlertTriangle } from 'lucide-react';
 import { formatQty } from '../services/units';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { formatDate } from '../services/dateFormat';
 import { alertDialog } from './ConfirmDialog';
 import { warehouseFilterOptions } from './WarehouseOptions';
@@ -77,7 +78,7 @@ export const ArticleStockCard: React.FC<Props> = ({ article, warehouseId: initia
 
   useEffect(() => {
     if (!canSeeMoney) return;
-    api.getParties().then((ps) => setSuppliers(ps.filter((p) => p.roles.includes('SUPPLIER')))).catch(() => setSuppliers([]));
+    return startLoad('tarnijad', () => api.getParties(), (ps) => setSuppliers(ps.filter((p) => p.roles.includes('SUPPLIER'))));
   }, [canSeeMoney]);
 
   const openDocument = async (id: string) => {

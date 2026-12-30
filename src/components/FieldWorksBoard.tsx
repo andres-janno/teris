@@ -5,6 +5,7 @@ import { DEFAULT_CROP_COLOR, UNDETERMINED_CROP_COLOR } from '../lib/dataColors';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Lock, Calendar, SquareKanban, Check, Trash2, ListChecks, Sprout, Wheat, Euro, ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { api } from '../services/api';
+import { clearLoadFailure, noteLoadFailure } from '../services/backgroundLoad';
 import { seasonRegistryCrop, isWinterSeason } from '../services/cropMatch';
 import { getCropColor } from '../services/cropColors';
 import { formatDayMonth } from '../services/dateFormat';
@@ -383,13 +384,18 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
   // Töö aken (FieldWorkDialog) alustab planeerimata tööga kohe plaani muutmisest
   const selectWork = (w: FieldWork) => setSelectedId(w.id);
 
+  const reloadRef = useRef<() => Promise<void>>(async () => undefined);
+  useEffect(() => () => clearLoadFailure('ppp-checks'), []);
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      // Taimekaitse kontrolli viga ei tohi tööde laadimist peatada: märke lihtsalt pole
+      // Taimekaitse kontrolli viga ei tohi tööde laadimist peatada: märkeid pole ja kasutaja näeb teadet
       const [works, checks] = await Promise.all([
         api.getFieldWorks(year),
-        api.getPppChecks(year).catch((e) => { console.error('Taimekaitse kontroll ebaõnnestus', e); return NO_PPP; })
+        api.getPppChecks(year).then(
+          (c) => { clearLoadFailure('ppp-checks'); return c; },
+          (e) => { noteLoadFailure('ppp-checks', 'taimekaitse kontroll', e, () => reloadRef.current()); return NO_PPP; }
+        )
       ]);
       setFieldWorks(works);
       setPpp(checks);
@@ -399,6 +405,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
       setLoading(false);
     }
   }, [year]);
+  reloadRef.current = reload;
 
   useEffect(() => {
     void reload();

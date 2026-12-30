@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { api } from '../services/api';
+import { startLoad } from '../services/backgroundLoad';
 import { OwnerAttachments } from './attachments/OwnerAttachments';
 import { LinkedAttachments } from './attachments/LinkedAttachments';
 import type { LinkedAttachmentDto } from '../services/attachmentTypes';
@@ -46,11 +47,8 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
   const [docAttachments, setDocAttachments] = useState<LinkedAttachmentDto[] | null>(null);
   useEffect(() => {
     if (!initial.id || !canManageFinance) return;
-    let alive = true;
-    api.listArticleDocumentAttachments(initial.id)
-      .then((rows) => { if (alive) setDocAttachments(rows); })
-      .catch(() => { if (alive) setDocAttachments(null); });
-    return () => { alive = false; };
+    const id = initial.id;
+    return startLoad('laokannete manused', () => api.listArticleDocumentAttachments(id), setDocAttachments, () => setDocAttachments(null));
   }, [initial.id, canManageFinance]);
   const [busy, setBusy] = useState(false);
   // Tootja ja ühiku valikud: teistel materjalidel kasutatud väärtused; uus väärtus lisandub salvestamisel
@@ -100,19 +98,17 @@ export const ArticleFormDialog: React.FC<ArticleFormDialogProps> = ({ initial, o
   });
 
   useEffect(() => {
-    api.getArticles()
-      .then((ms) => {
+    const stops = [
+      startLoad('artiklid', () => api.getArticles(), (ms) => {
         setManufacturers(distinctValues(ms.map((m) => m.manufacturer)));
         setUnits(distinctValues(ms.map((m) => m.unit)));
         setAll(ms);
-      })
-      .catch(() => {
-        setManufacturers([]);
-        setUnits([]);
-      });
-    api.getArticleCategories().then(setCategories).catch(() => setCategories([]));
-    api.getCrops().then((cs) => setCrops(cs.map((c) => ({ id: c.id, name: c.name })))).catch(() => setCrops([]));
-    api.getWarehouses().then(setWarehouses).catch(() => setWarehouses([]));
+      }),
+      startLoad('artikli kategooriad', () => api.getArticleCategories(), setCategories),
+      startLoad('kultuurid', () => api.getCrops(), (cs) => setCrops(cs.map((c) => ({ id: c.id, name: c.name })))),
+      startLoad('laod', () => api.getWarehouses(), setWarehouses)
+    ];
+    return () => stops.forEach((stop) => stop());
   }, []);
 
   const save = async (e: React.FormEvent) => {

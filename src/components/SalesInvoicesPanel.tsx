@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Download, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
+import { trackLoad } from '../services/backgroundLoad';
 import { formatDate } from '../services/dateFormat';
 import { formatQty } from '../services/units';
 import { quantitiesByUnit } from '../services/salesInvoiceRules';
@@ -53,7 +54,7 @@ export const SalesInvoicesPanel: React.FC<Props> = ({ openInvoiceId, onOpenInvoi
   useEffect(() => { void reload(); }, [reload]);
 
   const loadBuyers = useCallback(() => {
-    api.getParties().then((ps) => setBuyers(ps.filter((p) => p.roles.includes('CUSTOMER')))).catch(() => setBuyers([]));
+    void trackLoad('buyers', 'ostjad', () => api.getParties(), (ps) => setBuyers(ps.filter((p) => p.roles.includes('CUSTOMER'))));
   }, []);
   useEffect(() => { loadBuyers(); }, [loadBuyers]);
 

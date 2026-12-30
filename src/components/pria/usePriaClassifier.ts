@@ -2,6 +2,7 @@
 // Tühi grupp = päringut ei tehta (tagastab tühja loendi).
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
+import { startLoad } from '../../services/backgroundLoad';
 import type { PriaClassifierOption } from '../../types/pria';
 
 const cache = new Map<string, Promise<PriaClassifierOption[]>>();
@@ -9,10 +10,13 @@ export function usePriaClassifier(group: string): PriaClassifierOption[] {
   const [items, setItems] = useState<PriaClassifierOption[]>([]);
   useEffect(() => {
     if (!group) { setItems([]); return; }
-    let alive = true;
-    if (!cache.has(group)) cache.set(group, api.priaClassifier(group).catch(() => { cache.delete(group); return []; }));
-    void cache.get(group)!.then((x) => { if (alive) setItems(x); });
-    return () => { alive = false; };
+    return startLoad('PRIA valikud', () => {
+      const cached = cache.get(group);
+      if (cached) return cached;
+      const request = api.priaClassifier(group).catch((err: unknown) => { cache.delete(group); throw err; });
+      cache.set(group, request);
+      return request;
+    }, setItems);
   }, [group]);
   return items;
 }
