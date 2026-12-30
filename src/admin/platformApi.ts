@@ -5,6 +5,7 @@ import type {
   ReleaseNoteDeliveryRow,
   ReleaseNoteItem
 } from '../types/releaseNotes.ts';
+import { errorTextOf } from '../services/apiErrorDetails.ts';
 export type { PlatformReleaseNoteRow, ReleaseNoteAudience, ReleaseNoteDeliveryRow, ReleaseNoteItem };
 
 export type LicenseModule = 'TELEMETRY' | 'SATELLITE' | 'WEATHER';
@@ -182,7 +183,7 @@ export function setUnauthorizedHandler(fn: (() => void) | null): void {
 
 async function errorMessage(res: Response, fallback: string): Promise<string> {
   const data = await res.json().catch(() => ({}));
-  return typeof data?.error === 'string' ? data.error : fallback;
+  return errorTextOf(res.status, data, fallback);
 }
 
 export type HelpArticleRow = { key: string; html: string; guideLink: string | null; updatedAt: string; updatedBy: string | null };

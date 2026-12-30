@@ -32,9 +32,12 @@ describe.each(saves)('salvestusviga: %s', (_name, save, fallback) => {
     expect((err as ApiError).message).toBe('Hind peab olema 0 või suurem');
   });
 
-  it('teateta vastus → eestikeelne üldteade', async () => {
-    respond(502, '<html>Bad Gateway</html>');
-    expect((await errorOf(save) as ApiError).message).toBe(fallback);
+  it.each([
+    ['teateta vastus', 502, '<html>Bad Gateway</html>'],
+    ['serveri sisemine viga', 500, JSON.stringify({ error: 'Serveri viga' })]
+  ])('%s → teade ütleb, mis salvestamata jäi', async (_case, status, body) => {
+    respond(status, body);
+    expect((await errorOf(save) as ApiError).message).toBe(`${fallback}. Viga on serveris, proovi mõne aja pärast uuesti.`);
   });
 
   it('litsentsiviga on äratuntav, et teadet ei näidataks kaks korda', async () => {

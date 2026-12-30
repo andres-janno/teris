@@ -13,7 +13,7 @@ import type { PdfParseResult, SalesInvoiceDto, SalesInvoiceFilter, SalesInvoiceI
 import type { AttachmentDto, AttachmentOwnerRef, LinkedAttachmentDto, MapPhotoDto } from './attachmentTypes';
 import type { PreparedUpload } from './attachmentFiles';
 import type { FieldBookImportPayload, FieldBookImportResult } from '../types/fieldOperation';
-import { errorDetailsOf } from './apiErrorDetails';
+import { errorDetailsOf, errorTextOf } from './apiErrorDetails';
 import type { PriaAccess, PriaOverview, PriaFetchSummary, PriaSendResult, PriaFieldLinks, PriaEntryState, PriaEntryStatus, PriaClassifierOption, PriaRegistryKind, PriaRegistryItem, PriaRegistryMatch } from '../types/pria';
 import type { AuthUser, AdminUser, SupportGrant, SupportAccessEntry } from '../types/auth';
 import type { WorkType, Article, ArticleCategory, FieldWork, WorkEntry, WorkEntryInput, FinanceEntry, FieldResult, FinanceStatus, TelemetrySuggestion, FieldWorkPlanInput, FieldSeasonWorks } from '../types/fieldWork';
@@ -52,14 +52,14 @@ async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
 // Serveri viga ApiError'ina (staatus + kood), et litsentsivigu ei näidataks kaks korda.
 async function apiErrorOf(res: Response, fallback: string): Promise<ApiError> {
   const data = await res.json().catch(() => ({}));
-  const err = new ApiError(typeof data?.error === 'string' ? data.error : fallback, res.status, typeof data?.code === 'string' ? data.code : undefined);
+  const err = new ApiError(errorTextOf(res.status, data, fallback), res.status, typeof data?.code === 'string' ? data.code : undefined);
   err.details = errorDetailsOf(data);
   return err;
 }
 
 async function errorMessage(res: Response, fallback: string): Promise<string> {
   const data = await res.json().catch(() => ({}));
-  return typeof data?.error === 'string' ? data.error : fallback;
+  return errorTextOf(res.status, data, fallback);
 }
 
 // Viga koos HTTP staatuse ja serveri veakoodiga (nt LICENSE_READ_ONLY).
@@ -102,7 +102,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token })
     });
-    if (!res.ok) throw new ApiError(await errorMessage(res, 'Tugivaate link on aegunud või juba kasutatud'), res.status);
+    if (!res.ok) throw new ApiError(await errorMessage(res, 'Tugivaate avamine ebaõnnestus'), res.status);
     return (await res.json()).user;
   },
 
@@ -197,7 +197,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token })
     });
-    if (!res.ok) throw new Error(await errorMessage(res, 'Link on aegunud või juba kasutatud'));
+    if (!res.ok) throw new Error(await errorMessage(res, 'Lingi kontrollimine ebaõnnestus'));
     return res.json();
   },
 
@@ -544,7 +544,7 @@ export const api = {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to create implement assignment');
+      throw new Error(errorTextOf(res.status, err, 'Haakimise kirje salvestamine ebaõnnestus'));
     }
     return res.json();
   },
@@ -566,7 +566,7 @@ export const api = {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to update implement assignment');
+      throw new Error(errorTextOf(res.status, err, 'Haakimise kirje salvestamine ebaõnnestus'));
     }
     return res.json();
   },
@@ -685,7 +685,7 @@ export const api = {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new ApiError(typeof data?.error === 'string' ? data.error : 'Seadme salvestamine ebaõnnestus', res.status, typeof data?.code === 'string' ? data.code : undefined);
+      throw new ApiError(errorTextOf(res.status, data, 'Seadme salvestamine ebaõnnestus'), res.status, typeof data?.code === 'string' ? data.code : undefined);
     }
     return res.json();
   },
@@ -897,7 +897,7 @@ export const api = {
         if (xhr.status === 401) unauthorizedHandler?.();
         const code = typeof data?.code === 'string' ? data.code : undefined;
         if (xhr.status === 403 && (code === 'LICENSE_READ_ONLY' || code === 'MODULE_NOT_LICENSED' || code === 'SUPPORT_READ_ONLY')) licenseErrorHandler?.(String(data?.error));
-        reject(new ApiError(typeof data?.error === 'string' ? data.error : 'Üleslaadimine ebaõnnestus', xhr.status, code));
+        reject(new ApiError(errorTextOf(xhr.status, data, 'Üleslaadimine ebaõnnestus'), xhr.status, code));
       };
       xhr.send(form);
     });
@@ -911,7 +911,7 @@ export const api = {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Põlluraamatu import ebaõnnestus');
+      throw new Error(errorTextOf(res.status, err, 'Põlluraamatu import ebaõnnestus'));
     }
     return res.json();
   },
@@ -1187,7 +1187,7 @@ function jsonInit(method: string, body: unknown): RequestInit {
 async function jsonOrThrow<T>(res: Response, fallback: string): Promise<T> {
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    const message = typeof data?.error === 'string' ? data.error : fallback;
+    const message = errorTextOf(res.status, data, fallback);
     throw Object.assign(new Error(message), { status: res.status, body: data, details: errorDetailsOf(data) });
   }
   return res.json();

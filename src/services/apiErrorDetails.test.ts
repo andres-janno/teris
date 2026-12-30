@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { errorDetailsOf } from './apiErrorDetails';
+import { errorDetailsOf, errorTextOf } from './apiErrorDetails';
 
 describe('errorDetailsOf', () => {
   it('422 PRIA veateated ({kood, kirjeldus}) → loetavad read', () => {
@@ -10,5 +10,16 @@ describe('errorDetailsOf', () => {
     expect(errorDetailsOf(undefined)).toEqual([]);
     expect(errorDetailsOf({ errors: 'x' })).toEqual([]);
     expect(errorDetailsOf({ errors: [null, {}] })).toEqual([]);
+  });
+});
+
+describe('errorTextOf', () => {
+  it('serveri täpne teade jääb muutmata, ka 5xx korral', () => {
+    expect(errorTextOf(400, { error: 'Vigane aasta' }, 'X ebaõnnestus')).toBe('Vigane aasta');
+    expect(errorTextOf(502, { error: 'PRIA ei vasta' }, 'X ebaõnnestus')).toBe('PRIA ei vasta');
+  });
+
+  it('teateta 4xx vastus → ainult üldteade', () => {
+    expect(errorTextOf(404, null, 'X ebaõnnestus')).toBe('X ebaõnnestus');
   });
 });
