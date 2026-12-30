@@ -95,9 +95,9 @@ export const AttachmentsPanel: React.FC<{ controller: AttachmentsController; tit
       )}
 
       {pdfs.map((a) => (
-        <div key={a.id} className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
+        <div key={a.id} className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm">
           <FileText size={18} className="shrink-0 text-muted-foreground" />
-          <Button variant="plain" size="inline" className="min-w-0 flex-1 justify-start truncate text-left text-sm text-foreground hover:underline"
+          <Button variant="plain" size="inline" className="min-w-0 flex-1 justify-start truncate text-left text-foreground hover:underline"
             title="Ava uues aknas" onClick={() => window.open(attachmentUrl(a.id, 'file'), '_blank', 'noopener')}>
             {a.fileName}
           </Button>

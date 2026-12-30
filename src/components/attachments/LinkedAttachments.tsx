@@ -41,8 +41,8 @@ export const LinkedAttachments: React.FC<Props> = ({ items, title, onChange }) =
           {a.kind === 'IMAGE'
             ? <ImageIcon size={18} className="shrink-0 text-muted-foreground" />
             : <FileText size={18} className="shrink-0 text-muted-foreground" />}
-          <div className="flex min-w-0 flex-1 flex-col">
-            <Button variant="plain" size="inline" className="min-w-0 justify-start truncate text-left text-sm text-foreground hover:underline"
+          <div className="flex min-w-0 flex-1 flex-col text-sm">
+            <Button variant="plain" size="inline" className="min-w-0 justify-start truncate text-left text-foreground hover:underline"
               title={a.kind === 'IMAGE' ? 'Ava pilt' : 'Ava uues aknas'} onClick={() => open(a)}>
               {a.fileName}
             </Button>
