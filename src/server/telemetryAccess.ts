@@ -183,74 +183,110 @@ export async function fetchCellularTelemetry(imeis: string[]): Promise<Map<strin
 // Pesa loetakse meie omaks ainult siis, kui selle viimane 'mac' väärtus on meie MAC ja
 // kirje jääb MAC-i omandiperioodi [validFrom, validTo) sisse. Tagastatakse ainult sensori väljad ('mac', 'eye_*'; gateway asukohta mitte), mis on kirjutatud
 // pärast pesa eelmist (teise) MAC-i — gateway enda andmeid ega võõra sensori ridu ei lisandu.
-export async function fetchEyeTelemetry(macAddresses: string[]): Promise<Map<string, LiveFields>> {
-  const result = new Map<string, LiveFields>();
-  if (!tsdb || macAddresses.length === 0) return result;
+// Täispäring loeb läbi kogu mõõtmiste tabeli (sobivat indeksit pole, õigus on ainult lugeda), seetõttu jääb tulemus
+// meelde, kuni tabelisse lisandub uusi anduriridu. Võti on omandiperioodid: teise ettevõtte tulemust ei saa kunagi.
+type EyeCacheEntry = { baseId: bigint; signature: string; at: number; data: Map<string, LiveFields> };
+const eyeCache = new Map<string, EyeCacheEntry>();
+const EYE_CACHE_MAX_AGE_MS = 24 * 3600_000;
+const EYE_CACHE_MAX_ENTRIES = 50;
+// Varu id-des: paralleelne kirjutaja võib väiksema id-ga rea nähtavaks teha pärast suuremat
+const EYE_ID_MARGIN = 5000n;
 
+/** Anduriridade arv ja viimane id alates baseId-st: muutub, kui lisandub uusi ridu (otsib id-indeksi järgi). */
+async function eyeSignature(baseId: bigint): Promise<string> {
+  const [row] = await tsdb!.$queryRaw<{ n: bigint; top: bigint | null }[]>`
+    SELECT count(*) AS n, max(id) AS top FROM measurements
+    WHERE id > ${baseId}::bigint AND measurement IN ('eye1', 'eye2', 'eye3')
+  `;
+  return `${row.n}:${row.top ?? 0}`;
+}
+
+export async function fetchEyeTelemetry(macAddresses: string[]): Promise<Map<string, LiveFields>> {
+  if (!tsdb || macAddresses.length === 0) return new Map();
   try {
     const windows = pickWindows(await ownershipWindows('MAC', macAddresses), 'MAC', macAddresses);
-    const { ids, froms, tos } = flatten(windows);
-    if (ids.length === 0) return result;
-    const minFrom = froms.reduce((a, b) => (a < b ? a : b));
+    const flat = flatten(windows);
+    if (flat.ids.length === 0) return new Map();
 
-    // 1) Pesad, mille viimane MAC on meie ja jääb omandiperioodi sisse (+ pesa eelmise teise MAC-i aeg).
-    const slotRows = await tsdb.$queryRaw<{ device: string; measurement: string; mac: string; valid_from: string; valid_to: string; other_time: string }[]>`
-      WITH w AS (
-        SELECT upper(mac) AS mac, valid_from, valid_to
-        FROM unnest(${ids}::text[], ${froms}::timestamptz[], ${tos}::timestamptz[]) AS x(mac, valid_from, valid_to)
-      ),
-      mac_rows AS (
-        SELECT device, measurement, upper(value_text) AS mac, time
-        FROM measurements
-        WHERE measurement IN ('eye1', 'eye2', 'eye3') AND field = 'mac' AND time >= ${minFrom}::timestamptz
-      ),
-      latest_mac AS (
-        SELECT DISTINCT ON (device, measurement) device, measurement, mac, time
-        FROM mac_rows
-        ORDER BY device, measurement, time DESC
-      )
-      SELECT lm.device, lm.measurement, lm.mac, w.valid_from::text AS valid_from, w.valid_to::text AS valid_to,
-        COALESCE((
-          SELECT max(o.time) FROM mac_rows o
-          WHERE o.device = lm.device AND o.measurement = lm.measurement AND o.mac IS DISTINCT FROM lm.mac
-        ), '-infinity'::timestamptz)::text AS other_time
-      FROM latest_mac lm
-      JOIN w ON w.mac = lm.mac AND lm.time >= w.valid_from AND lm.time < w.valid_to
-    `;
-    if (slotRows.length === 0) return result;
-
-    // 2) Ainult nende pesade sensoriväljad (mitte gateway asukoht) omandiperioodi ja pesa viimase MAC-i vahetuse piires.
-    const rows = await tsdb.$queryRaw<(RawMeasurementRow & { slot_mac: string })[]>`
-      SELECT DISTINCT ON (m.device, m.measurement, m.field)
-        s.mac AS slot_mac,
-        m.device, m.measurement, m.field, m.value_bool, m.value_int, m.value_bigint, m.value_double, m.value_text, m.time
-      FROM unnest(${slotRows.map((r) => r.device)}::text[], ${slotRows.map((r) => r.measurement)}::text[], ${slotRows.map((r) => r.mac)}::text[],
-          ${slotRows.map((r) => r.valid_from)}::timestamptz[], ${slotRows.map((r) => r.valid_to)}::timestamptz[], ${slotRows.map((r) => r.other_time)}::timestamptz[])
-        AS s(device, measurement, mac, valid_from, valid_to, other_time)
-      JOIN measurements m ON m.device = s.device AND m.measurement = s.measurement
-        AND m.time >= s.valid_from AND m.time < s.valid_to AND m.time > s.other_time
-      WHERE m.time >= ${minFrom}::timestamptz
-        AND (m.field = 'mac' OR starts_with(m.field, 'eye_'))
-      ORDER BY m.device, m.measurement, m.field, m.time DESC
-    `;
-
-    const slots = new Map<string, { mac: string; entry: LiveFields }>();
-    for (const row of rows) {
-      const slotKey = `${row.device}:${row.measurement}`;
-      const slot = slots.get(slotKey) ?? { mac: row.slot_mac, entry: { lastUpdate: '' } as LiveFields };
-      const value = coalesceValue(row);
-      if (value !== null) slot.entry[row.field] = value;
-      const t = row.time.toISOString();
-      if (!slot.entry.lastUpdate || t > slot.entry.lastUpdate) slot.entry.lastUpdate = t;
-      slots.set(slotKey, slot);
+    const key = JSON.stringify(flat);
+    const cached = eyeCache.get(key);
+    if (cached && Date.now() - cached.at < EYE_CACHE_MAX_AGE_MS && (await eyeSignature(cached.baseId)) === cached.signature) {
+      return structuredClone(cached.data);
     }
 
-    for (const { mac, entry } of slots.values()) {
-      const prev = result.get(mac);
-      if (!prev || entry.lastUpdate > prev.lastUpdate) result.set(mac, entry);
-    }
+    // Allkiri võetakse enne täispäringut: päringu ajal lisandunud rida muudab järgmise kontrolli tulemust
+    const [{ top }] = await tsdb.$queryRaw<{ top: bigint | null }[]>`SELECT max(id) AS top FROM measurements`;
+    const baseId = (top ?? 0n) - EYE_ID_MARGIN;
+    const signature = await eyeSignature(baseId);
+    const data = await loadEyeTelemetry(flat);
+    if (!eyeCache.has(key) && eyeCache.size >= EYE_CACHE_MAX_ENTRIES) eyeCache.clear();
+    eyeCache.set(key, { baseId, signature, at: Date.now(), data });
+    return structuredClone(data);
   } catch (err) {
     console.error('telemetry_tsdb: eye sensor telemetry query failed:', err);
+    return new Map();
+  }
+}
+
+async function loadEyeTelemetry({ ids, froms, tos }: ReturnType<typeof flatten>): Promise<Map<string, LiveFields>> {
+  const result = new Map<string, LiveFields>();
+  const minFrom = froms.reduce((a, b) => (a < b ? a : b));
+
+  // 1) Pesad, mille viimane MAC on meie ja jääb omandiperioodi sisse (+ pesa eelmise teise MAC-i aeg).
+  const slotRows = await tsdb!.$queryRaw<{ device: string; measurement: string; mac: string; valid_from: string; valid_to: string; other_time: string }[]>`
+    WITH w AS (
+      SELECT upper(mac) AS mac, valid_from, valid_to
+      FROM unnest(${ids}::text[], ${froms}::timestamptz[], ${tos}::timestamptz[]) AS x(mac, valid_from, valid_to)
+    ),
+    mac_rows AS (
+      SELECT device, measurement, upper(value_text) AS mac, time
+      FROM measurements
+      WHERE measurement IN ('eye1', 'eye2', 'eye3') AND field = 'mac' AND time >= ${minFrom}::timestamptz
+    ),
+    latest_mac AS (
+      SELECT DISTINCT ON (device, measurement) device, measurement, mac, time
+      FROM mac_rows
+      ORDER BY device, measurement, time DESC
+    )
+    SELECT lm.device, lm.measurement, lm.mac, w.valid_from::text AS valid_from, w.valid_to::text AS valid_to,
+      COALESCE((
+        SELECT max(o.time) FROM mac_rows o
+        WHERE o.device = lm.device AND o.measurement = lm.measurement AND o.mac IS DISTINCT FROM lm.mac
+      ), '-infinity'::timestamptz)::text AS other_time
+    FROM latest_mac lm
+    JOIN w ON w.mac = lm.mac AND lm.time >= w.valid_from AND lm.time < w.valid_to
+  `;
+  if (slotRows.length === 0) return result;
+
+  // 2) Ainult nende pesade sensoriväljad (mitte gateway asukoht) omandiperioodi ja pesa viimase MAC-i vahetuse piires.
+  const rows = await tsdb!.$queryRaw<(RawMeasurementRow & { slot_mac: string })[]>`
+    SELECT DISTINCT ON (m.device, m.measurement, m.field)
+      s.mac AS slot_mac,
+      m.device, m.measurement, m.field, m.value_bool, m.value_int, m.value_bigint, m.value_double, m.value_text, m.time
+    FROM unnest(${slotRows.map((r) => r.device)}::text[], ${slotRows.map((r) => r.measurement)}::text[], ${slotRows.map((r) => r.mac)}::text[],
+        ${slotRows.map((r) => r.valid_from)}::timestamptz[], ${slotRows.map((r) => r.valid_to)}::timestamptz[], ${slotRows.map((r) => r.other_time)}::timestamptz[])
+      AS s(device, measurement, mac, valid_from, valid_to, other_time)
+    JOIN measurements m ON m.device = s.device AND m.measurement = s.measurement
+      AND m.time >= s.valid_from AND m.time < s.valid_to AND m.time > s.other_time
+    WHERE m.time >= ${minFrom}::timestamptz
+      AND (m.field = 'mac' OR starts_with(m.field, 'eye_'))
+    ORDER BY m.device, m.measurement, m.field, m.time DESC
+  `;
+
+  const slots = new Map<string, { mac: string; entry: LiveFields }>();
+  for (const row of rows) {
+    const slotKey = `${row.device}:${row.measurement}`;
+    const slot = slots.get(slotKey) ?? { mac: row.slot_mac, entry: { lastUpdate: '' } as LiveFields };
+    const value = coalesceValue(row);
+    if (value !== null) slot.entry[row.field] = value;
+    const t = row.time.toISOString();
+    if (!slot.entry.lastUpdate || t > slot.entry.lastUpdate) slot.entry.lastUpdate = t;
+    slots.set(slotKey, slot);
+  }
+
+  for (const { mac, entry } of slots.values()) {
+    const prev = result.get(mac);
+    if (!prev || entry.lastUpdate > prev.lastUpdate) result.set(mac, entry);
   }
 
   return result;

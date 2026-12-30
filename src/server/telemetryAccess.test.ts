@@ -89,6 +89,17 @@ describe.skipIf(!tsdb)('telemeetria omandiperioodide piires (live tsdb)', () => 
     }
   }));
 
+  it('Loisu: Eye sensorite korduv päring annab meelde jäetud tulemuse, mida kutsuja ei saa rikkuda', () => runAsTenant(LOISU, async () => {
+    const macs = (await prisma.deviceOwnership.findMany({ where: { kind: 'MAC' } })).map((o) => o.identifier);
+    const first = await fetchEyeTelemetry(macs);
+    const expected = structuredClone(first);
+    first.clear();
+    const started = Date.now();
+    const second = await fetchEyeTelemetry(macs);
+    expect(second).toEqual(expected);
+    expect(Date.now() - started).toBeLessThan(500); // täispäring kestab üle sekundi
+  }));
+
   it('võõras ettevõte: sama IMEI ajalugu on tühi', () => runAsTenant(T, async () => {
     expect(await fetchDeviceHistory(imei, 24 * 365 * 3)).toEqual([]);
   }));
