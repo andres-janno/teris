@@ -121,16 +121,47 @@ export async function fetchCellularTelemetry(imeis: string[]): Promise<Map<strin
     const { ids, froms, tos } = flatten(windows);
     if (ids.length === 0) return result;
 
+    // Enne iga perioodi viimane pakett (ajaindeksi järgi), siis ainult sellele eelnev ööpäev: seade saadab väljad koos.
+    // Kogu ajaloo sorteerimine (miljonid read) võttis 8–10 s.
     const rows = await tsdb.$queryRaw<RawMeasurementRow[]>`
-      SELECT DISTINCT ON (m.device, m.field)
-        m.device, m.measurement, m.field, m.value_bool, m.value_int, m.value_bigint, m.value_double, m.value_text, m.time
-      FROM measurements m
-      JOIN unnest(${ids}::text[], ${froms}::timestamptz[], ${tos}::timestamptz[]) AS w(device, valid_from, valid_to)
-        ON m.device = w.device AND m.time >= w.valid_from AND m.time < w.valid_to
-      WHERE m.measurement = 'data'
-      ORDER BY m.device, m.field, m.time DESC
+      WITH latest AS (
+        SELECT w.device, w.valid_from, (
+          SELECT m.time FROM measurements m
+          WHERE m.device = w.device AND m.measurement = 'data' AND m.time >= w.valid_from AND m.time < w.valid_to
+          ORDER BY m.time DESC LIMIT 1
+        ) AS t
+        FROM unnest(${ids}::text[], ${froms}::timestamptz[], ${tos}::timestamptz[]) AS w(device, valid_from, valid_to)
+      )
+      SELECT x.* FROM latest l
+      CROSS JOIN LATERAL (
+        SELECT DISTINCT ON (m.field)
+          m.device, m.measurement, m.field, m.value_bool, m.value_int, m.value_bigint, m.value_double, m.value_text, m.time
+        FROM measurements m
+        WHERE m.device = l.device AND m.measurement = 'data'
+          AND m.time <= l.t AND m.time > l.t - interval '1 day' AND m.time >= l.valid_from
+        ORDER BY m.field, m.time DESC
+      ) x
+      ORDER BY x.time
     `;
 
+    // Viimases ööpäevas asukohta polnud (nt GPS-i levi puudus): viimane teadaolev asukoht kogu perioodist
+    const positioned = new Set(rows.filter((r) => r.field === 'latitude').map((r) => r.device));
+    const lost = new Set(rows.map((r) => r.device).filter((id) => !positioned.has(id)));
+    if (lost.size > 0) {
+      const w = flatten(new Map([...windows].filter(([id]) => lost.has(id))));
+      rows.unshift(...await tsdb.$queryRaw<RawMeasurementRow[]>`
+        SELECT m.device, 'data' AS measurement, m.field, last(m.value_bool, m.time) AS value_bool, last(m.value_int, m.time) AS value_int,
+          last(m.value_bigint, m.time) AS value_bigint, last(m.value_double, m.time) AS value_double, last(m.value_text, m.time) AS value_text,
+          max(m.time) AS time
+        FROM measurements m
+        JOIN unnest(${w.ids}::text[], ${w.froms}::timestamptz[], ${w.tos}::timestamptz[]) AS w(device, valid_from, valid_to)
+          ON m.device = w.device AND m.time >= w.valid_from AND m.time < w.valid_to
+        WHERE m.measurement = 'data' AND m.field IN ('latitude', 'longitude')
+        GROUP BY m.device, m.field
+      `);
+    }
+
+    // Read on ajas kasvavalt: hilisem väärtus kirjutab varasema üle
     for (const row of rows) {
       const entry = (result.get(row.device) ?? { lastUpdate: '' }) as LiveFields;
       const value = coalesceValue(row);
