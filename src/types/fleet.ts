@@ -138,10 +138,10 @@ export interface TelemetryDevice {
   reportsWhenParked?: boolean; // saadab ka seisu ajal → toite ja vaikimise kontroll sõitude vahedes
 
   // Reaalaja telemeetria
-  // 'eye_sensor' seadmetel hoiab batteryVoltage aku TASET %-des (mitte V),
-  // kuna Eye sensor ei raporteeri pinget, vaid protsenti — tsdb ainuke
-  // saadaolev aku-mõõdik selle seadmetüübi jaoks.
-  batteryVoltage: number;        // V (cellular) või % (eye_sensor)
+  // Aku näit puudub (undefined), kui seade seda ei saatnud; 0 V on päris näit (toide katkestatud).
+  // Eye sensori näit sõltub vahendavast GPS-seadmest: osa saadab pinge, osa protsendi.
+  batteryVoltage?: number;       // V
+  batteryPercent?: number;       // % — ainult 'eye_sensor'
   eyeTemperatureC?: number;      // °C — ainult 'eye_sensor'
   eyeHumidityPercent?: number;   // % — ainult 'eye_sensor'
   eyeMagnetClosed?: boolean;     // Magnetkontakt suletud — ainult 'eye_sensor'
@@ -176,7 +176,7 @@ export interface EnrichedVehicle extends Vehicle {
   altitude?: number;
   telemetry: {
     deviceId: string;
-    batteryVoltage: number;
+    batteryVoltage?: number;
     fuelLevelPct: number;
     fuelConsumptionLh?: number;
     engineRpm?: number;

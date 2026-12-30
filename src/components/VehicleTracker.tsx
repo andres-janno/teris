@@ -24,6 +24,7 @@ import {
   History
 } from 'lucide-react';
 import { api } from '../services/api';
+import { batteryText } from '../services/fleet';
 import { startLoad, trackLoad } from '../services/backgroundLoad';
 import { DeviceAssignmentRegister } from './DeviceAssignmentRegister';
 import { TripRegister } from './TripRegister';
@@ -750,7 +751,6 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
       imei: devConnectivity === 'cellular' ? devImei.trim() : undefined,
       simNumber: devConnectivity === 'cellular' ? (devSim.trim() || '+372 5...') : undefined,
       macAddress: devConnectivity === 'eye_sensor' ? devMac.trim().toUpperCase() : undefined,
-      batteryVoltage: devConnectivity === 'eye_sensor' ? 3.0 : 27.5,
       fuelLevelPct: 100,
       ignition: false,
       hydraulicActive: false,
@@ -1493,7 +1493,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                   <div className="grid grid-cols-4 gap-1.5 rounded-sm bg-muted p-2">
                     <GaugeItem icon={<Gauge size={14} />} label="Kiirus" value={`${v.speedKmH.toFixed(1)} km/h`} />
                     <GaugeItem icon={<Fuel size={14} />} label="Kütus" value={`${v.telemetry.fuelLevelPct}%`} />
-                    <GaugeItem icon={<Battery size={14} />} label="Aku" value={`${v.telemetry.batteryVoltage} V`} />
+                    <GaugeItem icon={<Battery size={14} />} label="Aku" value={batteryText(v.telemetry)} />
                     <GaugeItem icon={<Activity size={14} />} label="Pöörded" value={`${v.telemetry.engineRpm || 0} rpm`} />
                   </div>
                 ) : (
@@ -1699,7 +1699,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
 
                 {isEyeSensor ? (
                   <Card variant="tile" padding="sm" className="grid grid-cols-3 gap-1.5 text-xs leading-natural">
-                    <TelemetryItem label="Aku tase:">{dev.batteryVoltage}%</TelemetryItem>
+                    <TelemetryItem label={dev.batteryVoltage == null && dev.batteryPercent != null ? 'Aku tase:' : 'Aku pinge:'}>{batteryText(dev)}</TelemetryItem>
                     {dev.eyeTemperatureC != null && (
                       <TelemetryItem label="Temperatuur:">{dev.eyeTemperatureC}°C</TelemetryItem>
                     )}
@@ -1713,7 +1713,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                   </Card>
                 ) : (
                   <Card variant="tile" padding="sm" className="grid grid-cols-3 gap-1.5 text-xs leading-natural">
-                    <TelemetryItem label="Aku pinge:">{dev.batteryVoltage} V</TelemetryItem>
+                    <TelemetryItem label="Aku pinge:">{batteryText(dev)}</TelemetryItem>
                     <TelemetryItem label="Satelliite:">{dev.satelliteCount} SAT</TelemetryItem>
                     <TelemetryItem label="Süüde:">{dev.ignition ? 'SEES' : 'VÄLJAS'}</TelemetryItem>
                     <div className={TELEMETRY_TIME} title="Viimane seadmelt saadud andmepakett">

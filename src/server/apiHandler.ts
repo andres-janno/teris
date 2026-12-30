@@ -983,9 +983,9 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
         if (isEye) {
           return {
             ...base,
-            // eye_sensor: batteryVoltage hoiab siin aku TASET %-des (mitte V) —
-            // tsdb annab ainult protsendi, mitte pinget selle seadmetüübi jaoks.
-            batteryVoltage: Number(effectiveLive?.eye_battery_percent ?? 0),
+            // vahendav GPS-seade saadab anduri aku kohta kas pinge või protsendi; puuduvat näitu nulliks ei tehta
+            batteryVoltage: effectiveLive?.eye_battery_v != null ? Number(effectiveLive.eye_battery_v) : undefined,
+            batteryPercent: effectiveLive?.eye_battery_percent != null ? Number(effectiveLive.eye_battery_percent) : undefined,
             eyeTemperatureC: effectiveLive?.eye_temperature_c != null ? Number(effectiveLive.eye_temperature_c) : undefined,
             eyeHumidityPercent: effectiveLive?.eye_humidity_percent != null ? Number(effectiveLive.eye_humidity_percent) : undefined,
             eyeMagnetClosed: typeof effectiveLive?.eye_magnet_closed === 'boolean' ? effectiveLive.eye_magnet_closed : undefined,
@@ -1002,7 +1002,7 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
 
         return {
           ...base,
-          batteryVoltage: Number(effectiveLive?.external_voltage_v ?? 0),
+          batteryVoltage: effectiveLive?.external_voltage_v != null ? Number(effectiveLive.external_voltage_v) : undefined,
           fuelLevelPct: 0,
           // hydraulicActive: telemetry_tsdb ei anna selle jaoks (io_194) teadaolevat tähendust
           ignition: Boolean(effectiveLive?.ignition),

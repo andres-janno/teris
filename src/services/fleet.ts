@@ -35,7 +35,7 @@ export function enrichVehicles(
         deviceId: device
           ? `${device.model} (${device.connectivityType === 'eye_sensor' ? device.macAddress : device.imei?.slice(-4)})`
           : 'PAIGALDAMATA',
-        batteryVoltage: device?.batteryVoltage ?? 0,
+        batteryVoltage: device?.batteryVoltage,
         fuelLevelPct: device?.fuelLevelPct ?? 0,
         fuelConsumptionLh: device?.fuelConsumptionLh ?? 0,
         engineRpm: device?.engineRpm ?? 0,
@@ -57,4 +57,12 @@ export function enrichVehicles(
       } : undefined
     };
   });
+}
+
+/** Aku näit tekstina: pinge, selle puudumisel tase protsentides, näidu puudumisel kriips. */
+export function batteryText(d: { batteryVoltage?: number; batteryPercent?: number }): string {
+  const fmt = (n: number, digits: number) => n.toLocaleString('et-EE', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  if (d.batteryVoltage != null) return `${fmt(d.batteryVoltage, 2)} V`;
+  if (d.batteryPercent != null) return `${fmt(d.batteryPercent, 0)}%`;
+  return '–';
 }
