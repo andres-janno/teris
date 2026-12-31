@@ -56,6 +56,18 @@ const cropBlocks: { key: string; label: string; icon: string; groups: CropGroup[
 
 // Neli veergu täidavad akna ülejäänud kõrguse (iga veeru tabel kerib eraldi); kitsamal kui 1400px 2/1 veergu ja leht kerib tervikuna
 const CROP_GROUPS = 'grid min-h-0 flex-1 grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.1fr)] grid-rows-[minmax(0,1fr)] gap-3 max-[1881px]:flex-none max-[1881px]:grid-cols-2 max-[1881px]:grid-rows-none max-[1881px]:items-start max-[961px]:grid-cols-1';
+
+// Kitsal ekraanil (kuni 1000 px) ei mahu külvinorm ja saagiootus omaette veergudesse: need on siis väikese reana nime all
+const WIDE_ONLY = 'max-[1001px]:hidden';
+const ratesText = (seedRateKgHa?: number | null, yieldTonsHa?: number | null) =>
+  [
+    seedRateKgHa ? `${formatDecimal(seedRateKgHa, 2, 0)} kg/ha` : '',
+    yieldTonsHa ? `${formatDecimal(yieldTonsHa, 2, 0)} t/ha` : ''
+  ].filter(Boolean).join(' · ');
+const RatesLine: React.FC<{ seedRateKgHa?: number | null; yieldTonsHa?: number | null }> = ({ seedRateKgHa, yieldTonsHa }) => {
+  const text = ratesText(seedRateKgHa, yieldTonsHa);
+  return text ? <div className={cn(cellSubStackedClass, 'tabular-nums min-[1001px]:hidden')} title="Külvinorm ja saagiootus">{text}</div> : null;
+};
 // Kultuuri/sordi andmeridade nimelahtri alamosa: kultuuri värvitriip tuleb lahtri --crop-color-ist (crop-bar), polster vasakul
 const CROP_ROW_CELLS = '[&>td]:py-0.5 [&>td]:text-xs';
 // Kultuuri ja sortide vahel joont pole (kultuuri rida, kui sorte on, ja iga sordi rida peale viimase)
@@ -800,8 +812,8 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                           <TableRow>
                             <TableHead>Kultuur</TableHead>
                             <TableHead numeric className="px-1.5 whitespace-normal">Pind, ha</TableHead>
-                            <TableHead numeric className="px-1.5 whitespace-normal">Külvinorm, kg/ha</TableHead>
-                            <TableHead numeric className="px-1.5 whitespace-normal">Saagiootus, t/ha</TableHead>
+                            <TableHead numeric className={cn('px-1.5 whitespace-normal', WIDE_ONLY)}>Külvinorm, kg/ha</TableHead>
+                            <TableHead numeric className={cn('px-1.5 whitespace-normal', WIDE_ONLY)}>Saagiootus, t/ha</TableHead>
                             <TableHead actions><span className="sr-only">Tegevused</span></TableHead>
                           </TableRow>
                         </TableHeader>
@@ -819,6 +831,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                       <span className={cn(tableNameClass, 'font-medium leading-4')}>{crop.name}</span>
                                     </div>
                                     {crop.scientificName && <div className={cn(cellSubStackedClass, 'italic')}>{crop.scientificName}</div>}
+                                    <RatesLine seedRateKgHa={crop.defaultSeedRateKgHa} yieldTonsHa={crop.defaultYieldTonsHa} />
                                     <div className={cn(tableSubTagsClass, 'mt-0')}>
                                       <Badge tone={crop.isWinterCrop ? 'info' : 'neutral'}>
                                         {crop.isWinterCrop ? '❄️ Talivili' : '☀️ Suvivili'}
@@ -830,10 +843,10 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                   <TableCell numeric className={cn('px-1.5', !(acreageHa > 0) && tableMutedClass)}>
                                     {acreageHa > 0 ? formatDecimal(acreageHa) : '–'}
                                   </TableCell>
-                                  <TableCell numeric className={cn('px-1.5', !crop.defaultSeedRateKgHa && tableMutedClass)}>
+                                  <TableCell numeric className={cn('px-1.5', WIDE_ONLY, !crop.defaultSeedRateKgHa && tableMutedClass)}>
                                     {crop.defaultSeedRateKgHa ? formatDecimal(crop.defaultSeedRateKgHa, 2, 0) : '–'}
                                   </TableCell>
-                                  <TableCell numeric className={cn('px-1.5', !crop.defaultYieldTonsHa && tableMutedClass)}>
+                                  <TableCell numeric className={cn('px-1.5', WIDE_ONLY, !crop.defaultYieldTonsHa && tableMutedClass)}>
                                     {crop.defaultYieldTonsHa ? formatDecimal(crop.defaultYieldTonsHa, 2, 0) : '–'}
                                   </TableCell>
                                   <TableCell actions>
@@ -878,14 +891,15 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                       <TableCell wrap className="crop-bar pl-6" style={cropStyle} title={variety.notes || undefined}>
                                         <span className="font-medium text-foreground">{variety.name}</span>
                                         {details && <div className={cellSubStackedClass}>{details}</div>}
+                                        <RatesLine seedRateKgHa={variety.recommendedSeedRateKgHa} yieldTonsHa={variety.potentialYieldTonsHa} />
                                       </TableCell>
                                       <TableCell numeric className={cn('px-1.5', !(varietyHa > 0) && tableMutedClass)}>
                                         {varietyHa > 0 ? formatDecimal(varietyHa) : '–'}
                                       </TableCell>
-                                      <TableCell numeric className={cn('px-1.5', !variety.recommendedSeedRateKgHa && tableMutedClass)}>
+                                      <TableCell numeric className={cn('px-1.5', WIDE_ONLY, !variety.recommendedSeedRateKgHa && tableMutedClass)}>
                                         {variety.recommendedSeedRateKgHa ? formatDecimal(variety.recommendedSeedRateKgHa, 2, 0) : '–'}
                                       </TableCell>
-                                      <TableCell numeric className={cn('px-1.5', !variety.potentialYieldTonsHa && tableMutedClass)}>
+                                      <TableCell numeric className={cn('px-1.5', WIDE_ONLY, !variety.potentialYieldTonsHa && tableMutedClass)}>
                                         {variety.potentialYieldTonsHa ? formatDecimal(variety.potentialYieldTonsHa, 2, 0) : '–'}
                                       </TableCell>
                                       <TableCell actions>
