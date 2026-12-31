@@ -27,6 +27,7 @@ import { escapeHtml } from '../lib/escapeHtml';
 import type { MapPhotoDto } from '../services/attachmentTypes';
 import { clusterPhotos } from '../services/photoClusters';
 import { fuelText, rpmText } from '../services/fleet';
+import { popupShift } from '../services/popupPan';
 import { buildPhotoPopup } from './attachments/mapPhotoPopup';
 
 const NO_VEHICLE_TRACKS: CultivationPass[] = [];
@@ -244,6 +245,14 @@ export const MapView: React.FC<MapViewProps> = ({
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     L.control.scale({ imperial: false, metric: true, position: 'bottomleft' }).addTo(map);
     map.on('zoomend', () => setMapZoom(map.getZoom()));
+    // Hüpik ei tohi jääda ujuvpaneelide (hooaeg, kaardikihid) alla; Leafleti enda autoPan paneele ei tunne, seega on see hüpikutel väljas
+    map.on('popupopen', (e) => {
+      const el = e.popup.getElement();
+      if (!el) return;
+      const panels = document.querySelectorAll('.map-top-left-stack > *, .map-top-right-stack > *');
+      const { x, y } = popupShift(el.getBoundingClientRect(), map.getContainer().getBoundingClientRect(), [...panels].map((n) => n.getBoundingClientRect()));
+      if (x || y) map.panBy([-x, -y]);
+    });
 
     // Mouse coordinates tracker
     map.on('mousemove', (e) => {
@@ -668,7 +677,7 @@ export const MapView: React.FC<MapViewProps> = ({
           <div class="popup-row"><span>Mootor:</span> <strong>${rpmText(vehicle.telemetry)}</strong></div>
           ${vehicle.notes ? `<div class="popup-note">📝 ${vehicle.notes}</div>` : ''}
         </div>
-      `);
+      `, { autoPan: false });
 
       marker.addTo(layerGroup);
     });
@@ -915,7 +924,7 @@ export const MapView: React.FC<MapViewProps> = ({
           ${poi.accessNotes ? `<div class="popup-note">${poi.accessNotes}</div>` : ''}
           ${poi.warehouse ? `<div class="popup-row"><span>Ladu:</span> <strong>${escapeHtml(poi.warehouse.name)}</strong></div><button type="button" class="map-popup-btn poi-warehouse-link">Ava laoseis</button>` : ''}
         </div>
-      `);
+      `, { autoPan: false });
 
       if (poi.warehouse) {
         const whId = poi.warehouse.id;
@@ -1014,7 +1023,7 @@ export const MapView: React.FC<MapViewProps> = ({
           map.fitBounds(L.latLngBounds(items.map((p) => [p.lat, p.lng] as [number, number])).pad(0.3), { maxZoom: 19 });
           return;
         }
-        L.popup({ maxWidth: 280 }).setLatLng(marker.getLatLng()).setContent(buildPhotoPopup(items, (p) => onOpenPhotoRef.current?.(p))).openOn(map);
+        L.popup({ maxWidth: 280, autoPan: false }).setLatLng(marker.getLatLng()).setContent(buildPhotoPopup(items, (p) => onOpenPhotoRef.current?.(p))).openOn(map);
       });
       marker.addTo(layerGroup);
     }
