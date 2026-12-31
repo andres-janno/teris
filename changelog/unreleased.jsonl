@@ -1,2 +1,0 @@
-{"commit":"382d2a2","date":"2026-12-31","type":"FIX","area":"Kaart","text":"Põllu infokast ei jää enam hooaja ega kaardikihtide paneeli alla: põllul klõpsates nihkub kaart nii, et kogu kast on näha."}
-{"commit":"382d2a2","date":"2026-12-31","type":"IMPROVEMENT","area":"Kaart","text":"Telefonis on hooaja ja kaardikihtide paneel kaardi avamisel kokku pandud, et kaart oleks näha. Kui paneeli ise avad, jääb see valik meelde."}
