@@ -1,3 +1,0 @@
-{"commit":"5f22685","date":"2026-12-31","type":"FIX","area":"Kultuurid","text":"Kultuuride tabelis on kõik veerud näha: külvinorm ja saagiootus ei jää enam nuppude alla, ühikud on veeru päises. Kitsamal ekraanil on tabelid kahes veerus."}
-{"commit":"5f22685","date":"2026-12-31","type":"FIX","area":"Kasutajaliides","text":"Tumedas vaates on logo tekst ja tumedat värvi masinate ikoonid loetavad."}
-{"commit":"5f22685","date":"2026-12-31","type":"IMPROVEMENT","area":"Kasutajaliides","text":"Pindalad, kiirused, laiused ja temperatuurid on kõikjal komaga, nagu mujal rakenduses."}
