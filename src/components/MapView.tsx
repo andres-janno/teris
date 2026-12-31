@@ -1270,8 +1270,8 @@ export const MapView: React.FC<MapViewProps> = ({
         className={cn('leaflet-map-container h-full w-full', (isAddPoiMode || soilDraw) && 'cursor-crosshair')}
       />
 
-      {/* Floating coordinates bar */}
-      <Card ref={coordsDisplayRef} variant="floating" padding="none" className="pointer-events-none absolute bottom-6 left-20 z-800 rounded-md px-3 py-1.5 font-mono text-xs leading-natural text-muted-foreground">
+      {/* Hiirekursori koordinaadid; telefonis peidetud (kursorit pole ja riba jääks suuminuppude alla) */}
+      <Card ref={coordsDisplayRef} variant="floating" padding="none" className="pointer-events-none max-sm:hidden absolute bottom-6 left-20 z-800 rounded-md px-3 py-1.5 font-mono text-xs leading-natural text-muted-foreground">
         WGS84: 58.13800, 25.88200 | L-EST97: X 532800 Y 6531200
       </Card>
 
