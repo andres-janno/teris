@@ -2,7 +2,6 @@ import { UNDETERMINED_CROP_COLOR, DEFAULT_VEHICLE_COLOR } from '../lib/dataColor
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
-  Calendar,
   Pencil,
   Crosshair,
   Check,
@@ -19,8 +18,10 @@ import type { BaseMapLayerId } from '../types/map';
 import { FieldShapeModal } from './FieldShapeModal';
 import { FieldIdentityCell } from './FieldIdentityCell';
 import { UNDERSOWING_LABELS, type Undersowing } from '../services/priaCropName';
-import { Button, Card, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, ToggleGroup, ToggleGroupItem, FilterClear, SearchInput, CheckboxField, Select, clickOnActivationKey, HelpHint, ChipButton, PageHeader, cn } from './ui';
-import { cellSubStackedClass, tableMutedClass, statChipLabelClass, statChipNumClass, statChipSubClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass } from './ui/variants';
+import { Button, Card, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, FilterClear, SearchInput, CheckboxField, Select, clickOnActivationKey, HelpHint, ChipButton, PageHeader, cn } from './ui';
+import { cellSubStackedClass, tableMutedClass, statChipLabelClass, statChipNumClass, statChipSubClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass } from './ui/variants';
+import { SeasonPicker } from './SeasonPicker';
+import { downloadCsv } from '../lib/csv';
 
 // Kultuurigrupi pealkiri ja pindala (täisleht: 13px / min-laius 240px, number 14px).
 const GROUP_TITLE = 'mr-2 inline-flex min-w-[min(240px,100%)] items-baseline gap-1.5 text-sm font-semibold leading-natural text-muted-foreground';
@@ -304,30 +305,13 @@ function cropSummaryKey(cropText: string): string {
 
   const handleExportCsv = () => {
     const headers = ['ID', 'Põllu Nimi', 'Põllu Nr (PRIA)', 'PRIA Massiiv', 'Kataster', 'Operaator', `Pindala ${selectedYear} (ha)`, `Kultuur ${selectedYear}`, 'Aastate Ajalugu'];
-    const rows = [...masterFields].sort(compareFieldNumbers).map((f) => {
-      const yearRec = f.history.find(h => h.year === selectedYear);
-      const historyStr = f.history.map(h => `${h.year}: ${h.areaHa}ha (${h.crop})`).join('; ');
+    downloadCsv(`teris_poldude_register_${selectedYear}.csv`, headers, [...masterFields].sort(compareFieldNumbers).map((f) => {
+      const yearRec = f.history.find((h) => h.year === selectedYear);
       return [
-        `"${f.id}"`,
-        `"${f.name}"`,
-        `"${f.num || ''}"`,
-        `"${f.fieldCode}"`,
-        `"${f.cadastralCode || ''}"`,
-        `"${f.operatorName || ''}"`,
-        yearRec ? yearRec.areaHa : 0,
-        `"${yearRec ? yearRec.crop : ''}"`,
-        `"${historyStr}"`
-      ].join(',');
-    });
-
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `agrimap_poldude_register_${selectedYear}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+        f.id, f.name, f.num, f.fieldCode, f.cadastralCode, f.operatorName, yearRec ? yearRec.areaHa : 0, yearRec?.crop,
+        f.history.map((h) => `${h.year}: ${h.areaHa}ha (${h.crop})`).join('; ')
+      ];
+    }));
   };
 
   const cropSummaryContent = (
@@ -397,25 +381,7 @@ function cropSummaryKey(cropText: string): string {
           <div className={registerHeaderControlsClass}>
             {/* Year Selector Tabs */}
             <div className={yearSelectorGroupClass}>
-              <span className={yearLabelClass}>
-                <Calendar size={15} />
-                <span>Hooaeg:</span>
-              </span>
-              <ToggleGroup variant="pills" aria-label="Hooaasta" value={String(selectedYear)} onValueChange={(v) => onSelectYear(Number(v))}>
-                {availableYearsList.map((yr) => {
-                  const isLocked = seasons.find((s) => s.year === yr)?.isLocked ?? false;
-                  return (
-                    <ToggleGroupItem
-                      key={yr}
-                      value={String(yr)}
-                      title={`${yr}. a hooaeg ${isLocked ? '(Suletud muudatusteks)' : '(Aktiivne)'}`}
-                    >
-                      {yr}
-                      {isLocked && <Lock size={10} />}
-                    </ToggleGroupItem>
-                  );
-                })}
-              </ToggleGroup>
+              <SeasonPicker years={availableYearsList} value={selectedYear} onChange={onSelectYear} seasons={seasons} />
               <div className={registerIoButtonsClass}>
                 <Button
                   size="sm"

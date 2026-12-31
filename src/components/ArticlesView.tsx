@@ -1,6 +1,6 @@
 // src/components/ArticlesView.tsx — laoarvestus täislehena: artiklid, laokanded, laod
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Package, Plus, Download, Pencil, Trash2, Calendar, Lock, GitMerge, Tags, Link2, Warehouse as WarehouseIcon } from 'lucide-react';
+import { Package, Plus, Download, Pencil, Trash2, GitMerge, Tags, Link2, Warehouse as WarehouseIcon } from 'lucide-react';
 import { api } from '../services/api';
 import { startLoad } from '../services/backgroundLoad';
 import { confirmDialog, alertDialog } from './ConfirmDialog';
@@ -24,7 +24,9 @@ import { WarehousesPanel } from './WarehousesPanel';
 import { formatQty } from '../services/units';
 import { articlePriaMatch, ARTICLE_PRIA_STATE_LABEL, type ArticlePriaState } from '../services/articlePria';
 import { Badge, type BadgeTone, Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, PageHeader, Dialog, DialogBody, DialogContent, DialogHeader, CheckboxField } from './ui';
-import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellBadgeClass, overuseClass, stockQtyClass, cellSubClass } from './ui/variants';
+import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, cellBadgeClass, overuseClass, stockQtyClass, cellSubClass } from './ui/variants';
+import { SeasonPicker } from './SeasonPicker';
+import { downloadCsv } from '../lib/csv';
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
 
 const fmtQty = formatQty;
@@ -165,30 +167,11 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
 
   const exportCsv = () => {
     const headers = ['ID', 'Kategooria', 'Täpsustus', 'PRIA vaste', 'Nimetus', 'Tootja', 'Ühik', 'Laoseis', ...(canManageFinance ? ['Laoväärtus'] : []), 'Planeeritud', 'Kasutatud', 'Ala/ülekulu', 'Aktiivne', 'Kandeid', 'Märkus'];
-    const rows = filtered.map((m) => [
-      `"${m.id}"`,
-      `"${m.category.name}"`,
-      `"${refinement(m)}"`,
-      `"${articlePriaMatch(m)?.label ?? ''}"`,
-      `"${m.name}"`,
-      `"${m.manufacturer ?? ''}"`,
-      `"${m.unit}"`,
-      m.stockQty ?? 0,
-      ...(canManageFinance ? [m.stockValue ?? 0] : []),
-      m.plannedQty ?? 0,
-      m.usedQty ?? 0,
-      diffQty(m),
-      m.isActive ? 'jah' : 'ei',
-      m.usageCount ?? 0,
-      `"${m.notes ?? ''}"`
-    ].join(','));
-    const csvContent = 'data:text/csv;charset=utf-8,﻿' + [headers.join(','), ...rows].join('\n');
-    const link = document.createElement('a');
-    link.setAttribute('href', encodeURI(csvContent));
-    link.setAttribute('download', 'teris_materjalide_register.csv');
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    downloadCsv('teris_materjalide_register.csv', headers, filtered.map((m) => [
+      m.id, m.category.name, refinement(m), articlePriaMatch(m)?.label, m.name, m.manufacturer, m.unit,
+      m.stockQty ?? 0, ...(canManageFinance ? [m.stockValue ?? 0] : []), m.plannedQty ?? 0, m.usedQty ?? 0, diffQty(m),
+      m.isActive ? 'jah' : 'ei', m.usageCount ?? 0, m.notes
+    ]));
   };
 
   return (
@@ -230,25 +213,7 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
             {tab === 'articles' && (<>
             <div className={registerHeaderControlsClass}>
               <div className={yearSelectorGroupClass}>
-                <span className={yearLabelClass}>
-                  <Calendar size={15} />
-                  <span>Hooaeg:</span>
-                </span>
-                <ToggleGroup variant="pills" aria-label="Hooaasta" value={String(selectedYear)} onValueChange={(v) => onSelectYear(Number(v))}>
-                  {availableYearsList.map((yr) => {
-                    const isLocked = seasons.find((s) => s.year === yr)?.isLocked ?? false;
-                    return (
-                      <ToggleGroupItem
-                        key={yr}
-                        value={String(yr)}
-                        title={`${yr}. a hooaeg ${isLocked ? '(Suletud muudatusteks)' : '(Aktiivne)'}`}
-                      >
-                        {yr}
-                        {isLocked && <Lock size={10} />}
-                      </ToggleGroupItem>
-                    );
-                  })}
-                </ToggleGroup>
+                <SeasonPicker years={availableYearsList} value={selectedYear} onChange={onSelectYear} seasons={seasons} />
                 <div className={registerIoButtonsClass}>
                   {canManageFinance && (
                     <Button size="sm" onClick={() => setShowCategories(true)} title="Artikli kategooriate haldus">

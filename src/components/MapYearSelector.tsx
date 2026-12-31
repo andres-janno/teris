@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { Calendar, Sprout, ChevronDown, ChevronUp, Filter, Lock } from 'lucide-react';
+import { Calendar, Sprout, ChevronDown, ChevronUp, Filter } from 'lucide-react';
 import type { FieldCollection } from '../types/field';
 import type { FarmingSeason } from '../types/season';
 import { DEFAULT_FIELD_COLOR } from '../lib/dataColors';
 import { getCropColor } from '../services/cropColors';
-import { Badge, Card, CardButton, Button, ChipButton, ToggleGroup, ToggleGroupItem, clickOnActivationKey, cn } from './ui';
+import { Badge, Card, CardButton, Button, ChipButton, clickOnActivationKey, cn } from './ui';
+import { SeasonPicker } from './SeasonPicker';
 import { collapsedPanelButtonClass, mapPanelTitleClass } from './ui/variants';
 import { usePanelOpen } from '../lib/mapPrefs';
 
@@ -126,21 +127,7 @@ export const MapYearSelector: React.FC<MapYearSelectorProps> = ({
       </div>
 
       {/* Season Selection Pills */}
-      <ToggleGroup className="self-start" variant="pills" aria-label="Hooaasta" value={String(selectedYear)} onValueChange={(v) => onSelectYear(Number(v))}>
-        {availableYears.map((year) => {
-          const isLocked = seasons.find((s) => s.year === year)?.isLocked ?? false;
-          return (
-            <ToggleGroupItem
-              key={year}
-              value={String(year)}
-              title={`${year}. a hooaeg ${isLocked ? '(Suletud muudatusteks)' : '(Aktiivne)'}`}
-            >
-              {year}
-              {isLocked && <Lock size={10} />}
-            </ToggleGroupItem>
-          );
-        })}
-      </ToggleGroup>
+      <SeasonPicker className="self-start" hideLabel years={availableYears} value={selectedYear} onChange={onSelectYear} seasons={seasons} />
 
       {/* Integrated Crop Legend Section */}
       <div className="flex flex-col gap-2 border-t border-border pt-2">

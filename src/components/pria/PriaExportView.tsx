@@ -1,6 +1,6 @@
 // src/components/pria/PriaExportView.tsx — Põllutööd → PRIA: kanded, mida saab e-põlluraamatusse saata; toomine, sidumine, saatmine.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Download, Send, Link2, RefreshCw } from 'lucide-react';
+import { Download, Send, Link2, RefreshCw } from 'lucide-react';
 import { api } from '../../services/api';
 import { formatDate, formatDateTimeTallinn } from '../../services/dateFormat';
 import { formatQty } from '../../services/units';
@@ -8,9 +8,10 @@ import type { AuthUser } from '../../types/auth';
 import type { PriaAccess, PriaEntryStatus, PriaFetchSummary, PriaOverview, PriaOverviewRow, PriaSendResult } from '../../types/pria';
 import {
   Alert, Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogBody, DialogFooter, EmptyState, FilterBar, FilterBarItem, FilterClear, FilterSelect, PageHeader,
-  Select, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, ToggleGroup, ToggleGroupItem, Badge
+  Select, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge
 } from '../ui';
-import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, yearSelectorGroupClass, yearLabelClass } from '../ui/variants';
+import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, yearSelectorGroupClass } from '../ui/variants';
+import { SeasonPicker } from '../SeasonPicker';
 import { PriaStatusBadge } from './PriaStatusBadge';
 import { PriaFieldLinkDialog } from './PriaFieldLinkDialog';
 import { PersonalCodeDialog } from './PersonalCodeDialog';
@@ -151,10 +152,7 @@ export function PriaExportView({ year, availableYears, onSelectYear, onOpenWork,
           <div className={boardContentClass}>
             <div className="flex flex-wrap items-center gap-2.5">
               <div className={yearSelectorGroupClass}>
-                <span className={yearLabelClass}><Calendar size={15} /><span>Hooaeg:</span></span>
-                <ToggleGroup variant="pills" aria-label="Hooaasta" disabled={busy !== null} value={String(year)} onValueChange={(v) => v && onSelectYear(Number(v))}>
-                  {availableYears.map((y) => <ToggleGroupItem key={y} value={String(y)}>{y}</ToggleGroupItem>)}
-                </ToggleGroup>
+                <SeasonPicker years={availableYears} value={year} onChange={onSelectYear} disabled={busy !== null} />
               </div>
               {accessLine()}
             </div>

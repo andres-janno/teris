@@ -13,8 +13,6 @@ import {
   Trash2,
   Tag,
   Sparkles,
-  Calendar,
-  Lock,
   Download
 } from 'lucide-react';
 import type { Crop, CropVariety, CropGroup } from '../types/crop';
@@ -27,8 +25,10 @@ import { pickCropColor } from '../services/cropColors';
 import { alertDialog, confirmDialog } from './ConfirmDialog';
 import { seasonSelectorYears } from '../types/season';
 import { UNDERSOWING_LABELS, defaultPriaVariantName, type Undersowing } from '../services/priaCropName';
-import { Button, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge, ToggleGroup, ToggleGroupItem, NumberInput, SearchInput, CheckboxField, Field, FieldRow, FormGrid, Input, Select, SectionTitle, PageHeader, cn } from './ui';
-import { cellSubStackedClass, tableNameClass, tableTitleLineClass, tableSubTagsClass, tableMutedClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, dialogHeaderControlsClass, dialogActionsBarClass } from './ui/variants';
+import { Button, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge, NumberInput, SearchInput, CheckboxField, Field, FieldRow, FormGrid, Input, Select, SectionTitle, PageHeader, cn } from './ui';
+import { cellSubStackedClass, tableNameClass, tableTitleLineClass, tableSubTagsClass, tableMutedClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, dialogHeaderControlsClass, dialogActionsBarClass } from './ui/variants';
+import { SeasonPicker } from './SeasonPicker';
+import { downloadCsv } from '../lib/csv';
 
 interface CropRegisterModalProps {
   isOpen: boolean;
@@ -177,26 +177,11 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
 
   const handleExportCsv = () => {
     const headers = ['ID', 'Kultuur', 'Ladinakeelne nimi', 'Grupp', 'PRIA kood', 'Talivili', 'Külvinorm (kg/ha)', 'Saagiootus (t/ha)', `Külvipind ${selectedYear} (ha)`, 'Sordid'];
-    const rows = [...crops].sort((a, b) => a.name.localeCompare(b.name, 'et')).map((c) => [
-      `"${c.id}"`,
-      `"${c.name}"`,
-      `"${c.scientificName || ''}"`,
-      `"${CROP_GROUP_CONFIG[c.group]?.label || c.group}"`,
-      `"${c.priaCode || ''}"`,
-      c.isWinterCrop ? 'jah' : 'ei',
-      c.defaultSeedRateKgHa ?? '',
-      c.defaultYieldTonsHa ?? '',
-      (cropAcreageMap[c.id] || 0).toFixed(2),
-      `"${(c.varieties || []).map((v) => v.name).join('; ')}"`
-    ].join(','));
-
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows].join('\n');
-    const link = document.createElement('a');
-    link.setAttribute('href', encodeURI(csvContent));
-    link.setAttribute('download', `agrimap_kultuuride_register_${selectedYear}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    downloadCsv(`teris_kultuuride_register_${selectedYear}.csv`, headers, [...crops].sort((a, b) => a.name.localeCompare(b.name, 'et')).map((c) => [
+      c.id, c.name, c.scientificName, CROP_GROUP_CONFIG[c.group]?.label || c.group, c.priaCode, c.isWinterCrop ? 'jah' : 'ei',
+      c.defaultSeedRateKgHa, c.defaultYieldTonsHa, Math.round((cropAcreageMap[c.id] || 0) * 100) / 100,
+      (c.varieties || []).map((v) => v.name).join('; ')
+    ]));
   };
 
   // Filtered crops list
@@ -428,25 +413,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
             <div className={yearSelectorGroupClass}>
               {onSelectYear && (
                 <>
-                  <span className={yearLabelClass}>
-                    <Calendar size={15} />
-                    <span>Hooaeg:</span>
-                  </span>
-                  <ToggleGroup variant="pills" aria-label="Hooaasta" value={String(selectedYear)} onValueChange={(v) => onSelectYear(Number(v))}>
-                    {availableYearsList.map((yr) => {
-                      const isLocked = seasons.find((s) => s.year === yr)?.isLocked ?? false;
-                      return (
-                        <ToggleGroupItem
-                          key={yr}
-                          value={String(yr)}
-                          title={`${yr}. a hooaeg ${isLocked ? '(Suletud muudatusteks)' : '(Aktiivne)'}`}
-                        >
-                          {yr}
-                          {isLocked && <Lock size={10} />}
-                        </ToggleGroupItem>
-                      );
-                    })}
-                  </ToggleGroup>
+                  <SeasonPicker years={availableYearsList} value={selectedYear} onChange={onSelectYear} seasons={seasons} />
                 </>
               )}
               <div className={registerIoButtonsClass}>

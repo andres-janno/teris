@@ -1,6 +1,6 @@
 // src/components/FieldsTableView.tsx — Põldude üldandmete tabel (omandisuhe, katastrid, mullastik, operaator)
 import React, { useEffect, useMemo, useState } from 'react';
-import { Layers, Calendar, Lock, Download, Plus, Trash2 } from 'lucide-react';
+import { Layers, Download, Plus, Trash2 } from 'lucide-react';
 import type { MasterField, FieldYearlyRecord } from '../types/fieldRegister';
 import { compareFieldNumbers } from '../types/fieldRegister';
 import type { FieldCadastralLink } from '../types/cadastre';
@@ -22,7 +22,9 @@ import { fmt0 } from '../services/weatherFormat';
 import { RESTRICTION_CSV_HEADERS, restrictionCsvColumns } from '../services/restrictionsFormat';
 import { Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, Badge, ToggleGroup, ToggleGroupItem, SearchInput, HelpHint, PageHeader, cn } from './ui';
 import type { BadgeTone } from './ui';
-import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerIoButtonsClass, registerActionsBarClass, searchFieldClass, yearSelectorGroupClass, yearLabelClass, cellSubClass, cellSubStackedClass, tableMutedClass } from './ui/variants';
+import { boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerIoButtonsClass, registerActionsBarClass, searchFieldClass, yearSelectorGroupClass, cellSubClass, cellSubStackedClass, tableMutedClass } from './ui/variants';
+import { SeasonPicker } from './SeasonPicker';
+import { downloadCsv } from '../lib/csv';
 
 // Kinnitatud Põllu veerg (laius 300px nagu Külvikorras), tekstiveerg ja jaluse kinnitatud lahtrid (z 3 kerimisel teiste jaluselahtrite kohal)
 const PIN_NAME_CELL = 'w-75 min-w-75 max-w-75 pin-edge-end';
@@ -212,26 +214,17 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
   ), [filteredRows]);
 
   const handleExportCsv = () => {
-    const round2csv = (v: number | null) => (v == null ? '' : Math.round(v * 100) / 100);
-    const esc = (v: string | number | undefined | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const round2csv = (v: number | null) => (v == null ? null : Math.round(v * 100) / 100);
     const headers = ['Nr', 'Põld', 'PRIA massiiv', `Pindala ${selectedYear} (ha)`, 'Kultuur', 'Sort', 'Planeeritud (t/ha)', 'Saak (t)', 'Saadud (t)', 'Tegelik (t/ha)', 'Omandisuhe',
       'Oma maa (ha)', 'Rendimaa (ha)', 'Omanik / rendileandja', 'Katastriüksused', 'Maamaks (€/a)', 'Rent (€/a)', 'Operaator', ...RESTRICTION_CSV_HEADERS];
-    const lines = filteredRows.map((r) => [
-      esc(r.field.num), esc(r.field.name), esc(r.field.fieldCode), r.rec.areaHa ?? '',
-      esc(isCropUndetermined(r.rec.crop) ? '' : r.rec.crop), esc(r.rec.cropVariety), r.rec.targetYieldTonsHa ?? '', round2csv(expectedTonnes(r.rec)), round2csv(harvestedTonnes(r.rec)), r.rec.actualYieldTonsHa ?? (r.rec.yieldFromLot ? esc('Selgub pärast kaalumist') : ''), esc(TENURE_LABEL[r.tenure]),
-      Math.round(r.ownedHa * 100) / 100, Math.round(r.rentedHa * 100) / 100, esc(r.owners.join('; ')),
-      esc(r.parcels.map((p) => p.cadastralCode).join('; ')), Math.round(r.landTaxEur), Math.round(r.rentFeeEur),
-      esc(r.field.operatorName), ...restrictionCsvColumns(r.rec.restrictions)
-    ].join(','));
-    const blob = new Blob(['﻿' + [headers.map(esc).join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `teris_pollud_${selectedYear}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadCsv(`teris_pollud_${selectedYear}.csv`, headers, filteredRows.map((r) => [
+      r.field.num, r.field.name, r.field.fieldCode, r.rec.areaHa,
+      isCropUndetermined(r.rec.crop) ? '' : r.rec.crop, r.rec.cropVariety, r.rec.targetYieldTonsHa, round2csv(expectedTonnes(r.rec)), round2csv(harvestedTonnes(r.rec)),
+      r.rec.actualYieldTonsHa ?? (r.rec.yieldFromLot ? 'Selgub pärast kaalumist' : ''), TENURE_LABEL[r.tenure],
+      Math.round(r.ownedHa * 100) / 100, Math.round(r.rentedHa * 100) / 100, r.owners.join('; '),
+      r.parcels.map((p) => p.cadastralCode).join('; '), Math.round(r.landTaxEur), Math.round(r.rentFeeEur),
+      r.field.operatorName, ...restrictionCsvColumns(r.rec.restrictions)
+    ]));
   };
 
   // Lukustatud hooajad, milles põllul on andmeid — selliseid põlde ei kustutata
@@ -276,25 +269,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
           <div className={boardContentClass}>
             <div className={registerHeaderControlsClass}>
               <div className={yearSelectorGroupClass}>
-                <span className={yearLabelClass}>
-                  <Calendar size={15} />
-                  <span>Hooaeg:</span>
-                </span>
-                <ToggleGroup variant="pills" aria-label="Hooaasta" value={String(selectedYear)} onValueChange={(v) => onSelectYear(Number(v))}>
-                  {availableYearsList.map((yr) => {
-                    const isLocked = seasons.find((s) => s.year === yr)?.isLocked ?? false;
-                    return (
-                      <ToggleGroupItem
-                        key={yr}
-                        value={String(yr)}
-                        title={`${yr}. a hooaeg ${isLocked ? '(Suletud muudatusteks)' : '(Aktiivne)'}`}
-                      >
-                        {yr}
-                        {isLocked && <Lock size={10} />}
-                      </ToggleGroupItem>
-                    );
-                  })}
-                </ToggleGroup>
+                <SeasonPicker years={availableYearsList} value={selectedYear} onChange={onSelectYear} seasons={seasons} />
                 <div className={registerIoButtonsClass}>
                   <Button size="sm" onClick={handleExportCsv} title="Ekspordi tabel CSV failina">
                     <Download size={14} />

@@ -14,10 +14,10 @@ import type { Warehouse } from '../types/stock';
 import type { SalesInvoiceDto, SalesInvoiceFilter } from '../types/salesInvoice';
 import { Button, Table, TableBody, TableCell, TableEmpty, TableFooter, TableHead, TableHeader, TableRow, DateInput, FilterClear, FilterSelect, SearchInput } from './ui';
 import { registerActionsBarClass, registerIoButtonsClass } from './ui/variants';
+import { downloadCsv } from '../lib/csv';
 
 const fmtEur = (n: number) => n.toLocaleString('et-EE', { style: 'currency', currency: 'EUR' });
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Toiming ebaõnnestus');
-const csvCell = (v: string | number) => (typeof v === 'number' ? String(v) : `"${v.replace(/"/g, '""')}"`);
 
 interface Props {
   articles: Article[];
@@ -83,19 +83,10 @@ export const SalesInvoicesPanel: React.FC<Props> = ({ openInvoiceId, onOpenInvoi
 
   const exportCsv = () => {
     const headers = ['Arve nr', 'Kuupäev', 'Maksetähtaeg', 'Ostja', 'Müüdud kaubad', 'Kogus', 'Summa KM-ta', 'Lepingu nr', 'Fakt. leping', 'Märkused'];
-    const rows = invoices.map((i) => [
+    downloadCsv('teris_muugiarved.csv', headers, invoices.map((i) => [
       i.invoiceNo, formatDate(i.date), i.dueDate ? formatDate(i.dueDate) : '', i.buyerName, i.articleNames.join(', '),
-      i.quantities.map((q) => `${formatQty(q.qty)} ${q.unit}`).join('; '), i.totalNet, i.contractNo ?? '', i.factoringContractNo ?? '', i.notes ?? ''
-    ].map(csvCell).join(','));
-    const blob = new Blob(['﻿' + [headers.map(csvCell).join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'teris_muugiarved.csv';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+      i.quantities.map((q) => `${formatQty(q.qty)} ${q.unit}`).join('; '), i.totalNet, i.contractNo, i.factoringContractNo, i.notes
+    ]));
   };
 
   return (

@@ -3,7 +3,7 @@
 // Sügisplokk: Ettevalmistus · Sügiskülv · Sügishooldus (jaotus külvi kuupäeva järgi, vt fieldWorksBoardColumns).
 import { DEFAULT_CROP_COLOR, UNDETERMINED_CROP_COLOR } from '../lib/dataColors';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Lock, Calendar, SquareKanban, Check, Trash2, ListChecks, Sprout, Wheat, Euro, ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
+import { Plus, SquareKanban, Check, Trash2, ListChecks, Sprout, Wheat, Euro, ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { api } from '../services/api';
 import { clearLoadFailure, noteLoadFailure } from '../services/backgroundLoad';
 import { seasonRegistryCrop, isWinterSeason } from '../services/cropMatch';
@@ -25,9 +25,10 @@ import { PRIA_ACTIVITIES } from '../services/pria';
 import { autumnColumns, boardColumns, compareBoardWorks, type AutumnColumn, type BoardColumn } from '../services/fieldWorksBoardColumns';
 import { pppTooltip, pppHasError } from '../services/pppFormat';
 import type { PppBatchChecks, PppMessage } from '../types/ppp';
-import { Tooltip, Badge, Button, CardButton, ToggleGroup, ToggleGroupItem, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, cn } from './ui';
+import { Tooltip, Badge, Button, CardButton, FilterClear, FilterSelect, SearchInput, CheckboxField, PageHeader, cn } from './ui';
 import { usePriaMethodLabel } from './pria/usePriaClassifier';
-import { boardViewClass, boardMainClass, registerActionsBarClass, registerIoButtonsClass, yearSelectorGroupClass, yearLabelClass } from './ui/variants';
+import { boardViewClass, boardMainClass, registerActionsBarClass, registerIoButtonsClass, yearSelectorGroupClass } from './ui/variants';
+import { SeasonPicker } from './SeasonPicker';
 
 interface Option {
   id: string;
@@ -776,25 +777,7 @@ export const FieldWorksBoard: React.FC<FieldWorksBoardProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Hooaja valik ja tegevused samas reas nagu Põldude registris */}
           <div className={yearSelectorGroupClass}>
-            <span className={yearLabelClass}>
-              <Calendar size={15} />
-              <span>Hooaeg:</span>
-            </span>
-            <ToggleGroup variant="pills" aria-label="Hooaasta" value={String(year)} onValueChange={(v) => onSelectYear(Number(v))}>
-              {availableYears.map((y) => {
-                const isLocked = seasons.find((x) => x.year === y)?.isLocked ?? false;
-                return (
-                  <ToggleGroupItem
-                    key={y}
-                    value={String(y)}
-                    title={`${y}. a hooaeg ${isLocked ? '(Suletud muudatusteks)' : '(Aktiivne)'}`}
-                  >
-                    {y}
-                    {isLocked && <Lock size={10} />}
-                  </ToggleGroupItem>
-                );
-              })}
-            </ToggleGroup>
+            <SeasonPicker years={availableYears} value={year} onChange={onSelectYear} seasons={seasons} />
             <div className={registerIoButtonsClass}>
               <Button type="button" size="sm" onClick={onOpenWorkRegister} title="Ava tööde register: tööd ja kulumaterjalid">
                 <ListChecks size={14} />
