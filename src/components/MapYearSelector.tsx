@@ -8,6 +8,7 @@ import { Badge, Card, CardButton, Button, ChipButton, clickOnActivationKey, cn }
 import { SeasonPicker } from './SeasonPicker';
 import { collapsedPanelButtonClass, mapPanelTitleClass } from './ui/variants';
 import { usePanelOpen } from '../lib/mapPrefs';
+import { formatDecimal } from '../services/units';
 
 interface MapYearSelectorProps {
   selectedYear: number;
@@ -112,7 +113,7 @@ export const MapYearSelector: React.FC<MapYearSelectorProps> = ({
         </div>
         <div className="flex items-center gap-1.5">
           <Badge className="num tabular-nums">
-            {fields.features.length} põldu &bull; {totalAreaHa.toFixed(1)} ha
+            {fields.features.length} põldu &bull; {formatDecimal(totalAreaHa, 1)} ha
           </Badge>
           <Button
             variant="ghost"
@@ -161,7 +162,7 @@ export const MapYearSelector: React.FC<MapYearSelectorProps> = ({
                     width: `${item.pct}%`,
                     backgroundColor: item.color
                   }}
-                  title={`${item.name}: ${item.totalHa} ha (${item.pct}%)`}
+                  title={`${item.name}: ${formatDecimal(item.totalHa)} ha (${formatDecimal(item.pct, 1, 0)}%)`}
                 />
               ))}
             </div>
@@ -187,12 +188,12 @@ export const MapYearSelector: React.FC<MapYearSelectorProps> = ({
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="flex min-w-0 flex-col">
                         <span className="max-w-38.75 truncate text-xs font-medium leading-natural text-foreground">{item.name}</span>
-                        <span className="text-2xs leading-natural text-muted-foreground">{item.count} {item.count === 1 ? 'põld' : 'põldu'} &bull; {item.pct}%</span>
+                        <span className="text-2xs leading-natural text-muted-foreground">{item.count} {item.count === 1 ? 'põld' : 'põldu'} &bull; {formatDecimal(item.pct, 1, 0)}%</span>
                       </span>
                     </span>
 
                     <span className="flex shrink-0 items-center gap-1">
-                      <span className="text-sm font-semibold leading-natural tabular-nums text-foreground">{item.totalHa.toFixed(2)} ha</span>
+                      <span className="text-sm font-semibold leading-natural tabular-nums text-foreground">{formatDecimal(item.totalHa)} ha</span>
                     </span>
                   </ChipButton>
                 );

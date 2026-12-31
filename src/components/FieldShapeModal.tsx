@@ -7,6 +7,7 @@ import type { BaseMapLayerId } from '../types/map';
 import { DEFAULT_CROP_COLOR } from '../lib/dataColors';
 import { BASE_MAPS } from '../services/maaAmetLayers';
 import { Dialog, DialogContent, DialogHeader, DialogBody } from './ui';
+import { formatDecimal } from '../services/units';
 
 interface FieldShapeModalProps {
   field: MasterField;
@@ -54,7 +55,7 @@ export const FieldShapeModal: React.FC<FieldShapeModalProps> = ({ field, record,
         <DialogHeader
           icon={<MapIcon size={20} />}
           title={title}
-          description={`${record.areaHa.toFixed(2)} ha · ${record.crop}${record.cropVariety ? ` (${record.cropVariety})` : ''}`}
+          description={`${formatDecimal(record.areaHa)} ha · ${record.crop}${record.cropVariety ? ` (${record.cropVariety})` : ''}`}
         />
         <DialogBody className="p-0">
           {geometry ? (

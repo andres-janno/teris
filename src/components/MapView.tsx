@@ -29,6 +29,7 @@ import { clusterPhotos } from '../services/photoClusters';
 import { fuelText, rpmText } from '../services/fleet';
 import { popupShift } from '../services/popupPan';
 import { buildPhotoPopup } from './attachments/mapPhotoPopup';
+import { formatDecimal } from '../services/units';
 
 /** Kaardi kohal olevate ujuvpaneelide (hooaeg, kaardikihid, satelliit) kastid ekraanil. */
 const floatingPanelBoxes = () =>
@@ -524,7 +525,7 @@ export const MapView: React.FC<MapViewProps> = ({
               <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${cropColor}; box-shadow: 0 0 4px ${cropColor};"></span>
               <strong>${props.name}</strong>
             </div>
-            <div class="field-sub-label">${props.num ? `Nr ${props.num} &bull; ` : ''}${props.crop} &bull; ${props.areaHa} ha</div>
+            <div class="field-sub-label">${props.num ? `Nr ${props.num} &bull; ` : ''}${props.crop} &bull; ${formatDecimal(props.areaHa ?? 0)} ha</div>
             ${visibility.soilSamples ? (() => {
               const list = latestByFieldCode.get(props.fieldCode);
               const config = SOIL_METRIC_CONFIG[soilMetric];
@@ -673,7 +674,7 @@ export const MapView: React.FC<MapViewProps> = ({
             <h4>${vehicle.name}</h4>
             <span class="status-tag ${vehicle.status}">${isWorking ? 'TÖÖTAB' : (isMoving ? 'LIIKUB' : 'SEISAB')}</span>
           </div>
-          <div class="popup-row"><span>Kiirus:</span> <strong>${vehicle.speedKmH.toFixed(1)} km/h</strong></div>
+          <div class="popup-row"><span>Kiirus:</span> <strong>${formatDecimal(vehicle.speedKmH, 1)} km/h</strong></div>
           <div class="popup-row"><span>Viimane liikumine:</span> <strong>${activityLabel}</strong></div>
           <div class="popup-row"><span>Kütusetase:</span> <strong>${fuelText(vehicle.telemetry)}</strong></div>
           <div class="popup-row"><span>Haakeriist:</span> <strong>${vehicle.implement ? `${vehicle.implement.name}` : 'Pole'}</strong></div>
@@ -756,7 +757,7 @@ export const MapView: React.FC<MapViewProps> = ({
             fillOpacity: 0.55,
             fillRule: 'nonzero'
           }
-        }).bindTooltip(`${track.vehicleName}: ${track.workedAreaHa} ha, ${track.distanceKm} km`, { sticky: true })
+        }).bindTooltip(`${track.vehicleName}: ${formatDecimal(track.workedAreaHa)} ha, ${formatDecimal(track.distanceKm)} km`, { sticky: true })
           .addTo(layerGroup);
       }
       if (track.trailLine && visibility.swathTrails) {

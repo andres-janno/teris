@@ -48,10 +48,17 @@ import { Alert, Badge, Button, Card, CardHeader, CardActions, Dialog, DialogCont
 import { boardViewClass, cardGridClass, registerSectionClass, fleetCellMainClass, fleetCellTitleClass, cellSubClass, fleetCellDateClass, fleetCellDateEndClass, fleetDurationClass, fleetNotesClass, dateTimeRowClass, dateTimeHintClass } from './ui/variants';
 import type { BadgeTone } from './ui';
 import { cn } from './ui/cn';
+import { formatDecimal } from '../services/units';
+import { liftForDark } from '../lib/liftColor';
 
 // Kaardi korduvad tekstiklassid (ühesugune välimus kõigis kaartides).
 // Lisaklassid lisa cn(KONST, 'lisa') abil.
 /** Alamtekst kaardil: väike, vaikse värviga (masina kategooria, seadme IMEI jm). */
+// Masina ikoon masina enda värviga; tumedas teemas heledam variant, kui värv tumedal taustal ei paistaks
+const VEHICLE_ICON = '[--vehicle:var(--vehicle-light)] dark:[--vehicle:var(--vehicle-dark)]';
+const vehicleIconStyle = (color: string) =>
+  ({ '--vehicle-light': color, '--vehicle-dark': liftForDark(color), borderColor: 'var(--vehicle)', color: 'var(--vehicle)' }) as React.CSSProperties;
+
 const CARD_SUB = 'text-xs leading-natural text-muted-foreground';
 /** Kõige väiksem silt või ajatempel: silt mõõdikul, kaardi ajarida. */
 const CARD_HINT = 'text-2xs leading-natural text-muted-foreground';
@@ -1378,8 +1385,8 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
               >
                 <CardHeader align="start">
                   <div className="flex items-center gap-2.5">
-                    <IconBox size="md" style={{ borderColor: v.color }}>
-                      <Tractor size={20} style={{ color: v.color }} />
+                    <IconBox size="md" className={VEHICLE_ICON} style={vehicleIconStyle(v.color)}>
+                      <Tractor size={20} />
                     </IconBox>
                     <div>
                       <div className="flex items-center gap-1.5"><h4 className={CARD_TITLE}>{v.name}</h4><AttachmentCount count={countOf(v.id, v.attachmentCount)} /></div>
@@ -1453,7 +1460,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                     <Badge size="md" className="w-full min-w-0 justify-between">
                       <Wrench size={12} />
                       <span className="min-w-0 flex-1 truncate">
-                        {attachedImplement ? `${attachedImplement.name}${attachedImplement.workingWidthM ? ` (${attachedImplement.workingWidthM}m)` : ''}` : 'Haakeriist puudub'}
+                        {attachedImplement ? `${attachedImplement.name}${attachedImplement.workingWidthM ? ` (${formatDecimal(attachedImplement.workingWidthM, 2, 0)} m)` : ''}` : 'Haakeriist puudub'}
                       </span>
                       <Button size="xs"
                         title="Haagi teine tööriist või eemalda"
@@ -1490,7 +1497,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                 {/* Telemetry live gauges if device is installed */}
                 {installedDevice ? (
                   <div className="grid grid-cols-4 gap-1.5 rounded-sm bg-muted p-2">
-                    <GaugeItem icon={<Gauge size={14} />} label="Kiirus" value={`${v.speedKmH.toFixed(1)} km/h`} />
+                    <GaugeItem icon={<Gauge size={14} />} label="Kiirus" value={`${formatDecimal(v.speedKmH, 1)} km/h`} />
                     <GaugeItem icon={<Fuel size={14} />} label="Kütus" value={fuelText(v.telemetry)} />
                     <GaugeItem icon={<Battery size={14} />} label="Aku" value={batteryText(v.telemetry)} />
                     <GaugeItem icon={<Activity size={14} />} label="Pöörded" value={rpmText(v.telemetry)} />
@@ -1544,7 +1551,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                   </IconBox>
                   <div className="flex-1">
                     <div className="flex items-center gap-1.5"><h4 className={CARD_TITLE}>{imp.name}</h4><AttachmentCount count={countOf(imp.id, imp.attachmentCount)} /></div>
-                    <span className={CARD_SUB}>{[imp.category, imp.manufacturer, imp.workingWidthM ? `${imp.workingWidthM}m` : null].filter(Boolean).join(' • ')}</span>
+                    <span className={CARD_SUB}>{[imp.category, imp.manufacturer, imp.workingWidthM ? `${formatDecimal(imp.workingWidthM, 2, 0)} m` : null].filter(Boolean).join(' • ')}</span>
                   </div>
                   <CardActions>
                     <Button variant="ghost" size="icon-sm"
@@ -1700,7 +1707,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                   <Card variant="tile" padding="sm" className="grid grid-cols-3 gap-1.5 text-xs leading-natural">
                     <TelemetryItem label={dev.batteryVoltage == null && dev.batteryPercent != null ? 'Aku tase:' : 'Aku pinge:'}>{batteryText(dev)}</TelemetryItem>
                     {dev.eyeTemperatureC != null && (
-                      <TelemetryItem label="Temperatuur:">{dev.eyeTemperatureC}°C</TelemetryItem>
+                      <TelemetryItem label="Temperatuur:">{formatDecimal(dev.eyeTemperatureC, 1)} °C</TelemetryItem>
                     )}
                     {dev.eyeHumidityPercent != null && (
                       <TelemetryItem label="Niiskus:">{dev.eyeHumidityPercent}%</TelemetryItem>
@@ -2056,7 +2063,7 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                       >
                         <Wrench size={16} />
                         <span className="flex-1">
-                          <strong className="text-base leading-natural text-foreground">{imp.name}{imp.workingWidthM ? ` (${imp.workingWidthM}m töölaius)` : ''}</strong>
+                          <strong className="text-base leading-natural text-foreground">{imp.name}{imp.workingWidthM ? ` (${formatDecimal(imp.workingWidthM, 2, 0)} m töölaius)` : ''}</strong>
                           <span className={cn(CARD_SUB, 'mt-0.5 block')}>
                             {isCurrent ? '🟢 Hetkel haagitud selle masina taha' : (
                               otherVeh ? `⚠️ Haagitud masina ${otherVeh.name} taha (Haagitakse ümber)` : '🟢 Vaba laos / Valmis haakimiseks'

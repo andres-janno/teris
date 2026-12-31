@@ -9,6 +9,9 @@ import verticalMonoSvg from '../assets/logo/teris-logo.svg?raw';
 import iconColorSvg from '../assets/logo/teris-icon-color.svg?raw';
 import iconMonoSvg from '../assets/logo/teris-icon.svg?raw';
 
+// Värvilise logo pruun sõna ei paista tumedal taustal: tumedas teemas teksti värviga (märk jääb roheliseks-oranžiks).
+const COLOR_TEXT_DARK = 'dark:[&_#teris-text]:fill-foreground';
+
 // Logo värvi annab ümbrise tekstivärv (SVG kasutab currentColor); mõõt tuleb SVG-le.
 const logoVariants = cva('inline-flex text-primary [&_svg]:block', {
   variants: {
@@ -42,7 +45,7 @@ export const TerisLogo: React.FC<TerisLogoProps> = ({ variant = 'horizontal', mo
         />
         {/* Laiemal ekraanil näidatakse täispikka horisontaalset logo koos TERIS tekstiga */}
         <span
-          className={cn(logoVariants({ variant: 'horizontal' }), 'hidden xl:inline-flex')}
+          className={cn(logoVariants({ variant: 'horizontal' }), !monochrome && COLOR_TEXT_DARK, 'hidden xl:inline-flex')}
           role="img"
           aria-label="TERIS"
           dangerouslySetInnerHTML={{ __html: horizontalSvg }}
@@ -62,7 +65,7 @@ export const TerisLogo: React.FC<TerisLogoProps> = ({ variant = 'horizontal', mo
 
   return (
     <span
-      className={cn(logoVariants({ variant }), className)}
+      className={cn(logoVariants({ variant }), !monochrome && COLOR_TEXT_DARK, className)}
       role="img"
       aria-label="TERIS"
       dangerouslySetInnerHTML={{ __html: svg }}

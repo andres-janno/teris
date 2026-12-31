@@ -26,6 +26,7 @@ import { startLoad } from '../services/backgroundLoad';
 import type { Article } from '../types/fieldWork';
 import { Button, Card, CardHeader, CardActions, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, DialogFooter, Badge, EmptyState, FilterClear, FilterSelect, SearchInput, Field, FormGrid, Input, Select, Textarea, CheckboxField, SectionTitle, PageHeader, IconBox, cn } from './ui';
 import { cardGridClass, infoCardClass, infoCardTitleWrapClass, infoCardNameClass, infoCardSubClass, infoRowsClass, statChipLabelClass, statChipNumClass, statChipSubClass, registerIconBoxClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, searchFieldClass, dialogHeaderControlsClass, dialogActionsBarClass } from './ui/variants';
+import { formatDecimal } from '../services/units';
 
 // Statistikakiip (vana .reg-stat-pill): silt, number, alamväärtus
 const STAT_PILL = 'flex items-center gap-1.5 rounded-md border border-border bg-field px-3 py-1.5 text-sm leading-natural';
@@ -441,7 +442,7 @@ export const RelatedPartiesModal: React.FC<RelatedPartiesModalProps> = ({
               <div className={cn(STAT_PILL, 'border-primary/35 bg-primary/12')}>
                 <span className={statChipLabelClass}>🏛️ Maaomanikke:</span>
                 <strong className={cn(statChipNumClass, 'text-success-text')}>{stats.landownersCount} tk</strong>
-                <span className={statChipSubClass}>({stats.totalRentedAreaHa} ha seotud maad)</span>
+                <span className={statChipSubClass}>({formatDecimal(stats.totalRentedAreaHa)} ha seotud maad)</span>
               </div>
 
               <div className={cn(STAT_PILL, 'border-l-3 border-l-primary')}>

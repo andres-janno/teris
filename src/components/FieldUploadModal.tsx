@@ -15,6 +15,7 @@ import { planYearReplacement } from '../services/fieldYearReplace';
 import { matchImportedFields } from '../services/fieldIdentity';
 import { parseShapefileZip } from '../services/shpParser';
 import { confirmDialog } from './ConfirmDialog';
+import { formatDecimal } from '../services/units';
 import {
   Alert, Badge, Button, Card, Dialog, DialogContent, DialogHeader, DialogBody, DialogFooter, CheckboxField, Dropzone, Field, Select,
   dropzoneIconClass, dropzoneStateClass, fileReuploadHintClass, hintTextBlockClass, hintTextClass, previewBoxClass, previewCropClass, previewFieldClass, previewFieldRowClass,
@@ -211,7 +212,7 @@ export const FieldUploadModal: React.FC<FieldUploadModalProps> = ({
               <div className={dropzoneStateClass}>
                 <FileArchive size={36} />
                 <h4>Edukalt pargitud {parsedPreview.features.length} põldu!</h4>
-                <p>Kogupindala: {previewTotalHa.toFixed(2)} ha</p>
+                <p>Kogupindala: {formatDecimal(previewTotalHa)} ha</p>
                 <span className={fileReuploadHintClass}>Klõpsa siia uue faili valimiseks</span>
               </div>
             ) : (
@@ -297,7 +298,7 @@ export const FieldUploadModal: React.FC<FieldUploadModalProps> = ({
                       <strong>{f.properties.name}</strong>
                       <span className={previewCropClass}>{f.properties.crop}</span>
                     </div>
-                    <div className={previewValueClass}>{f.properties.areaHa.toFixed(2)} ha</div>
+                    <div className={previewValueClass}>{formatDecimal(f.properties.areaHa)} ha</div>
                   </div>
                 ))}
                 {parsedPreview.features.length > 10 && (

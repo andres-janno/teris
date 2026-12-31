@@ -29,6 +29,7 @@ import { Button, Dialog, DialogContent, DialogHeader, DialogForm, DialogBody, Di
 import { cellSubStackedClass, tableNameClass, tableTitleLineClass, tableSubTagsClass, tableMutedClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, boardFooterClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass, dialogHeaderControlsClass, dialogActionsBarClass } from './ui/variants';
 import { SeasonPicker } from './SeasonPicker';
 import { downloadCsv } from '../lib/csv';
+import { formatDecimal } from '../services/units';
 
 interface CropRegisterModalProps {
   isOpen: boolean;
@@ -54,7 +55,7 @@ const cropBlocks: { key: string; label: string; icon: string; groups: CropGroup[
 ];
 
 // Neli veergu täidavad akna ülejäänud kõrguse (iga veeru tabel kerib eraldi); kitsamal kui 1400px 2/1 veergu ja leht kerib tervikuna
-const CROP_GROUPS = 'grid min-h-0 flex-1 grid-cols-4 grid-rows-[minmax(0,1fr)] gap-3 max-[1401px]:flex-none max-[1401px]:grid-cols-2 max-[1401px]:grid-rows-none max-[1401px]:items-start max-[761px]:grid-cols-1';
+const CROP_GROUPS = 'grid min-h-0 flex-1 grid-cols-4 grid-rows-[minmax(0,1fr)] gap-3 max-[1841px]:flex-none max-[1841px]:grid-cols-2 max-[1841px]:grid-rows-none max-[1841px]:items-start max-[961px]:grid-cols-1';
 // Kultuuri/sordi andmeridade nimelahtri alamosa: kultuuri värvitriip tuleb lahtri --crop-color-ist (crop-bar), polster vasakul
 const CROP_ROW_CELLS = '[&>td]:py-0.5 [&>td]:text-xs';
 // Kultuuri ja sortide vahel joont pole (kultuuri rida, kui sorte on, ja iga sordi rida peale viimase)
@@ -437,7 +438,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
           <div className={isFullPage ? registerActionsBarClass : dialogActionsBarClass}>
             <SearchInput className={isFullPage ? searchFieldClass : undefined} value={searchQuery} onChange={setSearchQuery} placeholder="Otsi kultuuri, sorti, aretajat või PRIA koodi..." aria-label="Otsi kultuuri, sorti, aretajat või PRIA koodi..." />
             <span className="text-lg leading-natural text-foreground" title={`${selectedYear}. a külvipind kokku (kuvatud kultuurid)`}>
-              Kokku: <strong>{filteredHectares.toFixed(2)} ha</strong>
+              Kokku: <strong>{formatDecimal(filteredHectares)} ha</strong>
             </span>
           </div>
 
@@ -780,7 +781,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                       <span>{block.label}</span>
                       <Badge>{blockCrops.length}</Badge>
                     </h4>
-                    {blockHa > 0 && <span className="ml-auto text-sm font-semibold text-muted-foreground tabular-nums">{blockHa.toFixed(2)} ha</span>}
+                    {blockHa > 0 && <span className="ml-auto text-sm font-semibold text-muted-foreground tabular-nums">{formatDecimal(blockHa)} ha</span>}
                     <Button
                       type="button"
                       variant="ghost"
@@ -794,13 +795,13 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                   </div>
 
                   {blockCrops.length > 0 ? (
-                    <Table scroll="fill" bordered containerClassName="max-[1401px]:min-h-0 max-[1401px]:flex-none">
+                    <Table scroll="fill" bordered containerClassName="max-[1841px]:min-h-0 max-[1841px]:flex-none">
                         <TableHeader>
                           <TableRow>
                             <TableHead>Kultuur</TableHead>
-                            <TableHead numeric>Pind</TableHead>
-                            <TableHead numeric>Külvinorm</TableHead>
-                            <TableHead numeric>Saagiootus</TableHead>
+                            <TableHead numeric className="whitespace-normal">Pind, ha</TableHead>
+                            <TableHead numeric className="whitespace-normal">Külvinorm, kg/ha</TableHead>
+                            <TableHead numeric className="whitespace-normal">Saagiootus, t/ha</TableHead>
                             <TableHead actions><span className="sr-only">Tegevused</span></TableHead>
                           </TableRow>
                         </TableHeader>
@@ -827,13 +828,13 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                     </div>
                                   </TableCell>
                                   <TableCell numeric className={cn(!(acreageHa > 0) && tableMutedClass)}>
-                                    {acreageHa > 0 ? `${acreageHa.toFixed(2)} ha` : '–'}
+                                    {acreageHa > 0 ? formatDecimal(acreageHa) : '–'}
                                   </TableCell>
                                   <TableCell numeric className={cn(!crop.defaultSeedRateKgHa && tableMutedClass)}>
-                                    {crop.defaultSeedRateKgHa ? `${crop.defaultSeedRateKgHa} kg/ha` : '–'}
+                                    {crop.defaultSeedRateKgHa ? formatDecimal(crop.defaultSeedRateKgHa, 2, 0) : '–'}
                                   </TableCell>
                                   <TableCell numeric className={cn(!crop.defaultYieldTonsHa && tableMutedClass)}>
-                                    {crop.defaultYieldTonsHa ? `${crop.defaultYieldTonsHa} t/ha` : '–'}
+                                    {crop.defaultYieldTonsHa ? formatDecimal(crop.defaultYieldTonsHa, 2, 0) : '–'}
                                   </TableCell>
                                   <TableCell actions>
                                       <Button
@@ -879,13 +880,13 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                         {details && <div className={cellSubStackedClass}>{details}</div>}
                                       </TableCell>
                                       <TableCell numeric className={cn(!(varietyHa > 0) && tableMutedClass)}>
-                                        {varietyHa > 0 ? `${varietyHa.toFixed(2)} ha` : '–'}
+                                        {varietyHa > 0 ? formatDecimal(varietyHa) : '–'}
                                       </TableCell>
                                       <TableCell numeric className={cn(!variety.recommendedSeedRateKgHa && tableMutedClass)}>
-                                        {variety.recommendedSeedRateKgHa ? `${variety.recommendedSeedRateKgHa} kg/ha` : '–'}
+                                        {variety.recommendedSeedRateKgHa ? formatDecimal(variety.recommendedSeedRateKgHa, 2, 0) : '–'}
                                       </TableCell>
                                       <TableCell numeric className={cn(!variety.potentialYieldTonsHa && tableMutedClass)}>
-                                        {variety.potentialYieldTonsHa ? `${variety.potentialYieldTonsHa} t/ha` : '–'}
+                                        {variety.potentialYieldTonsHa ? formatDecimal(variety.potentialYieldTonsHa, 2, 0) : '–'}
                                       </TableCell>
                                       <TableCell actions>
                                           <Button
@@ -916,7 +917,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                         </TableBody>
                       </Table>
                   ) : (
-                    <div className="min-h-0 flex-1 rounded-md border border-dashed border-border bg-popover px-3 py-4 text-center text-sm text-subtle max-[1401px]:flex-none">
+                    <div className="min-h-0 flex-1 rounded-md border border-dashed border-border bg-popover px-3 py-4 text-center text-sm text-subtle max-[1841px]:flex-none">
                       {searchQuery ? 'Otsingule vastavaid kultuure pole' : 'Kultuure pole lisatud'}
                     </div>
                   )}

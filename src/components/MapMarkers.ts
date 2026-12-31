@@ -3,6 +3,7 @@ import { DEFAULT_VEHICLE_COLOR } from '../lib/dataColors';
 import L from 'leaflet';
 import type { Vehicle } from '../types/vehicle';
 import type { PointOfInterest, PoiCategory } from '../types/poi';
+import { formatDecimal } from '../services/units';
 
 export function isVehicleRecentlyActive(vehicle: Vehicle, maxMinutes = 5): boolean {
   if (!vehicle.position) return false;
@@ -58,7 +59,7 @@ export function createVehicleIcon(vehicle: Vehicle): L.DivIcon {
       </div>
       <div class="vehicle-marker-label">
         <span class="v-name">${vehicle.name.split(' ')[0]}</span>
-        <span class="v-speed">${(vehicle.status !== 'offline' && vehicle.speedKmH > 0) ? `${vehicle.speedKmH.toFixed(1)} km/h` : statusText}</span>
+        <span class="v-speed">${(vehicle.status !== 'offline' && vehicle.speedKmH > 0) ? `${formatDecimal(vehicle.speedKmH, 1)} km/h` : statusText}</span>
       </div>
     </div>
   `;

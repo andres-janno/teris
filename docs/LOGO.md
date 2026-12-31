@@ -23,6 +23,7 @@ Värviskeem on loodud spetsiaalselt teraviljakasvatajate äratundmisvajadust ja 
 | **Orase roheline** | `#4C9A2A` | `rgb(76, 154, 42)` | Embleemi väliskestad ja kõrred. Tärkav ja võrsuv oras (vt p 2.1). Varem `#1B5E20`. |
 | **Turbapruun / Muld** | `#5C4033` | `rgb(92, 64, 51)` | Tekst "TERIS". Turba ja mulla toon, loetav kontrast (valgel 9,39 : 1). Varem metsaroheline `#143820`, mis mõjus peaaegu mustana (vt p 2.2). |
 | **Särav Viljakuld (Hele)** | `#E5A93C` | `rgb(229, 169, 60)` | Alternatiivne heledam kuldne toon või gradientaktsent. |
+| **Tekst tumedas teemas** | `#F8FAFC` | `rgb(248, 250, 252)` | Tekst "TERIS" tumedal taustal (teema tekstivärv); turbapruun seal ei paista. Märgi värvid jäävad samaks. |
 | **Antratsiitmuld (Tume)** | `#1F2937` | `rgb(31, 41, 55)` | Neutraalne tume taust või trükitekst. |
 
 ### 2.1 Miks orase roheline on heledam kui tekst

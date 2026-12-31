@@ -1,5 +1,5 @@
 // src/services/restrictionsFormat.ts — põllupiirangute tekstid (põllu kaart, muutmise aken, tabel, CSV).
-import { formatQty } from './units';
+import { formatQty, formatDecimal } from './units';
 import { RESTRICTION_KINDS, RESTRICTION_LABEL, RESTRICTION_SHORT, type RestrictionSourceInfo, type SeasonRestrictions } from '../types/restrictions';
 
 const qty = (n: number) => `${formatQty(n)} ha`;
@@ -11,7 +11,7 @@ export function restrictionSummaryLine(r: SeasonRestrictions | undefined): strin
 
 export function sourceText(s: RestrictionSourceInfo): string {
   const head = [s.name, s.code ? `(${s.code})` : null].filter(Boolean).join(' ');
-  return [head, s.note, s.widthM ? `${s.widthM} m` : null].filter(Boolean).join(', ');
+  return [head, s.note, s.widthM ? `${formatDecimal(s.widthM, 2, 0)} m` : null].filter(Boolean).join(', ');
 }
 
 export function showUsable(areaHa: number, r: SeasonRestrictions | undefined): boolean {

@@ -22,6 +22,7 @@ import { Button, Card, Table, TableBody, TableCell, TableEmpty, TableHead, Table
 import { cellSubStackedClass, tableMutedClass, statChipLabelClass, statChipNumClass, statChipSubClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass } from './ui/variants';
 import { SeasonPicker } from './SeasonPicker';
 import { downloadCsv } from '../lib/csv';
+import { formatDecimal } from '../services/units';
 
 // Kultuurigrupi pealkiri ja pindala (täisleht: 13px / min-laius 240px, number 14px).
 const GROUP_TITLE = 'mr-2 inline-flex min-w-[min(240px,100%)] items-baseline gap-1.5 text-sm font-semibold leading-natural text-muted-foreground';
@@ -321,7 +322,7 @@ function cropSummaryKey(cropText: string): string {
         {cropGroups.map((g) => (
           <div key={g.kind} className="flex w-full flex-wrap items-center gap-2">
             <span className={GROUP_TITLE} title={g.title}>
-              {g.label}: <strong className={cn(GROUP_NUM, g.kind === 'winter' && 'text-sky-text', g.kind === 'spring' && 'text-primary')}>{g.totalHa.toFixed(2)} ha</strong>
+              {g.label}: <strong className={cn(GROUP_NUM, g.kind === 'winter' && 'text-sky-text', g.kind === 'spring' && 'text-primary')}>{formatDecimal(g.totalHa)} ha</strong>
             </span>
             {g.rows.map((c) => (
               <ChipButton
@@ -331,17 +332,17 @@ function cropSummaryKey(cropText: string): string {
                 selected={cropFilter === c.crop}
                 dimmed={cropFilter !== 'all' && cropFilter !== c.crop}
                 onClick={() => setCropFilter(cropFilter === c.crop ? 'all' : c.crop)}
-                title={`${c.crop}: ${c.areaHa.toFixed(2)} ha (${c.count} põldu) — ${cropFilter === c.crop ? 'klõps eemaldab filtri' : 'klõps filtreerib tabeli'}`}
+                title={`${c.crop}: ${formatDecimal(c.areaHa)} ha (${c.count} põldu) — ${cropFilter === c.crop ? 'klõps eemaldab filtri' : 'klõps filtreerib tabeli'}`}
               >
                 <span>{c.crop}</span>
-                <strong className={statChipNumClass}>{c.areaHa.toFixed(2)} ha</strong>
+                <strong className={statChipNumClass}>{formatDecimal(c.areaHa)} ha</strong>
               </ChipButton>
             ))}
           </div>
         ))}
         <div className="flex w-full flex-wrap items-center gap-2 border-t border-border pt-1.5">
           <span className={GROUP_TITLE}>
-            Σ Kogupind: <strong className={GROUP_NUM}>{totalAreaHa.toFixed(2)} ha</strong>
+            Σ Kogupind: <strong className={GROUP_NUM}>{formatDecimal(totalAreaHa)} ha</strong>
           </span>
           <span className="text-base leading-natural text-subtle">{fieldsForSelectedYear.length} põldu</span>
         </div>
@@ -356,7 +357,7 @@ function cropSummaryKey(cropText: string): string {
           title={tenureFilter === 'OWNED' ? 'Eemalda omandivormi filter' : 'Näita ainult oma maa põlde'}
         >
           <span className={statChipLabelClass}>🏛️ Oma maa:</span>
-          <strong className={statChipNumClass}>{financialSummary.ownedHa} ha</strong>
+          <strong className={statChipNumClass}>{formatDecimal(financialSummary.ownedHa)} ha</strong>
           <span className={statChipSubClass}>({financialSummary.totalTax} €/a maamaks)</span>
         </ChipButton>
         <ChipButton
@@ -368,7 +369,7 @@ function cropSummaryKey(cropText: string): string {
           title={tenureFilter === 'RENTED' ? 'Eemalda omandivormi filter' : 'Näita ainult rendimaa põlde'}
         >
           <span className={statChipLabelClass}>🤝 Rendimaa:</span>
-          <strong className={statChipNumClass}>{financialSummary.rentedHa} ha</strong>
+          <strong className={statChipNumClass}>{formatDecimal(financialSummary.rentedHa)} ha</strong>
           <span className={statChipSubClass}>({financialSummary.totalRent} €/a rent)</span>
         </ChipButton>
       </div>

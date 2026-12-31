@@ -113,9 +113,9 @@ export const WeatherView: React.FC = () => {
                         <TableHead numeric>Sademed, mm</TableHead>
                         <TableHead numeric>GDD, °C</TableHead>
                         <TableHead numeric>Veebilanss, mm</TableHead>
-                        <TableHead numeric>Pikim kuiv periood, p</TableHead>
+                        <TableHead numeric className="whitespace-normal">Pikim kuiv periood, p</TableHead>
                         <TableHead numeric>Kuumapäevi</TableHead>
-                        <TableHead numeric>{per.frostLabel}</TableHead>
+                        <TableHead numeric className="whitespace-normal">{per.frostLabel}</TableHead>
                         <TableHead>Võrdle</TableHead>
                       </TableRow>
                     </TableHeader>

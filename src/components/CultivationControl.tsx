@@ -6,6 +6,7 @@ import type { CultivationPass } from '../types/telemetry';
 import { Button, Card, ToggleGroup, ToggleGroupItem, DateInput, Select, Input, cn } from './ui';
 import { loadingSpinnerClass } from './ui/variants';
 import { formatDate } from '../services/dateFormat';
+import { formatDecimal } from '../services/units';
 
 interface CultivationControlProps {
   pass: CultivationPass;
@@ -147,9 +148,9 @@ export const CultivationControl: React.FC<CultivationControlProps> = ({
   const statusText = !hasTrack
     ? (isLoading ? 'Sõiduandmete laadimine…' : 'Sõiduandmed puuduvad')
     : isWorkingNow
-      ? `Töötab · ${currentSpeedKmH.toFixed(1)} km/h`
+      ? `Töötab · ${formatDecimal(currentSpeedKmH, 1)} km/h`
       : currentSpeedKmH > 0.5
-        ? `Sõidab · ${currentSpeedKmH.toFixed(1)} km/h`
+        ? `Sõidab · ${formatDecimal(currentSpeedKmH, 1)} km/h`
         : 'Seisab';
 
   return (
@@ -171,22 +172,22 @@ export const CultivationControl: React.FC<CultivationControlProps> = ({
           <div className="flex flex-col gap-0.5">
             <span className={CC_LABEL}>Haritud ala</span>
             <span className={CC_VALUE}>
-              {pass.workedAreaHa.toFixed(2)} ha
+              {formatDecimal(pass.workedAreaHa)} ha
               {coverageOfField !== null && <span className={cn(CC_VALUE_SUB, 'text-success-text')}>{coverageOfField}%</span>}
             </span>
           </div>
           <div className="flex flex-col gap-0.5">
             <span className={CC_LABEL}>Läbisõit</span>
-            <span className={CC_VALUE}>{pass.distanceKm.toFixed(2)} km</span>
+            <span className={CC_VALUE}>{formatDecimal(pass.distanceKm)} km</span>
           </div>
           <div className="flex flex-col gap-0.5">
             <span className={CC_LABEL}>Kiirus</span>
-            <span className={CC_VALUE}>{currentSpeedKmH.toFixed(1)} km/h</span>
+            <span className={CC_VALUE}>{formatDecimal(currentSpeedKmH, 1)} km/h</span>
           </div>
           <div className="flex flex-col gap-0.5" title={currentImplement ? `Haakeriist: ${currentImplement.name}` : 'Haakeriista pole määratud'}>
             <span className={CC_LABEL}>Töölaius</span>
             <span className={CC_VALUE}>
-              {workingWidthM} m
+              {formatDecimal(workingWidthM, 2, 0)} m
               {currentImplement && <span className={cn(CC_VALUE_SUB, 'inline-block max-w-40 truncate align-bottom text-muted-foreground')}>{currentImplement.name}</span>}
             </span>
           </div>

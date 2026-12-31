@@ -1,4 +1,5 @@
 // Vormindus: Eesti aeg (Europe/Tallinn), litsentsi kuupäevad.
+import { formatDecimal } from '../services/units';
 export { formatDate } from '../services/dateFormat.ts';
 
 const dtf = new Intl.DateTimeFormat('et-EE', {
@@ -20,4 +21,4 @@ export function formatTallinn(iso?: string | null): string {
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
 }
 
-export const formatHa = (ha: number): string => (Math.round(ha * 10) / 10).toFixed(1);
+export const formatHa = (ha: number): string => formatDecimal(Math.round(ha * 10) / 10, 1);
