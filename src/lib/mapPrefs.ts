@@ -57,7 +57,7 @@ export function restoreSoilMetric(saved: string | null, valid: readonly string[]
 
 export type MapPanelId = 'layers' | 'year';
 
-/** Ahendatud paneelid: { layers: true } = kihtide paneel on ahendatud. Vigane salvestus → kõik lahti. */
+/** Ahendatud paneelid: { layers: true } = kihtide paneel on ahendatud. Vigane salvestus → valik puudub. */
 export function parseCollapsedPanels(saved: string | null): Partial<Record<MapPanelId, boolean>> {
   if (!saved) return {};
   try {
@@ -89,9 +89,18 @@ export function writeStorage(key: string, value: string): void {
   }
 }
 
-/** Paneeli lahti/kinni olek (vaikimisi lahti), muudatus salvestatakse. Tagastab [lahti, määra]. */
+/** Kitsamal ekraanil (telefon, püstine tahvel) ei mahu kahe avatud paneeli vahele kaardi hüpik: paneelid on vaikimisi kokku pandud. */
+export const PANELS_OPEN_MIN_WIDTH = 900;
+
+/** Kasutaja salvestatud valik loeb alati; selle puudumisel otsustab ekraani laius. */
+export function isPanelOpen(saved: string | null, panel: MapPanelId, screenWidth: number): boolean {
+  const collapsed = parseCollapsedPanels(saved)[panel];
+  return collapsed === undefined ? screenWidth >= PANELS_OPEN_MIN_WIDTH : !collapsed;
+}
+
+/** Paneeli lahti/kinni olek, muudatus salvestatakse. Tagastab [lahti, määra]. */
 export function usePanelOpen(panel: MapPanelId): [boolean, (open: boolean) => void] {
-  const [isOpen, setIsOpenState] = useState(() => parseCollapsedPanels(readStorage(PANELS_COLLAPSED_KEY))[panel] !== true);
+  const [isOpen, setIsOpenState] = useState(() => isPanelOpen(readStorage(PANELS_COLLAPSED_KEY), panel, window.innerWidth));
   const setIsOpen = useCallback((open: boolean) => {
     setIsOpenState(open);
     // Loe uuesti, et teise paneeli olek ei kirjutuks üle

@@ -1,7 +1,7 @@
 // Kaardi valikute taastamine: vanad salvestused, tundmatud võtmed, mooduli piirang, paneelide ahendatud olek
 import { describe, it, expect } from 'vitest';
 import type { LayerVisibility } from '../types/map';
-import { applyModuleLimits, parseCollapsedPanels, restoreLayerVisibility, restoreSoilMetric } from './mapPrefs';
+import { applyModuleLimits, isPanelOpen, parseCollapsedPanels, restoreLayerVisibility, restoreSoilMetric } from './mapPrefs';
 
 const DEFAULTS: LayerVisibility = {
   baseMap: 'maaamet-pohikaart', cadastre: false, fields: true, vehicles: false, cultivation: false, poi: false,
@@ -94,11 +94,23 @@ describe('parseCollapsedPanels', () => {
   it('tundmatud võtmed ja valed tüübid jäetakse välja', () => {
     expect(parseCollapsedPanels('{"layers":"jah","other":true,"year":true}')).toEqual({ year: true });
   });
-  it('puuduv, vigane või mitte-objekt → kõik lahti', () => {
+  it('puuduv, vigane või mitte-objekt → valik puudub', () => {
     expect(parseCollapsedPanels(null)).toEqual({});
     expect(parseCollapsedPanels('{katki')).toEqual({});
     expect(parseCollapsedPanels('[true]')).toEqual({});
     expect(parseCollapsedPanels('null')).toEqual({});
+  });
+});
+
+describe('isPanelOpen', () => {
+  it('valikuta: laial ekraanil lahti, telefonis kokku pandud', () => {
+    expect(isPanelOpen(null, 'layers', 1440)).toBe(true);
+    expect(isPanelOpen(null, 'layers', 390)).toBe(false);
+    expect(isPanelOpen('{"year":false}', 'layers', 390)).toBe(false);
+  });
+  it('kasutaja valik loeb igal laiusel', () => {
+    expect(isPanelOpen('{"layers":false}', 'layers', 390)).toBe(true);
+    expect(isPanelOpen('{"layers":true}', 'layers', 1440)).toBe(false);
   });
 });
 

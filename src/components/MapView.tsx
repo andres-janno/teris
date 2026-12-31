@@ -30,6 +30,10 @@ import { fuelText, rpmText } from '../services/fleet';
 import { popupShift } from '../services/popupPan';
 import { buildPhotoPopup } from './attachments/mapPhotoPopup';
 
+/** Kaardi kohal olevate ujuvpaneelide (hooaeg, kaardikihid, satelliit) kastid ekraanil. */
+const floatingPanelBoxes = () =>
+  [...document.querySelectorAll('.map-top-left-stack > *, .map-top-right-stack > *')].map((n) => n.getBoundingClientRect());
+
 const NO_VEHICLE_TRACKS: CultivationPass[] = [];
 const NO_PHOTOS: MapPhotoDto[] = [];
 
@@ -249,8 +253,7 @@ export const MapView: React.FC<MapViewProps> = ({
     map.on('popupopen', (e) => {
       const el = e.popup.getElement();
       if (!el) return;
-      const panels = document.querySelectorAll('.map-top-left-stack > *, .map-top-right-stack > *');
-      const { x, y } = popupShift(el.getBoundingClientRect(), map.getContainer().getBoundingClientRect(), [...panels].map((n) => n.getBoundingClientRect()));
+      const { x, y } = popupShift(el.getBoundingClientRect(), map.getContainer().getBoundingClientRect(), floatingPanelBoxes());
       if (x || y) map.panBy([-x, -y]);
     });
 
@@ -1191,6 +1194,8 @@ export const MapView: React.FC<MapViewProps> = ({
       return;
     }
     let anchor = fieldClickLatLngRef.current;
+    // Kaardil klõpsatud põld: kaart nihkub üks kord, et kast ei jääks paneeli alla (registrist avatud põllu toob kaart ise keskele)
+    let panPending = !!anchor;
     if (!anchor) {
       try {
         anchor = L.geoJSON(selectedField as any).getBounds().getCenter();
@@ -1219,11 +1224,23 @@ export const MapView: React.FC<MapViewProps> = ({
       setFieldCardPos({ left, top, below });
     };
     update();
-    // Kasti mõõdud on teada alles pärast esimest joonistust
-    const raf = requestAnimationFrame(update);
+    // Kasti mõõdud on teada alles pärast joonistust ja võivad sisu laadimisel muutuda
+    const observer = new ResizeObserver(() => {
+      update();
+      const card = fieldCardRef.current;
+      if (!panPending || !card?.offsetHeight) return;
+      panPending = false;
+      const box = map.getContainer().getBoundingClientRect();
+      const pt = map.latLngToContainerPoint(at);
+      const left = box.left + pt.x - card.offsetWidth / 2;
+      const bottom = box.top + pt.y - 14;
+      const { x, y } = popupShift({ left, right: left + card.offsetWidth, top: bottom - card.offsetHeight, bottom }, box, floatingPanelBoxes());
+      if (x || y) map.panBy([-x, -y]);
+    });
+    if (fieldCardRef.current) observer.observe(fieldCardRef.current);
     map.on('move zoom resize', update);
     return () => {
-      cancelAnimationFrame(raf);
+      observer.disconnect();
       map.off('move zoom resize', update);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
