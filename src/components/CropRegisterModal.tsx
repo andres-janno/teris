@@ -55,7 +55,7 @@ const cropBlocks: { key: string; label: string; icon: string; groups: CropGroup[
 ];
 
 // Neli veergu täidavad akna ülejäänud kõrguse (iga veeru tabel kerib eraldi); kitsamal kui 1400px 2/1 veergu ja leht kerib tervikuna
-const CROP_GROUPS = 'grid min-h-0 flex-1 grid-cols-4 grid-rows-[minmax(0,1fr)] gap-3 max-[1841px]:flex-none max-[1841px]:grid-cols-2 max-[1841px]:grid-rows-none max-[1841px]:items-start max-[961px]:grid-cols-1';
+const CROP_GROUPS = 'grid min-h-0 flex-1 grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.1fr)] grid-rows-[minmax(0,1fr)] gap-3 max-[1881px]:flex-none max-[1881px]:grid-cols-2 max-[1881px]:grid-rows-none max-[1881px]:items-start max-[961px]:grid-cols-1';
 // Kultuuri/sordi andmeridade nimelahtri alamosa: kultuuri värvitriip tuleb lahtri --crop-color-ist (crop-bar), polster vasakul
 const CROP_ROW_CELLS = '[&>td]:py-0.5 [&>td]:text-xs';
 // Kultuuri ja sortide vahel joont pole (kultuuri rida, kui sorte on, ja iga sordi rida peale viimase)
@@ -795,13 +795,13 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                   </div>
 
                   {blockCrops.length > 0 ? (
-                    <Table scroll="fill" bordered containerClassName="max-[1841px]:min-h-0 max-[1841px]:flex-none">
+                    <Table scroll="fill" bordered containerClassName="max-[1881px]:min-h-0 max-[1881px]:flex-none">
                         <TableHeader>
                           <TableRow>
                             <TableHead>Kultuur</TableHead>
-                            <TableHead numeric className="whitespace-normal">Pind, ha</TableHead>
-                            <TableHead numeric className="whitespace-normal">Külvinorm, kg/ha</TableHead>
-                            <TableHead numeric className="whitespace-normal">Saagiootus, t/ha</TableHead>
+                            <TableHead numeric className="px-1.5 whitespace-normal">Pind, ha</TableHead>
+                            <TableHead numeric className="px-1.5 whitespace-normal">Külvinorm, kg/ha</TableHead>
+                            <TableHead numeric className="px-1.5 whitespace-normal">Saagiootus, t/ha</TableHead>
                             <TableHead actions><span className="sr-only">Tegevused</span></TableHead>
                           </TableRow>
                         </TableHeader>
@@ -827,13 +827,13 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                       {showGroupTag && <Badge>{groupCfg.icon} {groupCfg.label}</Badge>}
                                     </div>
                                   </TableCell>
-                                  <TableCell numeric className={cn(!(acreageHa > 0) && tableMutedClass)}>
+                                  <TableCell numeric className={cn('px-1.5', !(acreageHa > 0) && tableMutedClass)}>
                                     {acreageHa > 0 ? formatDecimal(acreageHa) : '–'}
                                   </TableCell>
-                                  <TableCell numeric className={cn(!crop.defaultSeedRateKgHa && tableMutedClass)}>
+                                  <TableCell numeric className={cn('px-1.5', !crop.defaultSeedRateKgHa && tableMutedClass)}>
                                     {crop.defaultSeedRateKgHa ? formatDecimal(crop.defaultSeedRateKgHa, 2, 0) : '–'}
                                   </TableCell>
-                                  <TableCell numeric className={cn(!crop.defaultYieldTonsHa && tableMutedClass)}>
+                                  <TableCell numeric className={cn('px-1.5', !crop.defaultYieldTonsHa && tableMutedClass)}>
                                     {crop.defaultYieldTonsHa ? formatDecimal(crop.defaultYieldTonsHa, 2, 0) : '–'}
                                   </TableCell>
                                   <TableCell actions>
@@ -879,13 +879,13 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                                         <span className="font-medium text-foreground">{variety.name}</span>
                                         {details && <div className={cellSubStackedClass}>{details}</div>}
                                       </TableCell>
-                                      <TableCell numeric className={cn(!(varietyHa > 0) && tableMutedClass)}>
+                                      <TableCell numeric className={cn('px-1.5', !(varietyHa > 0) && tableMutedClass)}>
                                         {varietyHa > 0 ? formatDecimal(varietyHa) : '–'}
                                       </TableCell>
-                                      <TableCell numeric className={cn(!variety.recommendedSeedRateKgHa && tableMutedClass)}>
+                                      <TableCell numeric className={cn('px-1.5', !variety.recommendedSeedRateKgHa && tableMutedClass)}>
                                         {variety.recommendedSeedRateKgHa ? formatDecimal(variety.recommendedSeedRateKgHa, 2, 0) : '–'}
                                       </TableCell>
-                                      <TableCell numeric className={cn(!variety.potentialYieldTonsHa && tableMutedClass)}>
+                                      <TableCell numeric className={cn('px-1.5', !variety.potentialYieldTonsHa && tableMutedClass)}>
                                         {variety.potentialYieldTonsHa ? formatDecimal(variety.potentialYieldTonsHa, 2, 0) : '–'}
                                       </TableCell>
                                       <TableCell actions>
@@ -917,7 +917,7 @@ export const CropRegisterModal: React.FC<CropRegisterModalProps> = ({
                         </TableBody>
                       </Table>
                   ) : (
-                    <div className="min-h-0 flex-1 rounded-md border border-dashed border-border bg-popover px-3 py-4 text-center text-sm text-subtle max-[1841px]:flex-none">
+                    <div className="min-h-0 flex-1 rounded-md border border-dashed border-border bg-popover px-3 py-4 text-center text-sm text-subtle max-[1881px]:flex-none">
                       {searchQuery ? 'Otsingule vastavaid kultuure pole' : 'Kultuure pole lisatud'}
                     </div>
                   )}
