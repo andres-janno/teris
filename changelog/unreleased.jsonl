@@ -1,1 +1,0 @@
-{"commit":"01749aa","date":"2026-12-31","type":"FIX","area":"Tehnika","text":"Masina kaardil ja kaardi hüpikaknas on kütusetase ja mootori pöörded nüüd masina tegelikud näidud: varem oli seal alati 0. Kui masin näitu ei saada, on selle asemel kriips."}
