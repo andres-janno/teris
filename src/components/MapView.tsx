@@ -26,6 +26,7 @@ import { geometryLatLngs, SOIL_LAB_LABEL } from '../services/soilSampleFields';
 import { escapeHtml } from '../lib/escapeHtml';
 import type { MapPhotoDto } from '../services/attachmentTypes';
 import { clusterPhotos } from '../services/photoClusters';
+import { fuelText, rpmText } from '../services/fleet';
 import { buildPhotoPopup } from './attachments/mapPhotoPopup';
 
 const NO_VEHICLE_TRACKS: CultivationPass[] = [];
@@ -662,9 +663,9 @@ export const MapView: React.FC<MapViewProps> = ({
           </div>
           <div class="popup-row"><span>Kiirus:</span> <strong>${vehicle.speedKmH.toFixed(1)} km/h</strong></div>
           <div class="popup-row"><span>Viimane liikumine:</span> <strong>${activityLabel}</strong></div>
-          <div class="popup-row"><span>Kütusetase:</span> <strong>${vehicle.telemetry.fuelLevelPct}%</strong></div>
+          <div class="popup-row"><span>Kütusetase:</span> <strong>${fuelText(vehicle.telemetry)}</strong></div>
           <div class="popup-row"><span>Haakeriist:</span> <strong>${vehicle.implement ? `${vehicle.implement.name}` : 'Pole'}</strong></div>
-          <div class="popup-row"><span>Mootor:</span> <strong>${vehicle.telemetry.engineRpm || 0} RPM</strong></div>
+          <div class="popup-row"><span>Mootor:</span> <strong>${rpmText(vehicle.telemetry)}</strong></div>
           ${vehicle.notes ? `<div class="popup-note">📝 ${vehicle.notes}</div>` : ''}
         </div>
       `);

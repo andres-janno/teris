@@ -145,9 +145,9 @@ export interface TelemetryDevice {
   eyeTemperatureC?: number;      // °C — ainult 'eye_sensor'
   eyeHumidityPercent?: number;   // % — ainult 'eye_sensor'
   eyeMagnetClosed?: boolean;     // Magnetkontakt suletud — ainult 'eye_sensor'
-  fuelLevelPct: number;          // % (nt 74%)
+  fuelLevelPct?: number;         // % (nt 74%); puudub, kui seade kütusetaset ei saada
   fuelConsumptionLh?: number;    // L/h (nt 23.8 L/h)
-  engineRpm?: number;            // p/min
+  engineRpm?: number;            // p/min; puudub, kui seade pöördeid ei saada või näit on vananenud
   engineTempC?: number;          // °C
   engineHours?: number;          // töötunnid
   ignition: boolean;             // Süüde sees
@@ -177,7 +177,7 @@ export interface EnrichedVehicle extends Vehicle {
   telemetry: {
     deviceId: string;
     batteryVoltage?: number;
-    fuelLevelPct: number;
+    fuelLevelPct?: number;
     fuelConsumptionLh?: number;
     engineRpm?: number;
     engineTempC?: number;

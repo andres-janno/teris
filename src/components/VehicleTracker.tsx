@@ -24,7 +24,7 @@ import {
   History
 } from 'lucide-react';
 import { api } from '../services/api';
-import { batteryText } from '../services/fleet';
+import { batteryText, fuelText, rpmText } from '../services/fleet';
 import { startLoad, trackLoad } from '../services/backgroundLoad';
 import { DeviceAssignmentRegister } from './DeviceAssignmentRegister';
 import { TripRegister } from './TripRegister';
@@ -751,7 +751,6 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
       imei: devConnectivity === 'cellular' ? devImei.trim() : undefined,
       simNumber: devConnectivity === 'cellular' ? (devSim.trim() || '+372 5...') : undefined,
       macAddress: devConnectivity === 'eye_sensor' ? devMac.trim().toUpperCase() : undefined,
-      fuelLevelPct: 100,
       ignition: false,
       hydraulicActive: false,
       satelliteCount: devConnectivity === 'eye_sensor' ? 0 : 16,
@@ -1492,9 +1491,9 @@ export const VehicleTracker: React.FC<VehicleTrackerProps> = ({
                 {installedDevice ? (
                   <div className="grid grid-cols-4 gap-1.5 rounded-sm bg-muted p-2">
                     <GaugeItem icon={<Gauge size={14} />} label="Kiirus" value={`${v.speedKmH.toFixed(1)} km/h`} />
-                    <GaugeItem icon={<Fuel size={14} />} label="Kütus" value={`${v.telemetry.fuelLevelPct}%`} />
+                    <GaugeItem icon={<Fuel size={14} />} label="Kütus" value={fuelText(v.telemetry)} />
                     <GaugeItem icon={<Battery size={14} />} label="Aku" value={batteryText(v.telemetry)} />
-                    <GaugeItem icon={<Activity size={14} />} label="Pöörded" value={`${v.telemetry.engineRpm || 0} rpm`} />
+                    <GaugeItem icon={<Activity size={14} />} label="Pöörded" value={rpmText(v.telemetry)} />
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 rounded-sm border border-dashed border-warning-solid/30 bg-warning-solid/8 px-3 py-2 text-xs leading-natural text-warning">

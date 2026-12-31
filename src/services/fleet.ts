@@ -36,9 +36,9 @@ export function enrichVehicles(
           ? `${device.model} (${device.connectivityType === 'eye_sensor' ? device.macAddress : device.imei?.slice(-4)})`
           : 'PAIGALDAMATA',
         batteryVoltage: device?.batteryVoltage,
-        fuelLevelPct: device?.fuelLevelPct ?? 0,
+        fuelLevelPct: device?.fuelLevelPct,
         fuelConsumptionLh: device?.fuelConsumptionLh ?? 0,
-        engineRpm: device?.engineRpm ?? 0,
+        engineRpm: device?.engineRpm,
         engineTempC: device?.engineTempC ?? 0,
         engineHours: device?.engineHours ?? 0,
         ignition: device?.ignition ?? false,
@@ -57,6 +57,16 @@ export function enrichVehicles(
       } : undefined
     };
   });
+}
+
+/** Kütusetase tekstina; näidu puudumisel kriips. */
+export function fuelText(d: { fuelLevelPct?: number }): string {
+  return d.fuelLevelPct != null ? `${Math.round(d.fuelLevelPct)}%` : '–';
+}
+
+/** Mootori pöörded tekstina: 0 on päris näit (mootor seisab), näidu puudumisel kriips. */
+export function rpmText(d: { engineRpm?: number }): string {
+  return d.engineRpm != null ? `${Math.round(d.engineRpm)} p/min` : '–';
 }
 
 /** Aku näit tekstina: pinge, selle puudumisel tase protsentides, näidu puudumisel kriips. */

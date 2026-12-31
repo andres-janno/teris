@@ -139,6 +139,8 @@ export async function fetchCellularTelemetry(imeis: string[]): Promise<Map<strin
         FROM measurements m
         WHERE m.device = l.device AND m.measurement = 'data'
           AND m.time <= l.t AND m.time > l.t - interval '1 day' AND m.time >= l.valid_from
+          -- kütuseandur annab süüte lülitamise hetkel 0: see ei ole näit, kehtib eelmine
+          AND (m.field <> 'fuel_level_percent' OR COALESCE(m.value_double, m.value_int, m.value_bigint) IS DISTINCT FROM 0)
         ORDER BY m.field, m.time DESC
       ) x
       ORDER BY x.time

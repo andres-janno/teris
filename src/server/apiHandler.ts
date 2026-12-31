@@ -989,7 +989,6 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
             eyeTemperatureC: effectiveLive?.eye_temperature_c != null ? Number(effectiveLive.eye_temperature_c) : undefined,
             eyeHumidityPercent: effectiveLive?.eye_humidity_percent != null ? Number(effectiveLive.eye_humidity_percent) : undefined,
             eyeMagnetClosed: typeof effectiveLive?.eye_magnet_closed === 'boolean' ? effectiveLive.eye_magnet_closed : undefined,
-            fuelLevelPct: 0,
             ignition: false,
             hydraulicActive: false,
             satelliteCount: 0,
@@ -1003,7 +1002,9 @@ async function routeApiRequest(req: IncomingMessage, res: ServerResponse, option
         return {
           ...base,
           batteryVoltage: effectiveLive?.external_voltage_v != null ? Number(effectiveLive.external_voltage_v) : undefined,
-          fuelLevelPct: 0,
+          // kõik seadmed kütust ja pöördeid ei saada: puuduvat näitu nulliks ei tehta; vananenud pöörded ei kirjelda praegust seisu
+          fuelLevelPct: effectiveLive?.fuel_level_percent != null ? Number(effectiveLive.fuel_level_percent) : undefined,
+          engineRpm: !isStale && effectiveLive?.engine_rpm != null ? Number(effectiveLive.engine_rpm) : undefined,
           // hydraulicActive: telemetry_tsdb ei anna selle jaoks (io_194) teadaolevat tähendust
           ignition: Boolean(effectiveLive?.ignition),
           hydraulicActive: false,
