@@ -234,6 +234,7 @@ export const tableContainerClass = ({ scroll = 'x', bordered = false }: { scroll
 export const tableClass = ({ bordered = false }: { bordered?: boolean } = {}): string =>
   cn('w-full border-separate border-spacing-0 text-xs', bordered && '[&>tbody>tr:last-child>td]:border-b-0');
 
+// Telefonis (< 640 px) parem veerg ei kleepu (right-auto): nupud liiguvad reaga kaasa ega kata andmeid.
 // Kinnitatud lahter vajab läbipaistmatut tausta, mis järgib rea hover'it ja valikut.
 const PIN_BG = 'bg-popover group-hover:bg-table-hover group-data-[selected]:bg-table-selected';
 
@@ -245,7 +246,7 @@ export const tableHeadClass = ({
     dense ? 'px-1.5 py-1' : 'px-2.5 py-2',
     numeric ? 'text-right' : 'text-left',
     pin === 'start' && 'left-0 z-[3]',
-    pin === 'end' && 'right-0 z-[3]',
+    pin === 'end' && 'right-0 z-[3] max-sm:right-auto',
     (actions || pin === 'end') && 'w-px px-1.5 text-center',
     sortable && 'cursor-pointer select-none hover:text-foreground'
   );
@@ -260,7 +261,7 @@ export const tableCellClass = ({
     numeric && 'text-right tabular-nums',
     pin && `sticky z-[1] ${PIN_BG}`,
     pin === 'start' && 'left-0',
-    pin === 'end' && 'right-0',
+    pin === 'end' && 'right-0 max-sm:right-auto',
     (actions || pin === 'end') && 'w-px px-1.5 text-center'
   );
 

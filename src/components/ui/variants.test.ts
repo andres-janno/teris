@@ -220,6 +220,11 @@ describe('tabel', () => {
     expect(c).toContain('bg-popover');
     expect(v.tableCellClass({})).not.toContain('bg-popover');
   });
+  it('telefonis parem tegevuste veerg ei kleepu, vasak jääb paigale', () => {
+    expect(v.tableCellClass({ pin: 'end' })).toContain('max-sm:right-auto');
+    expect(v.tableHeadClass({ pin: 'end' })).toContain('max-sm:right-auto');
+    expect(v.tableCellClass({ pin: 'start' })).not.toContain('max-sm:');
+  });
   it('vasakule kinnitatud tegevuste veerg on kitsas ja vasakul', () => {
     const c = v.tableCellClass({ pin: 'start', actions: true });
     expect(c).toContain('left-0');

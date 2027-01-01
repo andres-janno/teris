@@ -60,6 +60,14 @@ interface ArticlesViewProps {
   onInitialWarehouseConsumed?: () => void;
 }
 
+const nameContent = (m: Article) => (
+  <>
+    <span>{m.name}</span>
+    {m.isDefaultService && <Badge className={cellBadgeClass} title="Tööaja kategooria vaikimisi teenus">vaikimisi</Badge>}
+    {!m.isActive && <Badge className={cellBadgeClass}>Mitteaktiivne</Badge>}
+  </>
+);
+
 export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSelectYear, seasons, canManageFinance, isAdmin = false, initialWarehouseId, onInitialWarehouseConsumed }) => {
   const availableYearsList = useMemo(() => seasonSelectorYears(seasons), [seasons]);
   const [articles, setArticles] = useState<Article[]>([]);
@@ -271,10 +279,12 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
               <TableHeader>
                 <TableRow>
                   <TableHead actions pin="start"><span className="sr-only">Muuda</span></TableHead>
+                  {/* Telefonis on nimetus esimene veerg, laiemal ekraanil oma tavalisel kohal */}
+                  <TableHead className="sm:hidden">Nimetus</TableHead>
                   <TableHead>Kategooria</TableHead>
                   <TableHead title="Terade kultuur, väetise ja taimekaitsevahendi täpsustus (PRIA)">Täpsustus</TableHead>
                   <TableHead title="PRIA registri vaste: registrinumber (väetis, taimekaitsevahend) või Eesti sordiregistri sort (seeme)">PRIA</TableHead>
-                  <TableHead>Nimetus</TableHead>
+                  <TableHead className="max-sm:hidden">Nimetus</TableHead>
                   <TableHead>Tootja</TableHead>
                   <TableHead>Ühik</TableHead>
                   {canManageFinance && <TableHead numeric>Hind</TableHead>}
@@ -303,14 +313,11 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({ selectedYear, onSele
                         <Pencil size={14} />
                       </Button>
                     </TableCell>
+                    <TableCell wrap className="min-w-40 sm:hidden" title={m.notes ?? undefined}>{nameContent(m)}</TableCell>
                     <TableCell wrap>{m.category.name}</TableCell>
                     <TableCell wrap>{refinement(m)}</TableCell>
                     <TableCell>{(() => { const p = articlePriaMatch(m); return p ? <Badge tone={PRIA_TONE[p.state]} title={p.title}>{p.label}</Badge> : null; })()}</TableCell>
-                    <TableCell wrap title={m.notes ?? undefined}>
-                      <span>{m.name}</span>
-                      {m.isDefaultService && <Badge className={cellBadgeClass} title="Tööaja kategooria vaikimisi teenus">vaikimisi</Badge>}
-                      {!m.isActive && <Badge className={cellBadgeClass}>Mitteaktiivne</Badge>}
-                    </TableCell>
+                    <TableCell wrap className="max-sm:hidden" title={m.notes ?? undefined}>{nameContent(m)}</TableCell>
                     <TableCell wrap>{m.manufacturer ?? ''}</TableCell>
                     <TableCell>{m.unit}</TableCell>
                     {canManageFinance && (

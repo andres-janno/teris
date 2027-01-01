@@ -1,10 +1,14 @@
 // src/components/FieldIdentityCell.tsx — ühtne põllulahter (Põllud, Külvikord, Põllutööd):
+// Kitsas veerg telefonis (FIELD_COLUMN_CLASS): number ja ikoonid esimesel real, nimi nende all täislaiuses.
 // PRIA number, nimi, paremal muutmise ja kaardikuju ikoonid; all PRIA massiivi tunnus, operaator ja pindala.
 import React from 'react';
 import { Crosshair, Pencil, User } from 'lucide-react';
 import type { MasterField } from '../types/fieldRegister';
 import { Badge, Button, cn } from './ui';
 import { tableNameClass, tableTitleLineClass } from './ui/variants';
+
+/** Kinnitatud põllu veeru laius tabelites: 300px, telefonis 148px, et andmetele jääks ruumi. */
+export const FIELD_COLUMN_CLASS = 'w-75 min-w-75 max-w-75 max-sm:w-37 max-sm:min-w-37 max-sm:max-w-37';
 
 export interface FieldIdentityCellProps {
   field: MasterField;
@@ -66,13 +70,13 @@ export const FieldIdentityCell: React.FC<FieldIdentityCellProps> = ({
         </div>
       )}
 
-      <div className={cn(tableTitleLineClass, actionCount >= 2 ? 'pr-13' : actionCount === 1 ? 'pr-7' : undefined)}>
+      <div className={cn(tableTitleLineClass, actionCount >= 2 ? 'pr-13' : actionCount === 1 ? 'pr-7' : undefined, field.num && 'max-sm:pr-0')}>
         {field.num && (
           <Badge tone="success" variant="outline" size="md" className="num shrink-0" title="PRIA põllu number">
             Nr {field.num}
           </Badge>
         )}
-        <span className={tableNameClass} title={field.name}>
+        <span className={cn(tableNameClass, field.num && 'max-sm:basis-full')} title={field.name}>
           {field.name}
         </span>
       </div>

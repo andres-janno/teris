@@ -143,7 +143,7 @@ export const TripRegister: React.FC<TripRegisterProps> = ({ vehicles, implements
         )}
       >
         <FilterClear inline active={periodActive} onClear={() => { setFromDay(defaultFrom()); setToDay(defaultTo()); }}>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex min-w-0 items-center gap-1.5 max-sm:flex-wrap">
             <DateInput value={fromDay} onChange={setFromDay} />
             <span>–</span>
             <DateInput value={toDay} onChange={setToDay} />

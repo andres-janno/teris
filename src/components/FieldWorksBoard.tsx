@@ -122,8 +122,8 @@ const StatusIcon: React.FC<{ status: FieldWork['status']; unplanned?: boolean }>
     : <span className={cn(STATUS_DOT, status === 'IN_PROGRESS' && STATUS_DOT_DOING, unplanned && 'border-warning')} />;
 
 
-// Tahvli ruudustik: põllu veerg 256px (ühtne põllulahter), ülejäänud ruum jagatud 10 tööveeru vahel (sama päisel ja igal real).
-const BOARD_GRID = 'grid w-full grid-cols-[256px_repeat(10,minmax(0,1fr))]';
+// Tahvli ruudustik: põllu veerg 256px, telefonis 148px (ühtne põllulahter), ülejäänud ruum jagatud 10 tööveeru vahel (sama päisel ja igal real).
+const BOARD_GRID = 'grid w-full grid-cols-[256px_repeat(10,minmax(0,1fr))] max-sm:grid-cols-[148px_repeat(10,minmax(0,1fr))]';
 const BOARD_MIN_WIDTH = 'min-w-375'; // 1500px: kitsal ekraanil keritakse, põllu veerg jääb paigale
 
 const PLACE = {

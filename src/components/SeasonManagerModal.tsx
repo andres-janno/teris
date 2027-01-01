@@ -12,8 +12,8 @@ import type { FarmingSeason } from '../types/season';
 import type { MasterField } from '../types/fieldRegister';
 import { formatDateTimeTallinn } from '../services/dateFormat';
 import { SEASON_PHASE_META, deriveSeasonPhase } from '../types/season';
-import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogBody, DialogFooter, DialogForm, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, NumberInput, Field, FormGrid, Input, Textarea, PageHeader } from './ui';
-import { boardViewClass, boardMainClass, boardBodyClass } from './ui/variants';
+import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogBody, DialogFooter, DialogForm, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, NumberInput, Field, FormGrid, Input, Textarea, PageHeader, cn } from './ui';
+import { boardViewClass, boardMainClass, boardBodyClass, cellSubClass } from './ui/variants';
 
 // Numbrilahter: püsilaiusega kiri (pindala, arv).
 const MONO_CELL = 'font-mono text-xs leading-natural';
@@ -217,10 +217,10 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
           <Table scroll="fill" bordered>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Hooaeg</TableHead>
-                  <TableHead>Olek</TableHead>
-                  <TableHead numeric>Pindala, ha</TableHead>
-                  <TableHead numeric>Põlde</TableHead>
+                  <TableHead className="max-sm:px-1.5">Hooaeg</TableHead>
+                  <TableHead className="max-sm:px-1.5">Olek</TableHead>
+                  <TableHead numeric className="max-sm:px-1.5 max-sm:whitespace-normal">Pindala, ha</TableHead>
+                  <TableHead numeric className="max-sm:hidden">Põlde</TableHead>
                   <TableHead actions><span className="sr-only">Tegevused</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -240,7 +240,7 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
                       onClick={season.notes ? () => toggleNotes(season.year) : undefined}
                       title={season.notes && !notesOpen ? 'Klõpsa märkuse nägemiseks' : undefined}
                     >
-                      <TableCell wrap className="min-w-27.5">
+                      <TableCell wrap className="min-w-27.5 max-sm:min-w-0 max-sm:px-1.5">
                         <div className="flex items-center gap-1.5">
                           <span className="text-base font-medium leading-natural">{season.year}</span>
                           {season.notes && <Info size={13} className="text-subtle" />}
@@ -249,11 +249,15 @@ export const SeasonManagerModal: React.FC<SeasonManagerModalProps> = ({
                           <div className="text-xs leading-natural text-muted-foreground">{season.name}</div>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="max-sm:px-1.5">
                         <Badge tone={meta.tone} title={meta.description}>{meta.label}</Badge>
                       </TableCell>
-                      <TableCell numeric className={MONO_CELL}>{formatNum(areaHa, 1)}</TableCell>
-                      <TableCell numeric className={MONO_CELL}>{formatNum(totals?.count ?? null, 0)}</TableCell>
+                      <TableCell numeric className={cn(MONO_CELL, 'max-sm:px-1.5')}>
+                        {formatNum(areaHa, 1)}
+                        {/* Telefonis põldude arvu veergu pole: arv on pindala all */}
+                        {totals && <div className={cn(cellSubClass, 'sm:hidden')}>{formatNum(totals.count, 0)} {totals.count === 1 ? 'põld' : 'põldu'}</div>}
+                      </TableCell>
+                      <TableCell numeric className={cn(MONO_CELL, 'max-sm:hidden')}>{formatNum(totals?.count ?? null, 0)}</TableCell>
                       <TableCell actions onClick={(e) => e.stopPropagation()}>
                         <Button
                           type="button"

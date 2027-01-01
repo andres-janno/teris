@@ -13,7 +13,7 @@ import type { SoilSample } from '../types/soilSample';
 import type { Polygon, MultiPolygon } from 'geojson';
 import { FieldEditDialog } from './FieldEditDialog';
 import { FieldShapeModal } from './FieldShapeModal';
-import { FieldIdentityCell } from './FieldIdentityCell';
+import { FIELD_COLUMN_CLASS, FieldIdentityCell } from './FieldIdentityCell';
 import { fieldDeleteBlock, type FieldDeleteCheck } from '../services/deleteGuards';
 import { api } from '../services/api';
 import { startLoad } from '../services/backgroundLoad';
@@ -27,7 +27,7 @@ import { SeasonPicker } from './SeasonPicker';
 import { downloadCsv } from '../lib/csv';
 
 // Kinnitatud Põllu veerg (laius 300px nagu Külvikorras), tekstiveerg ja jaluse kinnitatud lahtrid (z 3 kerimisel teiste jaluselahtrite kohal)
-const PIN_NAME_CELL = 'w-75 min-w-75 max-w-75 pin-edge-end';
+const PIN_NAME_CELL = `${FIELD_COLUMN_CLASS} pin-edge-end`;
 const WRAP_CELL = 'min-w-35 max-w-55';
 const FOOT_PIN_Z = 'z-3!';
 
@@ -415,7 +415,7 @@ export const FieldsTableView: React.FC<FieldsTableViewProps> = ({
                 <TableFooter sticky>
                   <TableRow>
                     <TableCell pin="start" className={cn(PIN_NAME_CELL, FOOT_PIN_Z)}>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 max-sm:flex-wrap">
                         <strong>Kokku: {filteredRows.length} põldu</strong>
                         <strong className="tabular-nums">{fmtHa(totals.areaHa)} ha</strong>
                       </div>

@@ -16,7 +16,7 @@ import { isCropUndetermined, seasonSelectorYears } from '../types/season';
 import type { Crop } from '../types/crop';
 import type { BaseMapLayerId } from '../types/map';
 import { FieldShapeModal } from './FieldShapeModal';
-import { FieldIdentityCell } from './FieldIdentityCell';
+import { FIELD_COLUMN_CLASS, FieldIdentityCell } from './FieldIdentityCell';
 import { UNDERSOWING_LABELS, type Undersowing } from '../services/priaCropName';
 import { Button, Card, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, FilterClear, SearchInput, CheckboxField, Select, clickOnActivationKey, HelpHint, ChipButton, PageHeader, cn } from './ui';
 import { cellSubStackedClass, tableMutedClass, statChipLabelClass, statChipNumClass, statChipSubClass, boardViewClass, boardMainClass, boardBodyClass, boardContentClass, registerHeaderControlsClass, registerActionsBarClass, registerIoButtonsClass, searchFieldClass, yearSelectorGroupClass } from './ui/variants';
@@ -422,7 +422,7 @@ function cropSummaryKey(cropText: string): string {
           )}
 
           {/* Valitud hooaja kultuuride kokkuvõte; kiibil klikk filtreerib tabeli */}
-          <Card variant="tile" padding="sm" className="flex max-h-[30vh] shrink-0 flex-wrap items-start gap-x-4 gap-y-2.5 overflow-y-auto">
+          <Card variant="tile" padding="sm" className="flex max-h-[30vh] max-sm:max-h-none shrink-0 flex-wrap items-start gap-x-4 gap-y-2.5 overflow-y-auto">
             {cropSummaryContent}
           </Card>
 
@@ -468,7 +468,7 @@ function cropSummaryKey(cropText: string): string {
           <Table scroll="fill" bordered>
             <TableHeader>
               <TableRow>
-                <TableHead pin="start" className="left-0 w-75 min-w-75 max-w-75 pin-edge-end">Põld</TableHead>
+                <TableHead pin="start" className={cn('left-0 pin-edge-end', FIELD_COLUMN_CLASS)}>Põld</TableHead>
                 {tableYears.map((yr) => (
                   <TableHead
                     key={yr}
@@ -494,7 +494,7 @@ function cropSummaryKey(cropText: string): string {
 
                 return (
                   <TableRow key={field.id}>
-                    <TableCell pin="start" wrap className="left-0 w-75 min-w-75 max-w-75 pin-edge-end">
+                    <TableCell pin="start" wrap className={cn('left-0 pin-edge-end', FIELD_COLUMN_CLASS)}>
                       <FieldIdentityCell
                         field={field}
                         areaHa={sizeRec ? sizeRec.areaHa : null}

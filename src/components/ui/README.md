@@ -66,7 +66,7 @@ kutsuja (`formatQty`). `<table>` kannab `data-slot="table"`; tabeli sisu stiili 
 | `TableFooter` | `sticky` (jalus kleepub alla) |
 | `TableRow` | `selected` (valitud rida: hele roheline toon + roheline riba vasakus servas); `tone`: `success` / `warning` / `muted` (mitteaktiivne) / `group` (vahepealkiri) / `total`; `onClick` annab kursori, Tab-fookuse ja Enter/tühiku (sama klõps); rea sees olev nupp/link ei aktiveeri rida |
 | `TableHead` | `numeric`; `pin`: `start` / `end`; `actions` (tegevuste veerg); `sort`: `asc` / `desc` / `none` (+ `aria-sort`, ikoon kutsuja) |
-| `TableCell` | `numeric`; `wrap` (murdub, vaikimisi ei murdu); `pin`; `actions` (kleepub paremale, nupud keskel reas) |
+| `TableCell` | `numeric`; `wrap` (murdub, vaikimisi ei murdu); `pin`; `actions` (kleepub paremale, telefonis < 640 px liigub reaga kaasa; nupud keskel reas) |
 | `TableEmpty` | `colSpan` = veergude arv; `children` = tühja tabeli tekst |
 
 Märkused:
