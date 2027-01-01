@@ -1,7 +1,0 @@
-{"commit":"34af1e4","date":"2027-01-01","type":"IMPROVEMENT","area":"Põllud","text":"Telefonis on põllu veerg kitsam ja kustutamisnupp ei kata enam andmeid, nii et tabeli teised veerud on loetavad."}
-{"commit":"34af1e4","date":"2027-01-01","type":"IMPROVEMENT","area":"Külvikord","text":"Telefonis on põllu veerg kitsam, aastad mahuvad paremini ekraanile ja kultuuride kokkuvõte on tervikuna näha."}
-{"commit":"34af1e4","date":"2027-01-01","type":"IMPROVEMENT","area":"Põllutööd","text":"Telefonis on põllu veerg kitsam ja tööde jaoks on rohkem ruumi."}
-{"commit":"34af1e4","date":"2027-01-01","type":"FIX","area":"Hooajad","text":"Telefonis ei kata nupud enam hooaja pindala numbrit; põldude arv on pindala all."}
-{"commit":"34af1e4","date":"2027-01-01","type":"FIX","area":"Tehnika","text":"Telefonis on haakimiste registris ja seadmete seostes masina nimi näha ning nupud liiguvad reaga kaasa."}
-{"commit":"34af1e4","date":"2027-01-01","type":"FIX","area":"Sõidud","text":"Telefonis mahub perioodi lõppkuupäev filtrikasti ära."}
-{"commit":"34af1e4","date":"2027-01-01","type":"IMPROVEMENT","area":"Laoarvestus","text":"Telefonis on artikli nimetus tabeli esimene veerg."}
