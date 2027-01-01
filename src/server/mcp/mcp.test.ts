@@ -565,7 +565,7 @@ describe('ilm', () => {
     expect(monthly.monthsYear).toBe(2025);
     expect(monthly.months.map((m: { month: number }) => m.month)).toEqual([4, 5, 6, 7, 8]);
     expect(Object.keys(monthly.months[0]).sort()).toEqual(['gdd', 'month', 'normalGdd', 'normalPrecipMm', 'precipMm']);
-    const field = (await call(W.plainKey, 'weather_summary', { field: 'Toosi' })).data;
+    const field = (await call(W.plainKey, 'weather_summary', { field: 'Toosi', year: 2026 })).data;
     expect(field.field).toContain('Toosi');
     expect(field.reason).toBe('NO_SEEDING');
     expect(field.summary).toBeNull();

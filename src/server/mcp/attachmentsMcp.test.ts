@@ -92,7 +92,7 @@ describe('list_attachments', () => {
     expect((await json(A.plainKey, 'list_attachments', { ownerType: 'vehicle' })).data.total).toBe(1);
     expect((await json(A.plainKey, 'list_attachments', { owner: 'valtra' })).data.total).toBe(1);
     expect((await json(A.plainKey, 'list_attachments', { owner: 'ATT-1' })).data.total).toBe(2);
-    expect((await json(A.plainKey, 'list_attachments', { from: '01.01.2027' })).data.total).toBe(0);
+    expect((await json(A.plainKey, 'list_attachments', { from: '01.01.2099' })).data.total).toBe(0);
     expect((await json(A.plainKey, 'list_attachments', { from: 'eile' })).isError).toBe(true);
   });
   it('teise ettevõtte võti ei näe midagi', async () => {
@@ -144,7 +144,7 @@ describe('attachmentCount', () => {
         data: { workEntryId: entry.id, kind: 'IMAGE', fileName: 'kanne.jpg', mimeType: 'image/jpeg', sizeBytes: 10, storageKey: `${A.tenantId}/2026/kanne.jpg` }
       });
     });
-    const rows = (await json(A.plainKey, 'list_work_entries')).data.rows;
+    const rows = (await json(A.plainKey, 'list_work_entries', { year: 2026 })).data.rows; // testi hooaeg on 2026
     expect(rows.find((r: { notes: string }) => r.notes === 'manuste test').attachmentCount).toBe(1);
   });
 });

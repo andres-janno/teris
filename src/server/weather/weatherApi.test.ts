@@ -1,5 +1,5 @@
 // src/server/weather/weatherApi.test.ts — live-andmebaas: ajutine ettevõte, punkt lat 10.9 sünteetiliste päevadega.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { prisma, authDb, runAsTenant } from '../db';
 import { yearsReport, monthsReport, cumulativeReport, mapReport, seasonReport, seasonHistoryReport, seasonsReport, loadDays } from './weatherApi';
 import { syncFieldWorkStatus } from '../fieldWorkStatus';
@@ -59,7 +59,9 @@ describe('weather API', () => {
     expect(r.sd.precipMm).toBeCloseTo(229.5, 1);
   });
   it('pikaajaline keskmine ei sisalda jooksvat aastat', async () => {
-    const r = await run(() => yearsReport('all', 5));
+    // Kell jooksva aasta oktoobris: enne 1. aprilli pole jooksvat aastat aruandes
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${thisYear}-10-01T09:00:00Z`) });
+    const r = await run(() => yearsReport('all', 5)).finally(() => vi.useRealTimers());
     expect(r.years.find((x) => x.year === thisYear)!.summary.complete).toBe(true);
     expect(r.normalYears).toEqual([2015, 2016]);
     expect(r.normal.precipMm).toBeCloseTo(382.5, 1);
